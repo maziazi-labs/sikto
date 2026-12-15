@@ -1,6 +1,5 @@
 import { cx } from "../lib/cx";
 import type { ReversibilityTier } from "../types";
-import { TIER_LABEL } from "../types";
 import { TierBadge } from "./Badges";
 
 export interface BarrierStep {
@@ -77,7 +76,7 @@ export function PointOfNoReturnBarrier(props: PointOfNoReturnBarrierProps) {
         {reversible.length > 0 ? (
           <div className="flex flex-col gap-2">
             <p className="text-[11px] font-semibold uppercase tracking-wide text-emerald-700 dark:text-emerald-400">
-              Reversible · {TIER_LABEL.REVERSIBLE} & {TIER_LABEL.NATIVE_DRAFT}
+              Reversible · Tier 1 & Tier 2
             </p>
             <ul className="flex flex-col gap-2">{reversible.map(renderStep)}</ul>
           </div>
@@ -104,7 +103,7 @@ export function PointOfNoReturnBarrier(props: PointOfNoReturnBarrierProps) {
         {irreversible.length > 0 ? (
           <div className="flex flex-col gap-2">
             <p className="text-[11px] font-semibold uppercase tracking-wide text-red-700 dark:text-red-400">
-              Irreversible · {TIER_LABEL.IRREVERSIBLE_OUTBOX}
+              Irreversible · Tier 3 Outbox
             </p>
             <ul className="flex flex-col gap-2">{irreversible.map(renderStep)}</ul>
           </div>

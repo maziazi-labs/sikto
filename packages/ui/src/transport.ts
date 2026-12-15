@@ -20,14 +20,11 @@ import type {
 
 /** Filter accepted by {@link SiktoTransport.listChangeSets}. */
 export interface ChangeSetFilter {
-  status?: ChangeSetStatusLike[];
-  kind?: ChangeSetKindLike[];
+  status?: PrInboxItem["status"][];
+  kind?: PrInboxItem["kind"][];
   /** Restrict to a single agent run. */
   sessionId?: string;
 }
-
-type ChangeSetStatusLike = PrInboxItem["status"];
-type ChangeSetKindLike = PrInboxItem["kind"];
 
 /** Everything a surface needs to render one Business PR. */
 export interface ChangeSetBundle {

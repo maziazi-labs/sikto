@@ -8,7 +8,7 @@ import type {
   ReversibilityTier,
   StepStatus,
 } from "../types";
-import { TIER_SHORT_LABEL } from "../types";
+import { TIER_LABEL, TIER_SHORT_LABEL } from "../types";
 
 const BADGE_BASE =
   "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium leading-4 ring-1 ring-inset whitespace-nowrap";
@@ -80,7 +80,7 @@ export interface TierBadgeProps {
 export function TierBadge({ tier, short = false, className }: TierBadgeProps) {
   return (
     <span className={cx(BADGE_BASE, TIER_CLASS[tier], className)} data-tier={tier}>
-      {short ? TIER_SHORT_LABEL[tier] : tier.replace(/_/g, " ").toLowerCase()}
+      {short ? TIER_SHORT_LABEL[tier] : TIER_LABEL[tier]}
     </span>
   );
 }
