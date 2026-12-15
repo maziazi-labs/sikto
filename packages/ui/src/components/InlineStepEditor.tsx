@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 import { cx } from "../lib/cx";
 import { truncateHash } from "../lib/format";
@@ -71,17 +71,28 @@ export function InlineStepEditor(props: InlineStepEditorProps) {
 
   const [draft, setDraft] = useState<Record<string, string>>({});
   const [isOmitted, setIsOmitted] = useState<boolean>(omitted);
-  const [currentRevision, setCurrentRevision] = useState<number>(revision);
-  const [currentPlanHash, setCurrentPlanHash] = useState<string>(planHash);
-  const [previousRevision, setPreviousRevision] = useState<number | undefined>(undefined);
+  const [plan, setPlan] = useState<{
+    revision: number;
+    planHash: string;
+    previousRevision?: number;
+  }>({ revision, planHash });
+  const lastSyncedProps = useRef({ revision, planHash });
   const [isSaving, setIsSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [isDirty, setIsDirty] = useState(false);
 
   useEffect(() => {
-    setCurrentRevision(revision);
-    setCurrentPlanHash(planHash);
-    setPreviousRevision(undefined);
+    if (lastSyncedProps.current.revision === revision && lastSyncedProps.current.planHash === planHash) {
+      return;
+    }
+    lastSyncedProps.current = { revision, planHash };
+    setPlan((current) => {
+      // The parent confirmed our own edit: keep the transition visible.
+      if (current.revision === revision && current.planHash === planHash) {
+        return current;
+      }
+      return { revision, planHash, previousRevision: current.revision };
+    });
   }, [planHash, revision]);
 
   useEffect(() => {
@@ -134,9 +145,11 @@ export function InlineStepEditor(props: InlineStepEditorProps) {
         ? await onSave(patch)
         : await transport?.updateStepArgs?.(changeSetId, stepKey, patch);
       if (result && typeof result === "object" && "revision" in result) {
-        setPreviousRevision(currentRevision);
-        setCurrentRevision(result.revision);
-        setCurrentPlanHash(result.planHash);
+        setPlan((current) => ({
+          revision: result.revision,
+          planHash: result.planHash,
+          previousRevision: current.revision,
+        }));
       }
       setDraft({});
       setIsDirty(false);
@@ -148,7 +161,7 @@ export function InlineStepEditor(props: InlineStepEditorProps) {
   }
 
   const canSave = Boolean(onSave || transport?.updateStepArgs);
-  const planChanged = previousRevision !== undefined;
+  const planChanged = plan.previousRevision !== undefined;
 
   return (
     <section
@@ -164,11 +177,11 @@ export function InlineStepEditor(props: InlineStepEditorProps) {
             {stepKey}
           </h3>
           <RevisionChip
-            revision={currentRevision}
-            previousRevision={planChanged ? previousRevision : undefined}
+            revision={plan.revision}
+            previousRevision={planChanged ? plan.previousRevision : undefined}
           />
-          <PlanHashChip planHash={currentPlanHash}>
-            <span title={currentPlanHash}>plan {truncateHash(currentPlanHash)}</span>
+          <PlanHashChip planHash={plan.planHash}>
+            <span title={plan.planHash}>plan {truncateHash(plan.planHash)}</span>
           </PlanHashChip>
         </div>
         {planChanged ? (

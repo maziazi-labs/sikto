@@ -57,6 +57,10 @@ export function PrInboxList(props: PrInboxListProps) {
   const [error, setError] = useState<string | null>(null);
   const [activeFilter, setActiveFilter] = useState<"ALL" | ChangeSetStatus>("ALL");
 
+  // Serialised so an inline `filter` object does not retrigger the load on
+  // every render.
+  const filterKey = JSON.stringify(filter ?? null);
+
   useEffect(() => {
     if (items !== undefined) {
       return;
@@ -88,7 +92,7 @@ export function PrInboxList(props: PrInboxListProps) {
     return () => {
       cancelled = true;
     };
-  }, [filter, items, transport]);
+  }, [filterKey, items, transport]);
 
   const source = items ?? loadedItems;
   const visible = useMemo(() => {
