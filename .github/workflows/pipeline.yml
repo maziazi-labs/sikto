@@ -27,6 +27,8 @@ jobs:
   title:
     name: title
     if: github.event_name == 'pull_request'
+    permissions:
+      pull-requests: read
     uses: maziazi-labs/ci-templates/.github/workflows/pr-title.yml@v1.6.0
     with:
       use-self-hosted: ${{ !inputs.force-github-runner }}
