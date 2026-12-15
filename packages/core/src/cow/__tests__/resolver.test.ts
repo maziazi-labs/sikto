@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { createStagedHandle } from "../handles.js";
 import { StagedHandleTable } from "../handle-table.js";
 import {
+  MissingBindingError,
   SpoofedHandleError,
   assertNoUnresolvedHandles,
   extractCausalEdges,
@@ -106,5 +107,74 @@ describe("recursive typed json walker", () => {
       { mode: "commit", bindings },
     );
     expect(result.value).toEqual({ body: "Refund re_live_9918", refund_id: "re_live_9918" });
+  });
+
+  it("refuses to commit a handle without a production binding", () => {
+    const table = new StagedHandleTable();
+    const handle = createStagedHandle("github", "issue", REFUND_ULID, "#/number");
+    table.registerHandle(handle, "step_1", -900001);
+    const raw = `staged://github/issue/${REFUND_ULID}#/number`;
+
+    expect(() =>
+      resolveHandles({ issue_number: raw, body: `see ${raw}` }, table, {
+        mode: "commit",
+        bindings: new Map(),
+      }),
+    ).toThrow(MissingBindingError);
+  });
+
+  it("reports unbound handles instead of leaking the staged value", () => {
+    const table = tableWithRefund();
+    const raw = `staged://stripe/refund/${REFUND_ULID}`;
+    const result = resolveHandles(
+      { refund_id: raw },
+      table,
+      { mode: "commit", bindings: new Map(), requireBindings: false },
+    );
+    expect(result.unboundHandles).toEqual([raw]);
+    expect(result.value).toEqual({ refund_id: raw });
+    expect(() => assertNoUnresolvedHandles(result)).toThrow(MissingBindingError);
+  });
+
+  it("resolves an explicit `#id` pointer to the same resource", () => {
+    const table = tableWithRefund();
+    const raw = `staged://stripe/refund/${REFUND_ULID}`;
+    const result = resolveHandles({ refund_id: `${raw}#id` }, table);
+    expect(result.value).toEqual({ refund_id: REFUND_ULID });
+    expect(result.unresolvedHandles).toEqual([]);
+  });
+
+  it("resolves an explicit `#field` pointer in an exact and a substring match", () => {
+    const table = new StagedHandleTable();
+    const handle = createStagedHandle("github", "issue", REFUND_ULID, "#number");
+    table.registerHandle(handle, "step_1", 42);
+
+    const raw = `staged://github/issue/${REFUND_ULID}#number`;
+    expect(resolveHandles({ issue_number: raw }, table).value).toEqual({
+      issue_number: 42,
+    });
+    expect(resolveHandles({ body: `see ${raw}` }, table).value).toEqual({
+      body: "see 42",
+    });
+    expect(resolveHandles({ body: `see ${raw}` }, table).unresolvedHandles).toEqual(
+      [],
+    );
+  });
+
+  it("resolves a strict integer sentinel to a causal edge and a typed value", () => {
+    const table = new StagedHandleTable();
+    const handle = createStagedHandle("github", "issue", REFUND_ULID);
+    const entry = table.registerHandle(handle, "step_1", -900001);
+    table.registerSentinel(-900001, entry);
+
+    const result = resolveHandles({ issue_number: -900001 }, table);
+    expect(result.dependentStepKeys).toEqual(["step_1"]);
+    expect(result.value).toEqual({ issue_number: -900001 });
+
+    const committed = resolveHandles({ issue_number: -900001 }, table, {
+      mode: "commit",
+      bindings: new Map([[`staged://github/issue/${REFUND_ULID}`, 4711]]),
+    });
+    expect(committed.value).toEqual({ issue_number: 4711 });
   });
 });

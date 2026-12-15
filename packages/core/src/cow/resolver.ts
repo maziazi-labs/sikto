@@ -8,14 +8,21 @@
  *                     original JSON type (e.g. a number sentinel stays a
  *                     number),
  *   - substring match -> the handle embedded in a larger string is replaced by
- *                     the stringified staged value.
+ *                     the stringified staged value,
+ *   - bare sentinel -> a strict-integer sentinel (`-900001`, `-900002`, …)
+ *                     is recognised as a reference to the staged resource it
+ *                     was allocated for.
  *
  * Handles that are not registered in the session handle table are NEVER
  * substituted: an external text that merely contains `staged://...` must not
  * be able to spoof a staged resource.
+ *
+ * At commit time the resolution is fail-closed: a registered handle without a
+ * production binding raises `MissingBindingError` instead of silently leaking
+ * the staged value to the SaaS.
  */
 
-import { findHandleTokens } from "./handles.js";
+import { HANDLE_TOKEN_PATTERN } from "./handles.js";
 import type { StagedHandleEntry, StagedHandleTable } from "./handle-table.js";
 
 export type HandleResolutionMode =
@@ -28,6 +35,12 @@ export interface HandleResolutionOptions {
   readonly mode?: HandleResolutionMode;
   /** Production bindings keyed by canonical handle raw value. */
   readonly bindings?: ReadonlyMap<string, unknown>;
+  /**
+   * In commit mode, a registered handle without a binding raises
+   * `MissingBindingError` instead of falling back to the staged value.
+   * Defaults to `true`.
+   */
+  readonly requireBindings?: boolean;
 }
 
 export interface HandleResolutionResult {
@@ -39,6 +52,8 @@ export interface HandleResolutionResult {
   readonly dependentStepKeys: readonly string[];
   /** Handle-looking tokens that were not registered (possible spoofing). */
   readonly unresolvedHandles: readonly string[];
+  /** Registered handles without a production binding (commit mode). */
+  readonly unboundHandles: readonly string[];
 }
 
 export class SpoofedHandleError extends Error {
@@ -54,16 +69,41 @@ export class SpoofedHandleError extends Error {
   }
 }
 
+export class MissingBindingError extends Error {
+  readonly handles: readonly string[];
+
+  constructor(handles: readonly string[]) {
+    super(
+      `No production binding for staged handle(s): ${handles.join(", ")}. ` +
+        "Refusing to send a staged value to production.",
+    );
+    this.name = "MissingBindingError";
+    this.handles = handles;
+  }
+}
+
+export class HandleValueNotInlineableError extends Error {
+  constructor(handle: string) {
+    super(
+      `Staged handle "${handle}" resolves to a value that cannot be inlined into a string.`,
+    );
+    this.name = "HandleValueNotInlineableError";
+  }
+}
+
 interface ResolutionContext {
   readonly table: StagedHandleTable;
   readonly mode: HandleResolutionMode;
   readonly bindings: ReadonlyMap<string, unknown>;
+  readonly requireBindings: boolean;
   readonly usedHandles: string[];
   readonly usedHandleSet: Set<string>;
   readonly dependentStepKeys: string[];
   readonly dependentStepKeySet: Set<string>;
   readonly unresolvedHandles: string[];
   readonly unresolvedSet: Set<string>;
+  readonly unboundHandles: string[];
+  readonly unboundSet: Set<string>;
 }
 
 function pushUnique(list: string[], set: Set<string>, value: string): void {
@@ -72,45 +112,84 @@ function pushUnique(list: string[], set: Set<string>, value: string): void {
   list.push(value);
 }
 
-function valueForEntry(
+function bindingFor(
   entry: StagedHandleEntry,
-  ctx: ResolutionContext,
-): unknown {
+  bindings: ReadonlyMap<string, unknown>,
+): { bound: boolean; value?: unknown } {
+  if (bindings.has(entry.raw)) return { bound: true, value: bindings.get(entry.raw) };
+  if (bindings.has(entry.baseRaw)) {
+    return { bound: true, value: bindings.get(entry.baseRaw) };
+  }
+  return { bound: false };
+}
+
+function valueForEntry(entry: StagedHandleEntry, ctx: ResolutionContext): unknown {
   if (ctx.mode === "commit") {
-    if (ctx.bindings.has(entry.raw)) return ctx.bindings.get(entry.raw);
-    if (ctx.bindings.has(entry.baseRaw)) return ctx.bindings.get(entry.baseRaw);
-    return entry.value;
+    const binding = bindingFor(entry, ctx.bindings);
+    if (binding.bound) return binding.value;
+
+    // Fail closed: never leak the staged value to production.
+    pushUnique(ctx.unboundHandles, ctx.unboundSet, entry.raw);
+    if (ctx.requireBindings) {
+      throw new MissingBindingError([entry.raw]);
+    }
+    return entry.raw;
   }
   return entry.value;
+}
+
+function inlineValue(value: unknown, handle: string): string {
+  if (value === null) return "null";
+  switch (typeof value) {
+    case "string":
+      return value;
+    case "number":
+    case "boolean":
+    case "bigint":
+      return String(value);
+    default:
+      throw new HandleValueNotInlineableError(handle);
+  }
+}
+
+function useEntry(entry: StagedHandleEntry, ctx: ResolutionContext): void {
+  pushUnique(ctx.usedHandles, ctx.usedHandleSet, entry.raw);
+  pushUnique(ctx.dependentStepKeys, ctx.dependentStepKeySet, entry.stepKey);
 }
 
 function resolveString(value: string, ctx: ResolutionContext): unknown {
   const exact = ctx.table.resolve(value);
   if (exact) {
-    pushUnique(ctx.usedHandles, ctx.usedHandleSet, exact.raw);
-    pushUnique(ctx.dependentStepKeys, ctx.dependentStepKeySet, exact.stepKey);
+    useEntry(exact, ctx);
     return valueForEntry(exact, ctx);
   }
 
-  const tokens = findHandleTokens(value);
-  if (tokens.length === 0) return value;
+  const matches = [...value.matchAll(HANDLE_TOKEN_PATTERN)];
+  if (matches.length === 0) return value;
 
-  let result = value;
-  for (const token of tokens) {
+  let result = "";
+  let cursor = 0;
+  for (const match of matches) {
+    const token = match[0];
+    const index = match.index ?? 0;
+    result += value.slice(cursor, index);
+
     const entry = ctx.table.resolve(token);
     if (!entry) {
       pushUnique(ctx.unresolvedHandles, ctx.unresolvedSet, token);
-      continue;
+      result += token;
+    } else {
+      useEntry(entry, ctx);
+      const replacement = valueForEntry(entry, ctx);
+      result += inlineValue(replacement, entry.raw);
     }
-    pushUnique(ctx.usedHandles, ctx.usedHandleSet, entry.raw);
-    pushUnique(ctx.dependentStepKeys, ctx.dependentStepKeySet, entry.stepKey);
-    const replacement = valueForEntry(entry, ctx);
-    result = result.split(token).join(String(replacement));
+    cursor = index + token.length;
   }
+  result += value.slice(cursor);
   return result;
 }
 
-function isPlainObject(value: unknown): value is Record<string, unknown> {
+export function isPlainObject(value: unknown): value is Record<string, unknown> {
   if (typeof value !== "object" || value === null || Array.isArray(value)) {
     return false;
   }
@@ -120,6 +199,12 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
 
 function walk(value: unknown, ctx: ResolutionContext): unknown {
   if (typeof value === "string") return resolveString(value, ctx);
+  if (typeof value === "number") {
+    const entry = ctx.table.resolveSentinel(value);
+    if (!entry) return value;
+    useEntry(entry, ctx);
+    return valueForEntry(entry, ctx);
+  }
   if (Array.isArray(value)) return value.map((item) => walk(item, ctx));
   if (isPlainObject(value)) {
     const out: Record<string, unknown> = {};
@@ -143,12 +228,15 @@ export function resolveHandles(
     table,
     mode: options.mode ?? "staged",
     bindings: options.bindings ?? new Map<string, unknown>(),
+    requireBindings: options.requireBindings ?? true,
     usedHandles: [],
     usedHandleSet: new Set<string>(),
     dependentStepKeys: [],
     dependentStepKeySet: new Set<string>(),
     unresolvedHandles: [],
     unresolvedSet: new Set<string>(),
+    unboundHandles: [],
+    unboundSet: new Set<string>(),
   };
 
   return {
@@ -156,6 +244,7 @@ export function resolveHandles(
     usedHandles: ctx.usedHandles,
     dependentStepKeys: ctx.dependentStepKeys,
     unresolvedHandles: ctx.unresolvedHandles,
+    unboundHandles: ctx.unboundHandles,
   };
 }
 
@@ -172,10 +261,13 @@ export function extractCausalEdges(
 
 /**
  * Throw when the payload references a `staged://` handle that Sikto never
- * registered. Used to fail fast on spoofed handles.
+ * registered, or a registered handle that has no production binding.
  */
 export function assertNoUnresolvedHandles(result: HandleResolutionResult): void {
   if (result.unresolvedHandles.length > 0) {
     throw new SpoofedHandleError(result.unresolvedHandles);
+  }
+  if (result.unboundHandles.length > 0) {
+    throw new MissingBindingError(result.unboundHandles);
   }
 }

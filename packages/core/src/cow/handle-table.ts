@@ -4,9 +4,19 @@
  * The table is the anti-spoofing boundary of the resolver: a `staged://`
  * string is only ever resolved when it was registered by Sikto itself for the
  * active change set. Anything else is left untouched.
+ *
+ * The table also maps the deterministic strict-integer sentinels
+ * (`-900001`, `-900002`, …) to the handle they stand for, so that a bare
+ * integer in a staged argument is recognised as a reference to a staged
+ * resource.
  */
 
-import { baseStagedHandleRaw, type StagedHandle } from "./handles.js";
+import {
+  DEFAULT_HANDLE_POINTER,
+  baseStagedHandleRaw,
+  normalizeStagedHandleRaw,
+  type StagedHandle,
+} from "./handles.js";
 
 export interface StagedHandleEntry {
   /** Canonical handle (with pointer). */
@@ -21,11 +31,14 @@ export interface StagedHandleEntry {
   readonly stepKey: string;
   /** Typed staged value the agent observed (e.g. a number sentinel). */
   readonly value: unknown;
+  /** Strict-integer sentinel bound to this entry, when it has one. */
+  readonly sentinel?: number;
 }
 
 export class StagedHandleTable {
   private readonly byRaw = new Map<string, StagedHandleEntry>();
   private readonly byBaseRaw = new Map<string, StagedHandleEntry>();
+  private readonly bySentinel = new Map<number, StagedHandleEntry>();
 
   /**
    * Register a staged handle. Registering the same raw handle twice keeps the
@@ -37,8 +50,24 @@ export class StagedHandleTable {
     if (existing) return existing;
 
     this.byRaw.set(entry.raw, entry);
-    if (!this.byBaseRaw.has(entry.baseRaw)) {
+    if (entry.pointer === DEFAULT_HANDLE_POINTER) {
+      this.byRaw.set(entry.baseRaw, entry);
+    }
+
+    // The pointer-less alias prefers the entry that carries the default
+    // pointer, so resolving `staged://c/r/ID` never returns a pointer
+    // specific value by accident.
+    const existingBase = this.byBaseRaw.get(entry.baseRaw);
+    if (
+      !existingBase ||
+      (existingBase.pointer !== DEFAULT_HANDLE_POINTER &&
+        entry.pointer === DEFAULT_HANDLE_POINTER)
+    ) {
       this.byBaseRaw.set(entry.baseRaw, entry);
+    }
+
+    if (entry.sentinel !== undefined && !this.bySentinel.has(entry.sentinel)) {
+      this.bySentinel.set(entry.sentinel, entry);
     }
     return entry;
   }
@@ -61,19 +90,40 @@ export class StagedHandleTable {
     });
   }
 
+  /** Bind a strict-integer sentinel to a registered handle. */
+  registerSentinel(sentinel: number, entry: StagedHandleEntry): StagedHandleEntry {
+    const bound = this.register({ ...entry, sentinel });
+    if (!this.bySentinel.has(sentinel)) {
+      this.bySentinel.set(sentinel, bound);
+    }
+    return bound;
+  }
+
   /** Exact lookup by canonical raw handle. */
   get(raw: string): StagedHandleEntry | undefined {
     return this.byRaw.get(raw);
   }
 
   /**
-   * Lookup used by the resolver: exact raw match first, then the pointer-less
+   * Lookup used by the resolver: exact raw match first, then the normalized
+   * form (the default pointer `#id` is implicit), then the pointer-less
    * alias of a registered handle.
    */
   resolve(raw: string): StagedHandleEntry | undefined {
     const exact = this.byRaw.get(raw);
     if (exact) return exact;
+
+    const normalized = normalizeStagedHandleRaw(raw);
+    if (normalized !== raw) {
+      const byNormalized = this.byRaw.get(normalized);
+      if (byNormalized) return byNormalized;
+    }
     return this.byBaseRaw.get(raw);
+  }
+
+  /** Resolve a strict-integer sentinel to the handle it stands for. */
+  resolveSentinel(sentinel: number): StagedHandleEntry | undefined {
+    return this.bySentinel.get(sentinel);
   }
 
   /** True when the raw handle was registered by Sikto. */

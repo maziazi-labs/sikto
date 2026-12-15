@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import { SessionCowOverlay } from "../overlay.js";
 
 const REFUND_ULID = "01J8ZQ9K3M4N5P6R7S8T9V0WX";
+const ISSUE_ULID = "01J8ZQ9K3M4N5P6R7S8T9V0WY";
 
 describe("session cow overlay", () => {
   it("forwards a read that misses the overlay and records a snapshot", async () => {
@@ -68,6 +69,212 @@ describe("session cow overlay", () => {
     expect(step.status).toBe("STAGED");
     expect(step.dependsOnStepKeys).toEqual([]);
     expect(overlay.listHandles()).toHaveLength(1);
+  });
+
+  it("serves a read that addresses a staged resource by its symbolic handle", async () => {
+    const overlay = new SessionCowOverlay();
+    const passthrough = vi.fn(async () => {
+      throw new Error("passthrough must not be called");
+    });
+
+    overlay.stageWrite({
+      stepKey: "step_1",
+      connector: "github",
+      resourceType: "issue",
+      action: "issues.create",
+      args: { title: "Bug" },
+      mode: "create",
+      stagedId: ISSUE_ULID,
+      stagedValue: { id: ISSUE_ULID, number: 42 },
+    });
+
+    const result = await overlay.readThrough(
+      {
+        connector: "github",
+        resourceType: "issue",
+        resourceId: `staged://github/issue/${ISSUE_ULID}`,
+      },
+      passthrough,
+    );
+
+    expect(passthrough).not.toHaveBeenCalled();
+    expect(result.source).toBe("overlay");
+    expect(result.value).toEqual({ id: ISSUE_ULID, number: 42 });
+  });
+
+  it("serves a read that addresses a staged resource by its integer sentinel", async () => {
+    const overlay = new SessionCowOverlay();
+    const passthrough = vi.fn(async () => {
+      throw new Error("passthrough must not be called");
+    });
+
+    const { step } = overlay.stageWrite({
+      stepKey: "step_1",
+      connector: "github",
+      resourceType: "issue",
+      action: "issues.create",
+      args: { title: "Bug" },
+      mode: "create",
+      stagedId: ISSUE_ULID,
+      strictIntegerIdentity: true,
+    });
+
+    expect(step.stagedValue).toBe(-900001);
+
+    const result = await overlay.readThrough(
+      {
+        connector: "github",
+        resourceType: "issue",
+        resourceId: "-900001",
+      },
+      passthrough,
+    );
+
+    expect(passthrough).not.toHaveBeenCalled();
+    expect(result.source).toBe("overlay");
+    expect(result.value).toBe(-900001);
+  });
+
+  it("allocates a distinct sentinel per staged resource", () => {
+    const overlay = new SessionCowOverlay();
+    const first = overlay.stageWrite({
+      stepKey: "step_1",
+      connector: "github",
+      resourceType: "issue",
+      action: "issues.create",
+      args: {},
+      mode: "create",
+      stagedId: ISSUE_ULID,
+      strictIntegerIdentity: true,
+    });
+    const second = overlay.stageWrite({
+      stepKey: "step_2",
+      connector: "github",
+      resourceType: "pull_request",
+      action: "pulls.create",
+      args: {},
+      mode: "create",
+      stagedId: "01J8ZQ9K3M4N5P6R7S8T9V0WZ",
+      strictIntegerIdentity: true,
+    });
+
+    expect(first.step.stagedValue).toBe(-900001);
+    expect(second.step.stagedValue).toBe(-900002);
+  });
+
+  it("records a causal edge when a later step references a sentinel", () => {
+    const overlay = new SessionCowOverlay();
+    overlay.stageWrite({
+      stepKey: "step_1",
+      connector: "github",
+      resourceType: "issue",
+      action: "issues.create",
+      args: {},
+      mode: "create",
+      stagedId: ISSUE_ULID,
+      strictIntegerIdentity: true,
+    });
+
+    const { step, dependsOnStepKeys } = overlay.stageWrite({
+      stepKey: "step_2",
+      connector: "github",
+      resourceType: "pull_request",
+      action: "pulls.create",
+      args: { issue_number: -900001 },
+      mode: "create",
+      stagedId: "01J8ZQ9K3M4N5P6R7S8T9V0WZ",
+    });
+
+    expect(dependsOnStepKeys).toEqual(["step_1"]);
+    expect(step.dependsOnStepKeys).toEqual(["step_1"]);
+  });
+
+  it("substitutes the real integer at commit time", () => {
+    const overlay = new SessionCowOverlay();
+    overlay.stageWrite({
+      stepKey: "step_1",
+      connector: "github",
+      resourceType: "issue",
+      action: "issues.create",
+      args: {},
+      mode: "create",
+      stagedId: ISSUE_ULID,
+      strictIntegerIdentity: true,
+    });
+
+    const result = overlay.substituteForCommit(
+      { issue_number: -900001 },
+      new Map([[`staged://github/issue/${ISSUE_ULID}`, 4711]]),
+    );
+
+    expect(result.value).toEqual({ issue_number: 4711 });
+  });
+
+  it("merges an update into the value it already holds", async () => {
+    const overlay = new SessionCowOverlay();
+    await overlay.readThrough(
+      { connector: "linear", resourceType: "issue", resourceId: "SUP-412" },
+      async () => ({ id: "SUP-412", title: "Bug", state: "open" }),
+    );
+
+    overlay.stageWrite({
+      stepKey: "step_1",
+      connector: "linear",
+      resourceType: "issue",
+      action: "issues.update",
+      args: { state: "closed" },
+      mode: "update",
+      resourceId: "SUP-412",
+    });
+
+    const result = await overlay.readThrough(
+      { connector: "linear", resourceType: "issue", resourceId: "SUP-412" },
+      async () => {
+        throw new Error("passthrough must not be called");
+      },
+    );
+
+    expect(result.value).toEqual({ id: "SUP-412", title: "Bug", state: "closed" });
+  });
+
+  it("accumulates consecutive updates", async () => {
+    const overlay = new SessionCowOverlay();
+    await overlay.readThrough(
+      { connector: "linear", resourceType: "issue", resourceId: "SUP-412" },
+      async () => ({ id: "SUP-412", title: "Bug", state: "open" }),
+    );
+
+    overlay.stageWrite({
+      stepKey: "step_1",
+      connector: "linear",
+      resourceType: "issue",
+      action: "issues.update",
+      args: { state: "closed" },
+      mode: "update",
+      resourceId: "SUP-412",
+    });
+    overlay.stageWrite({
+      stepKey: "step_2",
+      connector: "linear",
+      resourceType: "issue",
+      action: "issues.update",
+      args: { title: "Bug (fixed)" },
+      mode: "update",
+      resourceId: "SUP-412",
+    });
+
+    const result = await overlay.readThrough(
+      { connector: "linear", resourceType: "issue", resourceId: "SUP-412" },
+      async () => {
+        throw new Error("passthrough must not be called");
+      },
+    );
+
+    expect(result.value).toEqual({
+      id: "SUP-412",
+      title: "Bug (fixed)",
+      state: "closed",
+    });
   });
 
   it("extracts causal edges from a later write that references a staged handle", () => {

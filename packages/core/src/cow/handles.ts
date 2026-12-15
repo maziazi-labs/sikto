@@ -33,6 +33,15 @@ const RESOURCE_TYPE_PATTERN = /^[a-z0-9][a-z0-9_-]*$/;
 const RESOURCE_ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._~-]*$/;
 const POINTER_PATTERN = /^#([A-Za-z0-9_-]+|(\/[^/#]*)*)?$/;
 
+/**
+ * Canonical grammar of the optional pointer suffix of a staged handle.
+ *
+ * A pointer is either a field name (`#id`, `#number`) or a JSON pointer
+ * (`#/fields/number`). The same grammar is used by `parseStagedHandle`,
+ * `findHandleTokens` and `createStagedHandle`.
+ */
+export const HANDLE_POINTER_PATTERN = POINTER_PATTERN;
+
 const CROCKFORD_BASE32 = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
 
 /** A canonical staged handle. */
@@ -139,18 +148,32 @@ export function baseStagedHandleRaw(handle: StagedHandle): string {
 }
 
 /**
+ * Pattern matching a staged handle inside a free-form string. The pointer
+ * suffix follows the very same grammar as {@link HANDLE_POINTER_PATTERN}.
+ */
+export const HANDLE_TOKEN_PATTERN =
+  /staged:\/\/[a-z0-9][a-z0-9_-]*\/[a-z0-9][a-z0-9_-]*\/[A-Za-z0-9][A-Za-z0-9._~-]*(?:#[A-Za-z0-9_-]+|#(?:\/[^/#]*)*)?/g;
+
+/**
+ * Normalize a handle string to its canonical lookup form: the default pointer
+ * `#id` is implicit, so `staged://c/r/ID#id` and `staged://c/r/ID` address
+ * the same resource.
+ */
+export function normalizeStagedHandleRaw(raw: string): string {
+  const parsed = parseStagedHandle(raw);
+  if (!parsed) return raw;
+  if (parsed.pointer === DEFAULT_HANDLE_POINTER) {
+    return baseStagedHandleRaw(parsed);
+  }
+  return raw;
+}
+
+/**
  * Extract every handle-looking token from a free-form string. Used to detect
  * handles embedded inside larger text (e.g. an email body).
  */
 export function findHandleTokens(value: string): string[] {
-  const tokens: string[] = [];
-  const pattern =
-    /staged:\/\/[a-z0-9][a-z0-9_-]*\/[a-z0-9][a-z0-9_-]*\/[A-Za-z0-9][A-Za-z0-9._~-]*(?:#(?:\/[^/#]*)*)?/g;
-  let match: RegExpExecArray | null;
-  while ((match = pattern.exec(value)) !== null) {
-    tokens.push(match[0]);
-  }
-  return tokens;
+  return [...value.matchAll(HANDLE_TOKEN_PATTERN)].map((match) => match[0]);
 }
 
 /** True when the value is the deterministic strict-integer sentinel. */
@@ -179,6 +202,10 @@ function defaultRandomBytes(length: number): Uint8Array {
     webCrypto.getRandomValues(bytes);
     return bytes;
   }
+  // Fallback for runtimes without a WebCrypto implementation. The entropy is
+  // not cryptographic, which is acceptable here: the security of a staged
+  // handle rests on the session handle table (only registered handles are
+  // ever resolved), not on the unpredictability of its id.
   for (let i = 0; i < length; i += 1) {
     bytes[i] = Math.floor(Math.random() * 256);
   }
