@@ -45,10 +45,10 @@ jobs:
       test-command: |
         corepack enable
         pnpm install --frozen-lockfile
-        pnpm run lint --if-present
-        pnpm run typecheck --if-present
-        pnpm run test --if-present
-        pnpm run build --if-present
+        pnpm --if-present run lint
+        pnpm --if-present run typecheck
+        pnpm --if-present run test
+        pnpm --if-present run build
 
   ci-gate:
     name: ci gate
