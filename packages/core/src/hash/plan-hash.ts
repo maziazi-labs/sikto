@@ -46,27 +46,63 @@ export interface PlanHashInput {
 
 export interface PlanHashOptions extends StrictJsonOptions {}
 
+/** The environments a change set can target. */
+export const TARGET_ENVIRONMENTS: readonly string[] = [
+  "sandbox",
+  "staging",
+  "production",
+];
+
+/** The 3 tiers a step can be stratified into. */
+export const REVERSIBILITY_TIERS: readonly string[] = [
+  "REVERSIBLE",
+  "NATIVE_DRAFT",
+  "IRREVERSIBLE_OUTBOX",
+];
+
+function assertTargetEnvironment(targetEnvironment: string): void {
+  if (!TARGET_ENVIRONMENTS.includes(targetEnvironment)) {
+    throw new StrictJsonError(
+      "targetEnvironment",
+      `unknown target environment "${targetEnvironment}"`,
+    );
+  }
+}
+
+function assertReversibilityTier(reversibilityTier: string): void {
+  if (!REVERSIBILITY_TIERS.includes(reversibilityTier)) {
+    throw new StrictJsonError(
+      "reversibilityTier",
+      `unknown reversibility tier "${reversibilityTier}"`,
+    );
+  }
+}
+
 /**
  * Build the exact payload that is canonicalized and hashed.
  *
- * `dependsOnStepKeys` is a set, so it is sorted to make equivalent payloads
- * hash identically.
+ * `dependsOnStepKeys` is a set, so it is de-duplicated and sorted to make
+ * equivalent payloads hash identically.
  */
 export function buildPlanHashPayload(input: PlanHashInput): Record<string, unknown> {
+  assertTargetEnvironment(input.targetEnvironment);
   return {
     orgId: input.orgId,
     changeSetId: input.changeSetId,
     revision: input.revision,
     targetEnvironment: input.targetEnvironment,
-    steps: input.steps.map((step) => ({
-      stepKey: step.stepKey,
-      connector: step.connector,
-      manifestVersion: step.manifestVersion,
-      action: step.action,
-      args: step.args,
-      dependsOnStepKeys: [...step.dependsOnStepKeys].sort(),
-      reversibilityTier: step.reversibilityTier,
-    })),
+    steps: input.steps.map((step) => {
+      assertReversibilityTier(step.reversibilityTier);
+      return {
+        stepKey: step.stepKey,
+        connector: step.connector,
+        manifestVersion: step.manifestVersion,
+        action: step.action,
+        args: step.args,
+        dependsOnStepKeys: [...new Set(step.dependsOnStepKeys)].sort(),
+        reversibilityTier: step.reversibilityTier,
+      };
+    }),
     preconditions: input.preconditions,
   };
 }

@@ -188,3 +188,53 @@ describe("strict json validation", () => {
     ).toThrow(StrictJsonError);
   });
 });
+
+describe("plan hash hardening", () => {
+  it("hashes equivalent dependency sets identically", () => {
+    const duplicated = computePlanHash({
+      ...BASE_PLAN,
+      steps: [
+        { ...BASE_PLAN.steps[0]!, dependsOnStepKeys: ["step_2", "step_2"] },
+        { ...BASE_PLAN.steps[1]!, stepKey: "step_2", dependsOnStepKeys: [] },
+      ],
+    });
+    const single = computePlanHash({
+      ...BASE_PLAN,
+      steps: [
+        { ...BASE_PLAN.steps[0]!, dependsOnStepKeys: ["step_2"] },
+        { ...BASE_PLAN.steps[1]!, stepKey: "step_2", dependsOnStepKeys: [] },
+      ],
+    });
+    expect(duplicated).toBe(single);
+  });
+
+  it("rejects a circular payload", () => {
+    const circular: Record<string, unknown> = { a: 1 };
+    circular.self = circular;
+    expect(() => assertStrictJson(circular)).toThrow(/circular reference/);
+  });
+
+  it("rejects a sparse array", () => {
+    const sparse = new Array(3);
+    sparse[0] = 1;
+    expect(() => assertStrictJson(sparse)).toThrow(/sparse arrays/);
+  });
+
+  it("rejects an unknown target environment", () => {
+    expect(() =>
+      computePlanHash({ ...BASE_PLAN, targetEnvironment: "prod" }),
+    ).toThrow(/unknown target environment/);
+  });
+
+  it("rejects an unknown reversibility tier", () => {
+    expect(() =>
+      computePlanHash({
+        ...BASE_PLAN,
+        steps: [
+          { ...BASE_PLAN.steps[0]!, reversibilityTier: "IRREVERSIBLE" as never },
+          BASE_PLAN.steps[1]!,
+        ],
+      }),
+    ).toThrow(/unknown reversibility tier/);
+  });
+});

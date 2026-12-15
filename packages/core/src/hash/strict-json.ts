@@ -70,6 +70,7 @@ export function assertStrictJson(
     ...(options.moneyCentsFields ?? []),
   ]);
   const moneyPaths = new Set(options.moneyCentsPaths ?? []);
+  const seen = new WeakSet<object>();
 
   const visit = (current: unknown, path: string): void => {
     if (current === undefined) {
@@ -113,27 +114,46 @@ export function assertStrictJson(
       );
     }
 
-    if (Array.isArray(current)) {
-      current.forEach((item, index) => visit(item, joinPath(path, String(index))));
-      return;
+    if (seen.has(current as object)) {
+      throw new StrictJsonError(path, "circular reference is not allowed");
     }
+    seen.add(current as object);
 
-    if (!isPlainObject(current as object)) {
-      throw new StrictJsonError(
-        path,
-        "only plain objects and arrays are allowed",
-      );
-    }
+    try {
+      if (Array.isArray(current)) {
+        for (let index = 0; index < current.length; index += 1) {
+          if (!(index in current)) {
+            throw new StrictJsonError(
+              joinPath(path, String(index)),
+              "sparse arrays are not allowed",
+            );
+          }
+          visit(current[index], joinPath(path, String(index)));
+        }
+        return;
+      }
 
-    for (const [key, item] of Object.entries(current as Record<string, unknown>)) {
-      const childPath = joinPath(path, key);
-      if (item === undefined) {
-        throw new StrictJsonError(childPath, "undefined is not allowed");
+      if (!isPlainObject(current as object)) {
+        throw new StrictJsonError(
+          path,
+          "only plain objects and arrays are allowed",
+        );
       }
-      if (moneyFields.has(key) || moneyPaths.has(childPath)) {
-        assertIntegerCents(item, childPath);
+
+      for (const [key, item] of Object.entries(
+        current as Record<string, unknown>,
+      )) {
+        const childPath = joinPath(path, key);
+        if (item === undefined) {
+          throw new StrictJsonError(childPath, "undefined is not allowed");
+        }
+        if (moneyFields.has(key) || moneyPaths.has(childPath)) {
+          assertIntegerCents(item, childPath);
+        }
+        visit(item, childPath);
       }
-      visit(item, childPath);
+    } finally {
+      seen.delete(current as object);
     }
   };
 
