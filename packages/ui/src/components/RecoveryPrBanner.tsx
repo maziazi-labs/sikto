@@ -40,7 +40,7 @@ function sentryHref(step: AmbiguousStep): string | null {
     return step.sentryIssueUrl;
   }
   if (step.sentryEventId) {
-    return `https://sentry.io/issues/${step.sentryEventId}/`;
+    return `https://sentry.io/issues/${encodeURIComponent(step.sentryEventId)}/`;
   }
   return null;
 }

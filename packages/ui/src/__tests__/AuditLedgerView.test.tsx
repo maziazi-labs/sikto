@@ -38,7 +38,7 @@ describe("AuditLedgerView", () => {
     const { container } = render(<AuditLedgerView entries={entries} />);
 
     expect(container.querySelector('[data-chain-verified="true"]')).toHaveTextContent(
-      "Hash chain verified",
+      "Hash chain linked",
     );
   });
 

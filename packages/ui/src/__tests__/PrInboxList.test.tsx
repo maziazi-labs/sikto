@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import { PrInboxList } from "../components/PrInboxList";
 import type { PrInboxItem } from "../models";
+import { SiktoTransportProvider } from "../transport";
 
 const rows: PrInboxItem[] = [
   {
@@ -94,6 +95,44 @@ describe("PrInboxList", () => {
   it("shows an empty state", () => {
     render(<PrInboxList items={[]} />);
 
+    expect(screen.getByText(/No Business PRs/i)).toBeInTheDocument();
+  });
+
+  it("drops the loading skeleton once the caller supplies rows", async () => {
+    const transport = { listChangeSets: () => new Promise<PrInboxItem[]>(() => {}) };
+    const { rerender, container } = render(
+      <SiktoTransportProvider transport={transport}>
+        <PrInboxList items={undefined} />
+      </SiktoTransportProvider>,
+    );
+
+    expect(container.querySelector('[aria-busy="true"]')).toBeInTheDocument();
+
+    rerender(
+      <SiktoTransportProvider transport={transport}>
+        <PrInboxList items={rows} />
+      </SiktoTransportProvider>,
+    );
+
+    expect(container.querySelector('[aria-busy="true"]')).not.toBeInTheDocument();
+    expect(screen.getByText("Refund ch_456")).toBeInTheDocument();
+  });
+
+  it("drops the loading skeleton when the caller supplies an empty list", async () => {
+    const transport = { listChangeSets: () => new Promise<PrInboxItem[]>(() => {}) };
+    const { rerender, container } = render(
+      <SiktoTransportProvider transport={transport}>
+        <PrInboxList items={undefined} />
+      </SiktoTransportProvider>,
+    );
+
+    rerender(
+      <SiktoTransportProvider transport={transport}>
+        <PrInboxList items={[]} />
+      </SiktoTransportProvider>,
+    );
+
+    expect(container.querySelector('[aria-busy="true"]')).not.toBeInTheDocument();
     expect(screen.getByText(/No Business PRs/i)).toBeInTheDocument();
   });
 });

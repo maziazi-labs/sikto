@@ -29,6 +29,13 @@ export interface InlineStepEditorProps {
     args?: Record<string, unknown>;
     omitted?: boolean;
   }) => Promise<StepRevision | void> | void;
+  /**
+   * Called after a successful save with the new revision and plan hash.
+   *
+   * The editor keeps the saved draft locally; the parent stays responsible for
+   * refreshing `args` so the inputs reflect the persisted plan.
+   */
+  onSaved?: (revision: StepRevision) => void;
   className?: string;
 }
 
@@ -54,6 +61,7 @@ export function InlineStepEditor(props: InlineStepEditorProps) {
     revision,
     planHash,
     onSave,
+    onSaved,
     className,
   } = props;
 
@@ -113,6 +121,7 @@ export function InlineStepEditor(props: InlineStepEditorProps) {
 
   function handleChange(field: string, next: string) {
     setDraft((current) => ({ ...current, [field]: next }));
+    setError(null);
     setIsDirty(true);
   }
 
@@ -127,7 +136,18 @@ export function InlineStepEditor(props: InlineStepEditorProps) {
       const nextArgs: Record<string, unknown> = { ...args };
       for (const field of Object.keys(draft)) {
         const raw = args[field];
-        nextArgs[field] = typeof raw === "number" ? Number(draft[field]) : draft[field];
+        if (typeof raw === "number") {
+          const parsed = Number(draft[field]);
+          // Never send an empty or non-finite amount: it would silently become
+          // `0` or `NaN` in the persisted plan and bump the plan revision.
+          if (draft[field].trim() === "" || !Number.isFinite(parsed)) {
+            setError(`"${field}" must be a finite number`);
+            return;
+          }
+          nextArgs[field] = parsed;
+        } else {
+          nextArgs[field] = draft[field];
+        }
       }
       patch.args = nextArgs;
     }
@@ -150,6 +170,7 @@ export function InlineStepEditor(props: InlineStepEditorProps) {
           planHash: result.planHash,
           previousRevision: current.revision,
         }));
+        onSaved?.({ revision: result.revision, planHash: result.planHash });
       }
       setDraft({});
       setIsDirty(false);

@@ -103,6 +103,80 @@ describe("InlineStepEditor", () => {
     });
   });
 
+  it("rejects an emptied numeric field instead of saving a wrong amount", async () => {
+    const user = userEvent.setup();
+    const onSave = vi.fn();
+
+    render(
+      <InlineStepEditor
+        changeSetId="cs_1"
+        stepKey="step_3"
+        args={{ amount_refunded: 5000 }}
+        revision={1}
+        planHash="plan-v1"
+        onSave={onSave}
+      />,
+    );
+
+    await user.clear(screen.getByLabelText("amount_refunded"));
+    await user.click(screen.getByRole("button", { name: "Save step" }));
+
+    expect(onSave).not.toHaveBeenCalled();
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      '"amount_refunded" must be a finite number',
+    );
+  });
+
+  it("rejects a non-numeric value in a numeric field", async () => {
+    const user = userEvent.setup();
+    const onSave = vi.fn();
+
+    render(
+      <InlineStepEditor
+        changeSetId="cs_1"
+        stepKey="step_3"
+        args={{ amount_refunded: 5000 }}
+        revision={1}
+        planHash="plan-v1"
+        onSave={onSave}
+      />,
+    );
+
+    await user.clear(screen.getByLabelText("amount_refunded"));
+    await user.type(screen.getByLabelText("amount_refunded"), "abc");
+    await user.click(screen.getByRole("button", { name: "Save step" }));
+
+    expect(onSave).not.toHaveBeenCalled();
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      '"amount_refunded" must be a finite number',
+    );
+  });
+
+  it("notifies the parent about the saved revision", async () => {
+    const user = userEvent.setup();
+    const onSaved = vi.fn();
+
+    render(
+      <InlineStepEditor
+        changeSetId="cs_1"
+        stepKey="step_4"
+        args={{ body: "Hello there" }}
+        revision={1}
+        planHash="plan-v1"
+        onSave={async () => ({ revision: 2, planHash: "plan-v2" })}
+        onSaved={onSaved}
+      />,
+    );
+
+    await user.clear(screen.getByLabelText("body"));
+    await user.type(screen.getByLabelText("body"), "Updated");
+    await user.click(screen.getByRole("button", { name: "Save step" }));
+
+    await waitFor(() => {
+      expect(onSaved).toHaveBeenCalledWith({ revision: 2, planHash: "plan-v2" });
+    });
+  });
+
   it("disables saving when no persistence path exists", () => {
     render(
       <InlineStepEditor

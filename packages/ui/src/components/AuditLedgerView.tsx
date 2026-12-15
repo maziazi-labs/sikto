@@ -15,7 +15,9 @@ export interface AuditLedgerViewProps {
  * Hash-chained audit ledger view.
  *
  * Each row links `prevEntryHash → entryHash`; the panel reports whether the
- * chain is intact and whether the Ed25519 signature of the entry verified.
+ * chain links are intact and whether the Ed25519 signature of the entry
+ * verified. Recomputing the hashes themselves is the transport's job — this
+ * view only checks the linkage the backend returned.
  */
 export function AuditLedgerView(props: AuditLedgerViewProps) {
   const { entries, className } = props;
@@ -53,7 +55,7 @@ export function AuditLedgerView(props: AuditLedgerViewProps) {
           data-chain-verified={chain.verified ? "true" : "false"}
         >
           {chain.verified
-            ? "Hash chain verified"
+            ? "Hash chain linked"
             : `Hash chain broken at entry ${(chain.brokenAt ?? 0) + 1}`}
         </span>
       </header>

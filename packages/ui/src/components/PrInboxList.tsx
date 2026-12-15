@@ -65,6 +65,7 @@ export function PrInboxList(props: PrInboxListProps) {
 
   useEffect(() => {
     if (items !== undefined) {
+      setIsLoading(false);
       return;
     }
     if (!transport) {
@@ -104,7 +105,9 @@ export function PrInboxList(props: PrInboxListProps) {
     return source.filter((item) => item.status === activeFilter);
   }, [activeFilter, source]);
 
-  const isLoading = loadingProp ?? isLoadingState;
+  // Controlled `items` always win: the skeleton must never stay visible once
+  // the caller supplies rows (directly or after the transport load finished).
+  const isLoading = loadingProp ?? (items === undefined && isLoadingState);
 
   return (
     <section
