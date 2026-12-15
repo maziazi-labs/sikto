@@ -147,6 +147,7 @@ export function verifyApprovalSignature(
   options: ApprovalSignatureOptions = {},
 ): boolean {
   const now = options.now ?? Date.now();
+  if (!Number.isFinite(now) || !Number.isFinite(payload.expiresAt)) return false;
   if (now > payload.expiresAt) return false;
 
   let signatureBytes: Uint8Array;
@@ -177,6 +178,9 @@ export function assertApprovalSignature(
   options: ApprovalSignatureOptions = {},
 ): void {
   const now = options.now ?? Date.now();
+  if (!Number.isFinite(now) || !Number.isFinite(payload.expiresAt)) {
+    throw new ApprovalExpiredError(payload.expiresAt, now);
+  }
   if (now > payload.expiresAt) {
     throw new ApprovalExpiredError(payload.expiresAt, now);
   }

@@ -130,6 +130,27 @@ describe("ed25519 approval signing", () => {
     ).toBe(false);
   });
 
+  it("fails closed when the expiry is not a finite number", () => {
+    const publicKey = approvalPublicKeyHex(SEED);
+    const withoutExpiry = { ...PAYLOAD, expiresAt: undefined } as unknown as ApprovalPayload;
+    const signature = signApprovalPayload(withoutExpiry, SEED);
+
+    expect(
+      verifyApprovalSignature(withoutExpiry, signature, publicKey, { now: 9e15 }),
+    ).toBe(false);
+    expect(() =>
+      assertApprovalSignature(withoutExpiry, signature, publicKey, { now: 9e15 }),
+    ).toThrow(ApprovalExpiredError);
+  });
+
+  it("fails closed when the clock is not a finite number", () => {
+    const signature = signApprovalPayload(PAYLOAD, SEED);
+    const publicKey = approvalPublicKeyHex(SEED);
+    expect(
+      verifyApprovalSignature(PAYLOAD, signature, publicKey, { now: Number.NaN }),
+    ).toBe(false);
+  });
+
   it("derives a stable public key from the seed", () => {
     expect(approvalPublicKeyHex(SEED)).toBe(approvalPublicKeyHex(SEED));
     expect(approvalPublicKeyHex(SEED)).not.toBe(approvalPublicKeyHex(OTHER_SEED));

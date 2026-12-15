@@ -82,7 +82,10 @@ export function buildAuditEntry(input: {
   readonly payload: unknown;
   readonly timestamp: number;
 }): AuditEntry {
-  const prevEntryHash = input.prevEntryHash ?? AUDIT_GENESIS_HASH;
+  const prevEntryHash =
+    input.prevEntryHash === undefined || input.prevEntryHash === ""
+      ? AUDIT_GENESIS_HASH
+      : input.prevEntryHash;
   const payloadHash = computePayloadHash(input.payload);
   return {
     eventType: input.eventType,

@@ -119,6 +119,18 @@ describe("audit ledger chain", () => {
     expect(result.brokenAt).toBe(1);
   });
 
+  it("normalizes an empty prevEntryHash to the genesis hash", () => {
+    const entry = buildAuditEntry({
+      prevEntryHash: "",
+      eventType: "STEP_STAGED",
+      payload: PAYLOAD,
+      timestamp: 1,
+    });
+
+    expect(entry.prevEntryHash).toBe(AUDIT_GENESIS_HASH);
+    expect(verifyAuditChain([entry])).toEqual({ valid: true });
+  });
+
   it("accepts an empty chain", () => {
     expect(verifyAuditChain([])).toEqual({ valid: true });
   });
