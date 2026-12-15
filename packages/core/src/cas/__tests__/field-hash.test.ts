@@ -133,6 +133,16 @@ describe("3-way business merge diff", () => {
     expect(result.entries[0]?.status).toBe("CONFLICT");
   });
 
+  it("treats 0 and -0 as the same value", () => {
+    const result = buildThreeWayDiff(
+      { snapshot: { amount: 0 }, production: { amount: -0 }, plan: { amount: 0 } },
+      ["amount"],
+    );
+
+    expect(result.hasDrift).toBe(false);
+    expect(result.entries[0]?.status).toBe("UNCHANGED");
+  });
+
   it("suggests a resolution for a conflicting field", () => {
     const result = buildThreeWayDiff(
       {

@@ -59,7 +59,9 @@ export interface ThreeWayDiffResult {
 }
 
 function deepEqual(a: unknown, b: unknown): boolean {
-  if (Object.is(a, b)) return true;
+  // `NaN` equals `NaN`, but `0` and `-0` stay equal: RFC 8785 canonicalizes
+  // both to `0`, so the watched-field hash treats them as the same value.
+  if (a === b || (a !== a && b !== b)) return true;
   if (typeof a !== typeof b) return false;
   if (a === null || b === null) return false;
   if (Array.isArray(a) !== Array.isArray(b)) return false;
