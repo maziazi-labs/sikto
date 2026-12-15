@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 import { cx } from "../lib/cx";
 import { formatUsd } from "../lib/format";
@@ -58,8 +58,10 @@ export function PrInboxList(props: PrInboxListProps) {
   const [activeFilter, setActiveFilter] = useState<"ALL" | ChangeSetStatus>("ALL");
 
   // Serialised so an inline `filter` object does not retrigger the load on
-  // every render.
+  // every render; the latest object is kept in a ref for the request itself.
   const filterKey = JSON.stringify(filter ?? null);
+  const filterRef = useRef(filter);
+  filterRef.current = filter;
 
   useEffect(() => {
     if (items !== undefined) {
@@ -73,7 +75,7 @@ export function PrInboxList(props: PrInboxListProps) {
     setIsLoading(true);
     setError(null);
     transport
-      .listChangeSets(filter)
+      .listChangeSets(filterRef.current)
       .then((result) => {
         if (!cancelled) {
           setLoadedItems(result);
