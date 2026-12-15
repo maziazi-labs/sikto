@@ -5,6 +5,14 @@
   "license": "Apache-2.0",
   "main": "./src/index.ts",
   "scripts": {
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "vitest": "^5.1.2"
+  },
+  "dependencies": {
+    "@noble/hashes": "^2.5.0",
+    "canonicalize": "^5.1.0"
   }
 }
