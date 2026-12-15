@@ -1,0 +1,74 @@
+name: Sikto CI/CD
+
+# Aligned with maziazi-labs/ci-templates@v1.6.0
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened, edited, labeled, unlabeled]
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      force-github-runner:
+        description: "Force GitHub-hosted runner when self-hosted runner is offline"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  secrets:
+    name: secrets
+    uses: maziazi-labs/ci-templates/.github/workflows/secret-scan.yml@v1.6.0
+    with:
+      use-self-hosted: ${{ !inputs.force-github-runner }}
+
+  title:
+    name: title
+    if: github.event_name == 'pull_request'
+    uses: maziazi-labs/ci-templates/.github/workflows/pr-title.yml@v1.6.0
+    with:
+      use-self-hosted: ${{ !inputs.force-github-runner }}
+
+  ci:
+    name: ci
+    concurrency:
+      group: ci-${{ github.ref }}
+      cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+    uses: maziazi-labs/ci-templates/.github/workflows/ci-universal.yml@v1.6.0
+    with:
+      use-self-hosted: ${{ !inputs.force-github-runner }}
+      container-image: mirror.gcr.io/library/node:22-bookworm-slim
+      test-command: |
+        corepack enable
+        pnpm install --frozen-lockfile
+        pnpm run lint --if-present
+        pnpm run typecheck --if-present
+        pnpm run test --if-present
+        pnpm run build --if-present
+
+  ci-gate:
+    name: ci gate
+    if: always()
+    needs: [secrets, title, ci]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: maziazi-labs/ci-templates/.github/actions/ci-gate@v1.6.0
+        with:
+          needs-json: ${{ toJSON(needs) }}
+
+  versioning:
+    name: versioning
+    if: always() && needs['ci-gate'].result == 'success' && github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [ci-gate]
+    uses: maziazi-labs/ci-templates/.github/workflows/cd-versioning.yml@v1.6.0
+    with:
+      use-self-hosted: ${{ !inputs.force-github-runner }}
+      config-file: release-please-config.json
+      manifest-file: .release-please-manifest.json
+    permissions:
+      contents: write
+      pull-requests: write
+    secrets: inherit

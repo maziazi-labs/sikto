@@ -1,0 +1,53 @@
+# Dependencies & build outputs
+node_modules/
+.pnpm-store/
+.turbo/
+dist/
+build/
+.output/
+.vinxi/
+.vercel/
+*.tsbuildinfo
+
+# Local environment & secrets (never commit)
+.env
+.env.*
+!.env.example
+
+# Local databases & runtime scratch
+*.db
+*.db-shm
+*.db-wal
+*.sqlite
+.sluice/
+.sikto/
+coverage/
+
+# OS & editor files
+.DS_Store
+Thumbs.db
+*.log
+
+# ==============================================================================
+# Markdown Allowlist Policy:
+# Ignore semua file .md ide/brainstorm/draft secara default agar repo tetap bersih,
+# lalu buka (allowlist) HANYA file .md penting untuk dokumentasi & operasional repo.
+# ==============================================================================
+*.md
+
+# Root repository essential docs (di-anchor dengan `/` agar tidak bocor di subfolder draft)
+!/README.md
+!/CHANGELOG.md
+!/CONTRIBUTING.md
+!/SECURITY.md
+!/LICENSE.md
+!/AGENTS.md
+!/CLAUDE.md
+!/hackathon.md
+
+# Structured official directories (skills, GitHub templates, public docs, package READMEs)
+!.agents/**/*.md
+!.github/**/*.md
+!docs/public/**/*.md
+!packages/**/README.md
+!apps/**/README.md
