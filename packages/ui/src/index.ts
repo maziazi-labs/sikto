@@ -1,0 +1,97 @@
+/**
+ * `@sikto/ui` — pure React 19 + Tailwind component library for Sikto Business PRs.
+ *
+ * The package has no backend dependency: every backend interaction goes through
+ * the {@link SiktoTransport} contract, so the same components render in a
+ * TanStack Start SSR app, a static Vite SPA, and a Tauri v2 desktop bundle.
+ */
+
+export {
+  KindBadge,
+  PlanHashChip,
+  RevisionChip,
+  SignatureBadge,
+  StatusBadge,
+  StepStatusBadge,
+  TierBadge,
+} from "./components/Badges";
+export type {
+  KindBadgeProps,
+  PlanHashChipProps,
+  RevisionChipProps,
+  SignatureBadgeProps,
+  StatusBadgeProps,
+  StepStatusBadgeProps,
+  TierBadgeProps,
+} from "./components/Badges";
+
+export { PrInboxList } from "./components/PrInboxList";
+export type { PrInboxListProps } from "./components/PrInboxList";
+
+export { SemanticDiffViewer, DiffValue } from "./components/SemanticDiffViewer";
+export type { SemanticDiffViewerProps } from "./components/SemanticDiffViewer";
+
+export { InlineStepEditor } from "./components/InlineStepEditor";
+export type { InlineStepEditorProps } from "./components/InlineStepEditor";
+
+export { PointOfNoReturnBarrier } from "./components/PointOfNoReturnBarrier";
+export type {
+  BarrierStep,
+  PointOfNoReturnBarrierProps,
+} from "./components/PointOfNoReturnBarrier";
+
+export { ThreeWayConflictModal } from "./components/ThreeWayConflictModal";
+export type { ThreeWayConflictModalProps } from "./components/ThreeWayConflictModal";
+
+export { CommitDagLiveView } from "./components/CommitDagLiveView";
+export type { CommitDagLiveViewProps } from "./components/CommitDagLiveView";
+
+export { RecoveryPrBanner } from "./components/RecoveryPrBanner";
+export type {
+  AmbiguousStep,
+  RecoveryPrBannerProps,
+} from "./components/RecoveryPrBanner";
+
+export { AuditLedgerView } from "./components/AuditLedgerView";
+export type { AuditLedgerViewProps } from "./components/AuditLedgerView";
+
+export {
+  SiktoTransportProvider,
+  useOptionalSiktoTransport,
+  useSiktoTransport,
+} from "./transport";
+export type {
+  ChangeSetBundle,
+  ChangeSetFilter,
+  SiktoRealtimeEvent,
+  SiktoTransport,
+  SiktoTransportProviderProps,
+  StepArgsPatch,
+  StepRevision,
+} from "./transport";
+
+export type {
+  AuditLedgerEntry,
+  ConflictRow,
+  DagStep,
+  HandleResolution,
+  PrInboxItem,
+  SemanticDiffEntry,
+} from "./models";
+
+export {
+  TIER_LABEL,
+  TIER_SHORT_LABEL,
+} from "./types";
+export type {
+  ChangeSetKind,
+  ChangeSetStatus,
+  ConflictResolution,
+  ReconcileDecision,
+  ReversibilityTier,
+  StepStatus,
+  TargetEnvironment,
+} from "./types";
+
+export { cx } from "./lib/cx";
+export { formatTimestamp, formatUsd, splitSubstitutions, truncateHash } from "./lib/format";
