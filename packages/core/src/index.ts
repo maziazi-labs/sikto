@@ -11,4 +11,8 @@ export type {
   StepStatus,
 } from "./types.js";
 
+export * from "./audit/index.js";
+export * from "./cas/index.js";
+export * from "./signing/index.js";
+
 export * from "./cow/index.js";
