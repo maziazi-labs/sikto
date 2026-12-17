@@ -85,7 +85,7 @@ importers:
         version: 5.9.3
       vitest:
         specifier: ^3.2.7
-        version: 3.2.7(jiti@2.7.0)(jsdom@26.1.0)(lightningcss@1.33.0)
+        version: 3.2.7(@types/node@22.20.8)(jiti@2.7.0)(jsdom@26.1.0)(lightningcss@1.33.0)
 
   packages/core:
     dependencies:
@@ -111,7 +111,7 @@ importers:
     devDependencies:
       vitest:
         specifier: ^3.2.7
-        version: 3.2.7(jiti@2.7.0)(jsdom@26.1.0)(lightningcss@1.33.0)
+        version: 3.2.7(@types/node@22.20.8)(jiti@2.7.0)(jsdom@26.1.0)(lightningcss@1.33.0)
 
   packages/ui:
     devDependencies:

@@ -60,6 +60,10 @@ export default defineSchema({
     simulatedFailureStepKey: v.optional(v.string()),
     parentChangeSetId: v.optional(v.id("changeSets")),
     inheritedBindingsJson: v.optional(v.string()),
+    /** 3-way business merge conflict data captured by the CAS pre-flight. */
+    conflictJson: v.optional(v.string()),
+    /** Reason the last execution attempt aborted or failed. */
+    executionError: v.optional(v.string()),
     createdAt: v.number(),
   })
     .index("by_org_status", ["orgId", "status"])
