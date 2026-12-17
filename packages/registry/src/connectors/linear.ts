@@ -29,8 +29,21 @@ const REVERTIBLE_ISSUE_FIELDS = [
   "priority",
 ] as const;
 
-function issueSummary(before: unknown, args: Record<string, unknown>): string {
-  const record =
+function canceledStateIdFrom(before: Record<string, unknown>): string {
+  const direct = before.canceledStateId ?? before.cancelStateId;
+  if (typeof direct === "string") return direct;
+  const team = before.team;
+  if (typeof team === "object" && team !== null) {
+    const configured = (team as Record<string, unknown>).canceledStateId;
+    if (typeof configured === "string") return configured;
+  }
+  // Deterministic showcase default; live integrations should pass the team's
+  // canceled workflow state via `before.canceledStateId` or
+  // `before.team.canceledStateId`.
+  return LINEAR_CANCELED_STATE_ID;
+}
+
+function issueSummary(before: unknown, args: Record<string, unknown>): string {  const record =
     typeof before === "object" && before !== null
       ? (before as Record<string, unknown>)
       : {};
@@ -100,7 +113,7 @@ const issuesCreate: ActionCapabilitySpec = {
         createdId ??
         (typeof before.id === "string" ? before.id : undefined);
       const args: Record<string, unknown> = {
-        stateId: LINEAR_CANCELED_STATE_ID,
+        stateId: canceledStateIdFrom(before),
       };
       if (id !== undefined) args.id = id;
       return args;

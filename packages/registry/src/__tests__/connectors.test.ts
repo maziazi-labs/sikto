@@ -229,6 +229,24 @@ describe("linear connector", () => {
       id: "SUP-998",
       stateId: "state_canceled",
     });
+    expect(
+      createInverse.mapArgsFromBefore(
+        { canceledStateId: "state_team_canceled" },
+        "SUP-997",
+      ),
+    ).toEqual({
+      id: "SUP-997",
+      stateId: "state_team_canceled",
+    });
+    expect(
+      createInverse.mapArgsFromBefore(
+        { team: { canceledStateId: "state_team_config" } },
+        "SUP-996",
+      ),
+    ).toEqual({
+      id: "SUP-996",
+      stateId: "state_team_config",
+    });
     const comment = linearManifest.actions["comments.create"]!;
     expect(comment.reversibilityTier).toBe("IRREVERSIBLE_OUTBOX");
     expect(comment.idempotencyStrategy).toBe("CORRELATION_METADATA");
