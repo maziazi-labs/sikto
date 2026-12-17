@@ -1,0 +1,26 @@
+{
+  "name": "@sikto/registry",
+  "version": "0.0.0",
+  "type": "module",
+  "license": "Apache-2.0",
+  "description": "Open SaaS Capability Registry: connector manifests, conditional reversibility tiers, fail-safe defaults, and deterministic simulators",
+  "main": "./src/index.ts",
+  "exports": {
+    ".": "./src/index.ts",
+    "./stripe": "./src/connectors/stripe.ts",
+    "./linear": "./src/connectors/linear.ts",
+    "./github": "./src/connectors/github.ts",
+    "./email": "./src/connectors/email.ts",
+    "./package.json": "./package.json"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@sikto/core": "workspace:*"
+  },
+  "devDependencies": {
+    "vitest": "^3.2.7"
+  }
+}
