@@ -9,7 +9,7 @@
     "test": "vitest run"
   },
   "devDependencies": {
-    "vitest": "^5.1.2"
+    "vitest": "^3.2.7"
   },
   "dependencies": {
     "@noble/ed25519": "^3.3.0",
