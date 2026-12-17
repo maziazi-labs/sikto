@@ -18,7 +18,11 @@ importers:
 
   apps/web: {}
 
-  packages/core: {}
+  packages/core:
+    devDependencies:
+      vitest:
+        specifier: ^3.2.7
+        version: 3.2.7(jiti@2.7.0)(jsdom@26.1.0)(lightningcss@1.33.0)
 
   packages/ui:
     devDependencies:
