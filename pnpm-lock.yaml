@@ -18,6 +18,22 @@ importers:
 
   apps/web: {}
 
+  convex:
+    dependencies:
+      '@sikto/core':
+        specifier: workspace:*
+        version: link:../packages/core
+      convex:
+        specifier: ^1.21.0
+        version: 1.51.2(react@19.3.1)
+    devDependencies:
+      typescript:
+        specifier: ^5.8.0
+        version: 5.9.3
+      vitest:
+        specifier: ^3.2.7
+        version: 3.2.7(jiti@2.7.0)(jsdom@26.1.0)(lightningcss@1.33.0)
+
   packages/core:
     dependencies:
       '@noble/ed25519':
