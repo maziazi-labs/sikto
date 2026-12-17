@@ -5,6 +5,7 @@ import {
   buildSemanticDiff,
   diffJson,
   evaluateAction,
+  resolveActionCapability,
   resolveMcpTool,
 } from "@sikto/registry";
 import linearManifest from "@sikto/registry/linear";
@@ -67,6 +68,39 @@ describe("fail-safe default for unregistered raw MCP tools", () => {
     expect(resolved.failSafe).toBe(true);
     expect(resolved.capability.reversibilityTier).toBe("IRREVERSIBLE_OUTBOX");
     expect(resolved.capability.idempotencyStrategy).toBe("NONE");
+  });
+
+  it("keeps the fail-safe default for Object.prototype property names", () => {
+    const hostileNames = ["constructor", "toString", "__proto__", "hasOwnProperty"];
+    for (const name of hostileNames) {
+      const capability = resolveActionCapability(stripeManifest, name);
+      expect(capability.failSafe).toBe(true);
+      expect(capability.action).toBe(name);
+      expect(capability.reversibilityTier).toBe("IRREVERSIBLE_OUTBOX");
+      expect(capability.idempotencyStrategy).toBe("NONE");
+      expect(typeof capability.spec.estimateBlastRadius).toBe("function");
+
+      const resolvedTool = resolveMcpTool(stripeManifest, name, { x: 1 });
+      expect(resolvedTool.failSafe).toBe(true);
+      expect(resolvedTool.action).toBe(name);
+      expect(resolvedTool.capability.reversibilityTier).toBe(
+        "IRREVERSIBLE_OUTBOX",
+      );
+      expect(resolvedTool.capability.idempotencyStrategy).toBe("NONE");
+
+      const evaluation = evaluateAction({
+        manifest: stripeManifest,
+        action: name,
+        before: { a: 1 },
+        args: { a: 2 },
+      });
+      expect(evaluation.failSafe).toBe(true);
+      expect(evaluation.reversibilityTier).toBe("IRREVERSIBLE_OUTBOX");
+      expect(evaluation.idempotencyStrategy).toBe("NONE");
+      expect(evaluation.diff).toEqual([
+        { path: "a", before: 1, after: 2, change: "changed" },
+      ]);
+    }
   });
 
   it("resolves a registered raw MCP binding as non-fail-safe", () => {

@@ -100,11 +100,28 @@ describe("stripe connector", () => {
     expect(evaluation.inverse).toEqual({
       action: "subscriptions.update",
       args: {
-        items: [{ price: "price_pro" }],
+        items: [{ id: "si_pro", price: "price_pro" }],
         proration_behavior: "none",
         subscription: "sub_acme_pro",
       },
     });
+  });
+
+  it("omits the inverse payload when subscriptions.update resolves to Tier 3", () => {
+    const evaluation = evaluateAction({
+      manifest: stripeManifest,
+      action: "subscriptions.update",
+      before: SUBSCRIPTION_BEFORE,
+      args: {
+        subscription: "sub_acme_pro",
+        items: [{ id: "si_pro", price: "price_starter" }],
+        proration_behavior: "create_prorations",
+      },
+      after: SUBSCRIPTION_AFTER,
+    });
+    expect(evaluation.reversibilityTier).toBe("IRREVERSIBLE_OUTBOX");
+    expect(evaluation.needsCommitBarrier).toBe(true);
+    expect(evaluation.inverse).toBeUndefined();
   });
 
   it("creates draft invoices (Tier 2) and reads watched charge fields", () => {
@@ -201,6 +218,17 @@ describe("linear connector", () => {
     expect(linearManifest.actions["issues.create"]!.idempotencyStrategy).toBe(
       "CLIENT_UUID",
     );
+    const createInverse =
+      linearManifest.actions["issues.create"]!.inverseTemplate!;
+    expect(createInverse.action).toBe("issues.update");
+    expect(createInverse.mapArgsFromBefore({}, "SUP-999")).toEqual({
+      id: "SUP-999",
+      stateId: "state_canceled",
+    });
+    expect(createInverse.mapArgsFromBefore({ id: "SUP-998" })).toEqual({
+      id: "SUP-998",
+      stateId: "state_canceled",
+    });
     const comment = linearManifest.actions["comments.create"]!;
     expect(comment.reversibilityTier).toBe("IRREVERSIBLE_OUTBOX");
     expect(comment.idempotencyStrategy).toBe("CORRELATION_METADATA");
@@ -338,7 +366,10 @@ describe("github connector", () => {
     expect(resolveReversibilityTier(create, { draft: true })).toBe(
       "NATIVE_DRAFT",
     );
-    expect(resolveReversibilityTier(create, { draft: false })).toBe("REVERSIBLE");
+    expect(resolveReversibilityTier(create, { draft: false })).toBe(
+      "IRREVERSIBLE_OUTBOX",
+    );
+    expect(resolveReversibilityTier(create, {})).toBe("IRREVERSIBLE_OUTBOX");
 
     const merge = githubManifest.actions["pulls.merge"]!;
     expect(merge.reversibilityTier).toBe("IRREVERSIBLE_OUTBOX");

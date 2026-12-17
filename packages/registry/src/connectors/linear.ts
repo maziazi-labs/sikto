@@ -12,6 +12,7 @@
 import type { ActionCapabilitySpec, ConnectorManifest } from "../types.js";
 
 export const LINEAR_MANIFEST_VERSION = "1.0.0";
+export const LINEAR_CANCELED_STATE_ID = "state_canceled";
 export const LINEAR_WATCHED_CAS_FIELDS = [
   "updatedAt",
   "stateId",
@@ -92,6 +93,19 @@ const issuesCreate: ActionCapabilitySpec = {
   reversibilityTier: "REVERSIBLE",
   idempotencyStrategy: "CLIENT_UUID",
   watchedCasFields: [...LINEAR_WATCHED_CAS_FIELDS],
+  inverseTemplate: {
+    action: "issues.update",
+    mapArgsFromBefore: (before, createdId) => {
+      const id =
+        createdId ??
+        (typeof before.id === "string" ? before.id : undefined);
+      const args: Record<string, unknown> = {
+        stateId: LINEAR_CANCELED_STATE_ID,
+      };
+      if (id !== undefined) args.id = id;
+      return args;
+    },
+  },
   estimateBlastRadius: (_before, args) => ({
     affectedRecords: 1,
     summary: `Create Linear issue "${typeof args.title === "string" ? args.title : "(untitled)"}" in team ${typeof args.teamId === "string" ? args.teamId : "(unknown)"}.`,

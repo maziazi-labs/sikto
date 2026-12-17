@@ -137,7 +137,7 @@ describe("Double-Billing Incident deterministic simulator", () => {
       dependsOnStepKeys: ["revert_step_2"],
     });
     expect(revertSubscription!.args).toEqual({
-      items: [{ price: "price_pro" }],
+      items: [{ id: "si_pro", price: "price_pro" }],
       proration_behavior: "none",
       subscription: "sub_acme_pro",
     });
@@ -231,6 +231,12 @@ describe("Double-Billing Incident deterministic simulator", () => {
     });
     expect(simulation.sentEmails).toEqual([]);
     expect(simulation.duplicateEmails).toBe(0);
+  });
+
+  it("rejects an unknown simulatedFailureStepKey", () => {
+    expect(() =>
+      createDoubleBillingScenario({ simulatedFailureStepKey: "step_9" }),
+    ).toThrow(/Unknown simulatedFailureStepKey "step_9"/);
   });
 
   it("simulatedDrift takes precedence over simulatedFailureStepKey", () => {

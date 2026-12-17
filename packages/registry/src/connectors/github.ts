@@ -130,7 +130,7 @@ const pullsCreate: ActionCapabilitySpec = {
   action: "pulls.create",
   mode: "WRITE",
   reversibilityTier: (args) =>
-    args.draft === true ? "NATIVE_DRAFT" : "REVERSIBLE",
+    args.draft === true ? "NATIVE_DRAFT" : "IRREVERSIBLE_OUTBOX",
   idempotencyStrategy: "NONE",
   watchedCasFields: [...GITHUB_PULL_WATCHED_FIELDS],
   editableFields: ["title", "body"],

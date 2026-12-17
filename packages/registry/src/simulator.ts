@@ -608,6 +608,14 @@ export function createDoubleBillingScenario(
   const title = DOUBLE_BILLING_TITLE;
 
   const steps = buildScenarioSteps();
+  if (
+    simulatedFailureStepKey !== null &&
+    !steps.some((step) => step.stepKey === simulatedFailureStepKey)
+  ) {
+    throw new Error(
+      `Unknown simulatedFailureStepKey "${simulatedFailureStepKey}": expected one of ${steps.map((step) => step.stepKey).join(", ")}.`,
+    );
+  }
   const order = orderCommitDag(
     steps.map((step) => ({
       stepKey: step.stepKey,

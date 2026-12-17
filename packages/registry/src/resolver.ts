@@ -201,7 +201,10 @@ export function resolveActionCapability(
   action: string,
   args: Record<string, unknown> = {},
 ): ResolvedActionCapability {
-  const spec = manifest?.actions[action];
+  const spec =
+    manifest && Object.prototype.hasOwnProperty.call(manifest.actions, action)
+      ? manifest.actions[action]
+      : undefined;
   if (!manifest || !spec) {
     return createFailSafeCapability(manifest?.connector ?? "unknown", action);
   }
@@ -228,7 +231,11 @@ export function resolveMcpTool(
   rawArgs: Record<string, unknown> = {},
 ): ResolvedMcpTool {
   const connector = manifest?.connector ?? "unknown";
-  const binding = manifest?.mcpToolBindings[toolName];
+  const binding =
+    manifest &&
+    Object.prototype.hasOwnProperty.call(manifest.mcpToolBindings, toolName)
+      ? manifest.mcpToolBindings[toolName]
+      : undefined;
   if (!manifest || !binding) {
     const capability = createFailSafeCapability(connector, toolName);
     return {
@@ -307,6 +314,7 @@ export function evaluateAction(input: EvaluateActionInput): ActionEvaluation {
   let inverse: InverseAction | undefined;
   if (
     !capability.failSafe &&
+    capability.reversibilityTier === "REVERSIBLE" &&
     spec.inverseTemplate &&
     isRecord(input.before)
   ) {

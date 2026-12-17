@@ -13,7 +13,12 @@ export * from "./resolver.js";
 export * from "./simulator.js";
 
 export { stripeManifest, STRIPE_FEE_WARNING, STRIPE_MANIFEST_VERSION, stripeRefundFeeUsd } from "./connectors/stripe.js";
-export { linearManifest, LINEAR_MANIFEST_VERSION, LINEAR_WATCHED_CAS_FIELDS } from "./connectors/linear.js";
+export {
+  linearManifest,
+  LINEAR_CANCELED_STATE_ID,
+  LINEAR_MANIFEST_VERSION,
+  LINEAR_WATCHED_CAS_FIELDS,
+} from "./connectors/linear.js";
 export {
   githubManifest,
   GITHUB_ISSUE_WATCHED_FIELDS,

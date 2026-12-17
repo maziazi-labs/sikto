@@ -52,9 +52,11 @@ const subscriptionsUpdate: ActionCapabilitySpec = {
   inverseTemplate: {
     action: "subscriptions.update",
     mapArgsFromBefore: (before) => {
+      const itemId = readWatchedField(before, "items.data[0].id");
       const priceId = readWatchedField(before, "items.data[0].price.id");
       const subscription = readWatchedField(before, "id");
       const item: Record<string, unknown> = {};
+      if (itemId !== undefined) item.id = itemId;
       if (priceId !== undefined) item.price = priceId;
       const args: Record<string, unknown> = {
         items: [item],
