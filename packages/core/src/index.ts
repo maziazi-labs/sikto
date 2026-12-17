@@ -14,22 +14,8 @@ export type {
 export * from "./dag/index.js";
 export * from "./hash/index.js";
 
-export interface StagedHandle {
-  readonly raw: `staged://${string}/${string}/${string}`;
-  readonly connector: string;
-  readonly resourceType: string;
-  readonly id: string;
-}
+export * from "./audit/index.js";
+export * from "./cas/index.js";
+export * from "./signing/index.js";
 
-export function createStagedHandle(
-  connector: string,
-  resourceType: string,
-  id: string
-): StagedHandle {
-  return {
-    raw: `staged://${connector}/${resourceType}/${id}`,
-    connector,
-    resourceType,
-    id,
-  };
-}
+export * from "./cow/index.js";
