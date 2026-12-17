@@ -178,9 +178,6 @@ export async function resolveActorContext(
   if (options.requireAdmin && actorRole !== "admin") {
     throw new ForbiddenError("Force Apply requires the admin role.");
   }
-  if (options.externalSaasCall) {
-    // Workspace Mode is allowed to talk to real connectors.
-  }
 
   const actorId =
     subject ?? nonEmptyString(identity.tokenIdentifier) ?? `workspace:${orgId}`;

@@ -2,8 +2,8 @@
 /**
  * Generated data model types.
  *
- * This is a hand-maintained minimal copy matching `npx convex codegen`
- * output; regenerate with `npx convex dev` once a deployment is configured.
+ * Minimal hand-maintained copy matching `npx convex codegen` output;
+ * regenerate with `npx convex dev` once a deployment is configured.
  */
 
 import type {

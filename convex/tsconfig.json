@@ -2,6 +2,7 @@
   "extends": "../tsconfig.base.json",
   "compilerOptions": {
     "noEmit": true,
+    "types": [],
     "paths": {
       "@sikto/core": ["../packages/core/src/index.ts"]
     }
@@ -9,7 +10,6 @@
   "include": [
     "./changeSets.ts",
     "./schema.ts",
-    "./auth.config.ts",
     "./lib/auth.ts",
     "./lib/changeSetOps.ts",
     "./_generated/**/*.ts"

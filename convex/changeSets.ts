@@ -407,12 +407,9 @@ export const saveReadSnapshot = mutation({
   handler: async (ctx, args) => {
     const changeSet = await loadChangeSetOrThrow(ctx, args.changeSetId);
     await authorizeChangeSet(ctx, changeSet, args.demoSessionId);
-    if (
-      changeSet.status !== "DRAFTING" &&
-      changeSet.status !== "OPEN"
-    ) {
+    if (changeSet.status !== "DRAFTING") {
       throw new Error(
-        `Read snapshots can only be recorded while DRAFTING or OPEN (current: ${changeSet.status}).`
+        `Read snapshots can only be recorded while DRAFTING (current: ${changeSet.status}).`
       );
     }
 
@@ -505,6 +502,12 @@ export const editStepInline = mutation({
     }
     if (args.argsJson !== undefined) {
       parseJsonField(args.argsJson, "argsJson");
+    }
+    if (
+      args.semanticDiffJson !== undefined &&
+      args.semanticDiffJson.trim().length === 0
+    ) {
+      throw new Error("semanticDiffJson must not be empty.");
     }
 
     const steps = await loadSteps(ctx, args.changeSetId);

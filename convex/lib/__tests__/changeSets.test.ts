@@ -232,6 +232,18 @@ describe("stageStep / saveReadSnapshot / finalizeDraftToOpen", () => {
         dependsOnStepKeys: [],
       }),
     ).rejects.toThrow(/DRAFTING/);
+
+    await expect(
+      saveReadSnapshot(ctx, {
+        changeSetId,
+        demoSessionId: "visitor-a",
+        connector: "stripe",
+        resourceType: "charge",
+        resourceId: "ch_456",
+        watchedFields: ["status"],
+        record: { status: "paid" },
+      }),
+    ).rejects.toThrow(/DRAFTING/);
   });
 
   it("upserts read snapshots by resource and rejects invalid step payloads", async () => {
@@ -319,6 +331,15 @@ describe("editStepInline / toggleOmitStep", () => {
       changeSetId,
       demoSessionId: "visitor-a",
     });
+
+    await expect(
+      editStepInline(ctx, {
+        changeSetId,
+        demoSessionId: "visitor-a",
+        stepKey: "step_4",
+        semanticDiffJson: "   ",
+      }),
+    ).rejects.toThrow(/semanticDiffJson/);
 
     const edited = await editStepInline(ctx, {
       changeSetId,
