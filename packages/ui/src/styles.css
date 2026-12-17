@@ -1,0 +1,10 @@
+@import "tailwindcss";
+
+/*
+ * `@sikto/ui` ships Tailwind classes as plain strings, so consumers can either
+ * use the prebuilt stylesheet (`@sikto/ui/styles.css`) or scan the package
+ * source with their own Tailwind build (`@source "../../packages/ui/src"`).
+ */
+@custom-variant dark (&:where(.dark, .dark *));
+
+@source "./**/*.{ts,tsx}";

@@ -1,0 +1,7 @@
+@import "tailwindcss";
+
+/* The demo scans the library sources so every utility used by `@sikto/ui` is
+   generated in this static SPA bundle. */
+@source "../src/**/*.{ts,tsx}";
+
+@custom-variant dark (&:where(.dark, .dark *));
