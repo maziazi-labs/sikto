@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { isWorkOSConfigured } from "../env";
 import { canAccessMode } from "../mode";
-import { canForceApply, canResolveConflict } from "../rbac";
+import { canForceApply, canResolveConflict, isConflictResolution } from "../rbac";
+import { safeReturnPath } from "../redirect";
 
 describe("RBAC force-apply guard", () => {
   it("only allows workspace admins to force apply", () => {
@@ -17,6 +18,32 @@ describe("RBAC force-apply guard", () => {
     expect(canResolveConflict("viewer", "RERUN_AGENT")).toBe(true);
     expect(canResolveConflict("viewer", "FORCE_APPLY")).toBe(false);
     expect(canResolveConflict("admin", "FORCE_APPLY")).toBe(true);
+  });
+
+  it("rejects unknown resolutions at runtime", () => {
+    expect(isConflictResolution("FORCE_APPLY")).toBe(true);
+    expect(isConflictResolution("DROP_STEP")).toBe(true);
+    expect(isConflictResolution("force_apply")).toBe(false);
+    expect(isConflictResolution("bogus")).toBe(false);
+    expect(isConflictResolution(undefined)).toBe(false);
+    expect(isConflictResolution(42)).toBe(false);
+  });
+});
+
+describe("sign-out returnTo sanitization", () => {
+  it("allows relative paths", () => {
+    expect(safeReturnPath("/")).toBe("/");
+    expect(safeReturnPath("/workspace?tab=conflicts#top")).toBe(
+      "/workspace?tab=conflicts#top",
+    );
+  });
+
+  it("rejects external and protocol-relative URLs", () => {
+    expect(safeReturnPath(null)).toBe("/");
+    expect(safeReturnPath("https://evil.example/x")).toBe("/");
+    expect(safeReturnPath("//evil.example/x")).toBe("/");
+    expect(safeReturnPath("/\\evil.example")).toBe("/");
+    expect(safeReturnPath("/\r\nSet-Cookie: x=1")).toBe("/");
   });
 });
 

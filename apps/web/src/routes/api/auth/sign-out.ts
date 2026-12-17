@@ -4,6 +4,7 @@ import {
   getAuthKitContextOrNull,
 } from "@workos/authkit-tanstack-react-start";
 import { isWorkOSConfigured } from "../../../lib/env";
+import { safeReturnPath } from "../../../lib/redirect";
 
 async function handleSignOut(request: Request): Promise<Response> {
   if (!isWorkOSConfigured()) {
@@ -20,7 +21,9 @@ async function handleSignOut(request: Request): Promise<Response> {
       headers: { Location: "/" },
     });
   }
-  const returnTo = new URL(request.url).searchParams.get("returnTo") ?? "/";
+  const returnTo = safeReturnPath(
+    new URL(request.url).searchParams.get("returnTo"),
+  );
   const authkit = await getAuthkit();
   const { logoutUrl, headers } = await authkit.signOut(auth.sessionId, {
     returnTo,
@@ -41,7 +44,6 @@ async function handleSignOut(request: Request): Promise<Response> {
 export const Route = createFileRoute("/api/auth/sign-out")({
   server: {
     handlers: {
-      GET: ({ request }: { request: Request }) => handleSignOut(request),
       POST: ({ request }: { request: Request }) => handleSignOut(request),
     },
   },

@@ -5,7 +5,11 @@ import {
   type User,
 } from "@workos/authkit-tanstack-react-start";
 import { isWorkOSConfigured } from "./env";
-import { canForceApply, type ConflictResolution } from "./rbac";
+import {
+  canResolveConflict,
+  isConflictResolution,
+  type ConflictResolution,
+} from "./rbac";
 
 export interface AuthBootstrapUserInfo {
   user: User;
@@ -85,7 +89,14 @@ export type ResolveConflictResult =
  * WorkOS session carries the workspace `admin` role.
  */
 export const resolveConflict = createServerFn({ method: "POST" })
-  .validator((data: ResolveConflictInput) => data)
+  .validator((data: ResolveConflictInput) => {
+    if (!isConflictResolution(data?.resolution)) {
+      throw new Error(
+        `Unsupported conflict resolution: ${String(data?.resolution)}`,
+      );
+    }
+    return data;
+  })
   .handler(async ({ data }): Promise<ResolveConflictResult> => {
     if (data.resolution !== "FORCE_APPLY") {
       return { ok: true, resolution: data.resolution };
@@ -98,7 +109,7 @@ export const resolveConflict = createServerFn({ method: "POST" })
       return { ok: false, error: "Sign in to Workspace Mode before forcing a merge." };
     }
     const role = auth.role ?? auth.claims?.role;
-    if (!canForceApply(role)) {
+    if (!canResolveConflict(role, data.resolution)) {
       return { ok: false, error: "Force Apply requires the workspace admin role." };
     }
     return { ok: true, resolution: data.resolution };
