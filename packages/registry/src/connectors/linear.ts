@@ -43,7 +43,8 @@ function canceledStateIdFrom(before: Record<string, unknown>): string {
   return LINEAR_CANCELED_STATE_ID;
 }
 
-function issueSummary(before: unknown, args: Record<string, unknown>): string {  const record =
+function issueSummary(before: unknown, args: Record<string, unknown>): string {
+  const record =
     typeof before === "object" && before !== null
       ? (before as Record<string, unknown>)
       : {};
