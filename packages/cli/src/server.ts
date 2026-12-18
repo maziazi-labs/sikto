@@ -381,6 +381,12 @@ function snapshotStepToInput(
     );
   }
   if (typeof raw.failSafe === "boolean") step.failSafe = raw.failSafe;
+  if (Array.isArray(raw.postCommitCasPreconditions)) {
+    step.postCommitCasPreconditions = raw.postCommitCasPreconditions.filter(
+      (entry): entry is { field: string; expected: unknown } =>
+        isRecord(entry) && typeof entry.field === "string",
+    );
+  }
   return step;
 }
 
@@ -444,40 +450,57 @@ async function handleApi(
         CHANGE_SET_STATUSES.includes(body.status as ChangeSetStatus)
           ? (body.status as ChangeSetStatus)
           : "DRAFTING";
-      const highestTier =
+      const fallbackTier =
         body.highestTier === "REVERSIBLE" ||
         body.highestTier === "NATIVE_DRAFT" ||
         body.highestTier === "IRREVERSIBLE_OUTBOX"
           ? body.highestTier
           : "REVERSIBLE";
-      const created = await driver.createChangeSet({
-        orgId,
-        ...(typeof body.changeSetId === "string"
-          ? { changeSetId: body.changeSetId }
-          : {}),
-        kind,
-        targetEnvironment,
-        title,
-        ...(typeof body.agentId === "string" ? { agentId: body.agentId } : {}),
-        ...(typeof body.sessionId === "string" ? { sessionId: body.sessionId } : {}),
-        status,
-        ...(typeof body.revision === "number" ? { revision: body.revision } : {}),
-        ...(typeof body.planHash === "string" ? { planHash: body.planHash } : {}),
-        ...(typeof body.estimatedCostUsd === "number"
-          ? { estimatedCostUsd: body.estimatedCostUsd }
-          : {}),
-        highestTier,
-        simulatedDrift: body.simulatedDrift === true,
-        ...(typeof body.simulatedFailureStepKey === "string"
-          ? { simulatedFailureStepKey: body.simulatedFailureStepKey }
-          : {}),
-        ...(typeof body.parentChangeSetId === "string"
-          ? { parentChangeSetId: body.parentChangeSetId }
-          : {}),
-        ...(typeof body.inheritedBindingsJson === "string"
-          ? { inheritedBindingsJson: body.inheritedBindingsJson }
-          : {}),
-      });
+        const created = await driver.createChangeSet({
+          orgId,
+          ...(typeof body.changeSetId === "string"
+            ? { changeSetId: body.changeSetId }
+            : {}),
+          kind,
+          targetEnvironment,
+          title,
+          ...(typeof body.agentId === "string" ? { agentId: body.agentId } : {}),
+          ...(typeof body.sessionId === "string"
+            ? { sessionId: body.sessionId }
+            : {}),
+          status,
+          ...(typeof body.revision === "number"
+            ? { revision: body.revision }
+            : {}),
+          ...(typeof body.planHash === "string"
+            ? { planHash: body.planHash }
+            : {}),
+          // When steps are supplied their aggregate cost/tier are derived
+          // from the staged steps in appendStep, avoiding double counting an
+          // SDK snapshot's already-aggregated metadata.
+          ...(!Array.isArray(body.steps) || body.steps.length === 0
+            ? {
+                ...(typeof body.estimatedCostUsd === "number"
+                  ? { estimatedCostUsd: body.estimatedCostUsd }
+                  : {}),
+                ...(body.highestTier === "REVERSIBLE" ||
+                body.highestTier === "NATIVE_DRAFT" ||
+                body.highestTier === "IRREVERSIBLE_OUTBOX"
+                  ? { highestTier: fallbackTier }
+                  : {}),
+              }
+            : {}),
+          simulatedDrift: body.simulatedDrift === true,
+          ...(typeof body.simulatedFailureStepKey === "string"
+            ? { simulatedFailureStepKey: body.simulatedFailureStepKey }
+            : {}),
+          ...(typeof body.parentChangeSetId === "string"
+            ? { parentChangeSetId: body.parentChangeSetId }
+            : {}),
+          ...(typeof body.inheritedBindingsJson === "string"
+            ? { inheritedBindingsJson: body.inheritedBindingsJson }
+            : {}),
+        });
 
       if (Array.isArray(body.readSetSnapshots)) {
         for (const [index, raw] of body.readSetSnapshots.entries()) {
@@ -643,6 +666,15 @@ async function handleApi(
 
   const stepMatch =
     /^\/api\/changesets\/([^/]+)\/steps\/([^/]+)$/.exec(pathname);
+  if (stepMatch && method === "GET") {
+    const id = decodeParam(stepMatch[1] as string);
+    const stepKey = decodeParam(stepMatch[2] as string);
+    const bundle = await driver.getChangeSet(id);
+    const step = bundle.steps.find((candidate) => candidate.stepKey === stepKey);
+    if (!step) throw new StepNotFoundError(id, stepKey);
+    sendJson(res, 200, step);
+    return true;
+  }
   if (stepMatch && method === "PATCH") {
     const id = decodeParam(stepMatch[1] as string);
     const stepKey = decodeParam(stepMatch[2] as string);

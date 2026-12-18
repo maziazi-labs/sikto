@@ -208,6 +208,16 @@ describe("local HTTP + SSE server (:4321)", () => {
       ),
     ).toBe(true);
 
+    const fetchedStep = await json<{ stepKey: string; argsJson: string }>(
+      await fetch(
+        `${handle.url}/api/changesets/${DEMO_CHANGE_SET_ID}/steps/step_4`,
+      ),
+    );
+    expect(fetchedStep.status).toBe(200);
+    expect(JSON.parse(fetchedStep.body.argsJson).body).toBe(
+      "Fixed typo: refund of {{step_3.id}} is coming.",
+    );
+
     const omittedDependency = await json<{ error: string }>(
       await fetch(
         `${handle.url}/api/changesets/${DEMO_CHANGE_SET_ID}/steps/step_3`,

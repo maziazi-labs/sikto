@@ -51,8 +51,6 @@ export async function seedDoubleBillingDemo(
       status: "OPEN",
       revision: scenario.revision,
       planHash: scenario.planHash,
-      estimatedCostUsd: scenario.estimatedCostUsd,
-      highestTier: scenario.highestTier,
       simulatedDrift: scenario.options.simulatedDrift,
       simulatedFailureStepKey: scenario.options.simulatedFailureStepKey,
     });

@@ -934,6 +934,17 @@ export class LocalStorageDriver implements StorageDriver {
     };
     this.steps.push(step);
     record.stepCount = existingSteps.length + 1;
+    const tierRank = (tier: ReversibilityTier): number =>
+      tier === "REVERSIBLE" ? 0 : tier === "NATIVE_DRAFT" ? 1 : 2;
+    if (tierRank(step.reversibilityTier) > tierRank(record.highestTier)) {
+      record.highestTier = step.reversibilityTier;
+    }
+    record.estimatedCostUsd =
+      Math.round(
+        ((record.estimatedCostUsd ?? 0) +
+          (step.blastRadius?.estimatedCostUsd ?? 0)) *
+          100,
+      ) / 100;
     record.updatedAt = this.now();
     record.planHash = computeChangeSetPlanHash(
       record,
