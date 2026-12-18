@@ -8,10 +8,15 @@
     }
   },
   "include": [
+    "./env.d.ts",
     "./changeSets.ts",
+    "./commitDag.ts",
+    "./commitDagState.ts",
+    "./recovery.ts",
     "./schema.ts",
     "./lib/auth.ts",
     "./lib/changeSetOps.ts",
+    "./lib/commitDagOps.ts",
     "./_generated/**/*.ts"
   ]
 }
