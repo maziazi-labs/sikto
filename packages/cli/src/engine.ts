@@ -556,6 +556,7 @@ export async function materializeRevertPr(
         idempotencyKey: `sikto_${revertPr.changeSetId}_${step.stepKey}_v1_a1`,
         attemptNonce: 1,
         status: "STAGED",
+        postCommitCasPreconditions: step.postCommitCasPreconditions,
       });
     }
   } catch (error) {

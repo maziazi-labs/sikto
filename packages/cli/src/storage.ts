@@ -187,6 +187,7 @@ export interface StagedStepInput {
   inverse?: InverseAction;
   referencesStepKeys?: string[];
   failSafe?: boolean;
+  postCommitCasPreconditions?: Array<{ field: string; expected: unknown }>;
 }
 
 export interface ChangeSetStepRecord {
@@ -219,6 +220,7 @@ export interface ChangeSetStepRecord {
   inverse?: InverseAction;
   referencesStepKeys?: string[];
   failSafe?: boolean;
+  postCommitCasPreconditions?: Array<{ field: string; expected: unknown }>;
 }
 
 export interface ReadSetSnapshotInput {
@@ -922,6 +924,13 @@ export class LocalStorageDriver implements StorageDriver {
         ? { referencesStepKeys: [...input.referencesStepKeys] }
         : {}),
       ...(input.failSafe !== undefined ? { failSafe: input.failSafe } : {}),
+      ...(input.postCommitCasPreconditions !== undefined
+        ? {
+            postCommitCasPreconditions: clone(
+              input.postCommitCasPreconditions,
+            ),
+          }
+        : {}),
     };
     this.steps.push(step);
     record.stepCount = existingSteps.length + 1;

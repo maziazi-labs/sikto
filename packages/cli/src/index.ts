@@ -10,3 +10,4 @@ export * from "./server.js";
 export { runCli } from "./command.js";
 export type { CliIo } from "./command.js";
 export { FALLBACK_UI_HTML } from "./fallback-ui.js";
+export { LocalHttpSseTransport } from "./ui/transport.js";

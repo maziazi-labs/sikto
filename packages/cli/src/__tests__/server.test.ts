@@ -14,6 +14,7 @@ import {
   type LocalServerHandle,
 } from "../server.js";
 import { LocalStorageDriver } from "../storage.js";
+import { LocalHttpSseTransport } from "../ui/transport.js";
 
 const NOW = 1_767_000_000_000;
 const handles: LocalServerHandle[] = [];
@@ -347,7 +348,7 @@ describe("local HTTP + SSE server (:4321)", () => {
 
     const revert = await json<{
       changeSet: { changeSetId: string; kind: string; parentChangeSetId: string; planHash: string; status: string };
-      steps: Array<{ stepKey: string; action: string; connector: string }>;
+      steps: Array<{ stepKey: string; action: string; connector: string; postCommitCasPreconditions?: unknown[] }>;
     }>(
       await fetch(`${handle.url}/api/changesets/${DEMO_CHANGE_SET_ID}/revert`, {
         method: "POST",
@@ -371,6 +372,14 @@ describe("local HTTP + SSE server (:4321)", () => {
       "linear.issues.update",
       "stripe.subscriptions.update",
     ]);
+    expect(revert.body.steps[0]!.postCommitCasPreconditions).toContainEqual({
+      field: "stateId",
+      expected: "state_done",
+    });
+    expect(revert.body.steps[1]!.postCommitCasPreconditions).toContainEqual({
+      field: "items.data[0].price.id",
+      expected: "price_starter",
+    });
 
     const list = await json<Array<{ changeSetId: string }>>(
       await fetch(`${handle.url}/api/changesets`),
@@ -696,6 +705,60 @@ describe("local HTTP + SSE server (:4321)", () => {
       body: "[]",
     });
     expect(bad.status).toBe(400);
+  });
+
+  it("exposes LocalHttpSseTransport over the local HTTP API for the static SPA", async () => {
+    const { handle, driver } = await boot();
+    const { seedDoubleBillingDemo } = await import("../demo.js");
+    await seedDoubleBillingDemo(driver);
+
+    const transport = new LocalHttpSseTransport(handle.url);
+    const items = await transport.listChangeSets();
+    expect(items).toHaveLength(1);
+    expect(items[0]).toMatchObject({
+      changeSetId: DEMO_CHANGE_SET_ID,
+      stepCount: 4,
+      status: "OPEN",
+    });
+    expect(
+      await transport.listChangeSets({ status: ["MERGED"] }),
+    ).toEqual([]);
+
+    const bundle = await transport.getChangeSet(DEMO_CHANGE_SET_ID);
+    expect(bundle.steps.map((step) => step.stepKey)).toEqual([
+      "step_1",
+      "step_2",
+      "step_3",
+      "step_4",
+    ]);
+    expect(bundle.diff).toContainEqual({
+      path: "items.data[0].price.id",
+      before: "price_pro",
+      after: "price_starter",
+      kind: "modified",
+    });
+
+    const revision = await transport.updateStepArgs(
+      DEMO_CHANGE_SET_ID,
+      "step_4",
+      {
+        args: {
+          to: "maya@acme.co",
+          subject: "Refund confirmation — $99.00",
+          body: "Transport edit {{step_3.id}}",
+        },
+      },
+    );
+    expect(revision.revision).toBe(2);
+    expect(revision.planHash).toMatch(/^[0-9a-f]{64}$/);
+
+    await transport.approveAndLock(DEMO_CHANGE_SET_ID);
+    const merged = await transport.getChangeSet(DEMO_CHANGE_SET_ID);
+    expect(merged.changeSet.status).toBe("MERGED");
+    expect(merged.steps.find((step) => step.stepKey === "step_3")).toMatchObject({
+      status: "SUCCEEDED",
+      productionResourceId: "re_live_9918",
+    });
   });
 
   it("probes /health and reuses a singleton server instead of EADDRINUSE", async () => {

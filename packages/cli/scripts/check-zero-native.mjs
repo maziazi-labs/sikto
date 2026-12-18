@@ -33,7 +33,7 @@ function walk(dir) {
   for (const entry of readdirSync(dir)) {
     const full = join(dir, entry);
     if (statSync(full).isDirectory()) out.push(...walk(full));
-    else if (entry.endsWith(".ts")) out.push(full);
+    else if (entry.endsWith(".ts") || entry.endsWith(".tsx")) out.push(full);
   }
   return out;
 }

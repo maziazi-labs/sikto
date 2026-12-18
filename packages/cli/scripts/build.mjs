@@ -1,4 +1,11 @@
-import { chmodSync, cpSync, existsSync, rmSync } from "node:fs";
+import {
+  chmodSync,
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
 
@@ -30,12 +37,51 @@ await build({
   banner: { js: requireShim },
 });
 
-// Bundle the already-built static `@sikto/ui` demo SPA when present so a
-// packaged CLI can serve `dist/ui/` directly (falls back to the inline SPA).
-const uiDemo = fileURLToPath(new URL("../../ui/build/demo", import.meta.url));
-if (existsSync(uiDemo)) {
-  const target = fileURLToPath(new URL("../dist/ui", import.meta.url));
-  rmSync(target, { recursive: true, force: true });
-  cpSync(uiDemo, target, { recursive: true });
-  console.log(`Copied static @sikto/ui SPA to ${target}`);
+// Static SPA for `sikto demo`: bundles the shared `@sikto/ui` React
+// components with a LocalHttpSseTransport (no mock data).
+const uiOut = fileURLToPath(new URL("../dist/ui", import.meta.url));
+rmSync(uiOut, { recursive: true, force: true });
+mkdirSync(uiOut, { recursive: true });
+await build({
+  entryPoints: ["src/ui/main.tsx"],
+  outfile: fileURLToPath(new URL("../dist/ui/app.js", import.meta.url)),
+  bundle: true,
+  platform: "browser",
+  format: "esm",
+  target: "es2022",
+  jsx: "automatic",
+  legalComments: "none",
+  logLevel: "info",
+  define: { "process.env.NODE_ENV": '"production"' },
+});
+
+const builtUiCss = fileURLToPath(
+  new URL("../../ui/dist/styles.css", import.meta.url),
+);
+const uiCssOut = fileURLToPath(new URL("../dist/ui/styles.css", import.meta.url));
+if (existsSync(builtUiCss)) {
+  copyFileSync(builtUiCss, uiCssOut);
+} else {
+  copyFileSync(
+    fileURLToPath(new URL("../src/ui/fallback.css", import.meta.url)),
+    uiCssOut,
+  );
 }
+
+writeFileSync(
+  fileURLToPath(new URL("../dist/ui/index.html", import.meta.url)),
+  `<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Sikto — Double-Billing Incident</title>
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/app.js"></script>
+  </body>
+</html>
+`,
+);

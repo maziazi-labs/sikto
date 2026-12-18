@@ -258,16 +258,23 @@ function resolveStaticUiDir(explicit?: string | false): string | undefined {
     if (existsSync(resolved) && statSync(resolved).isDirectory()) return resolved;
   }
   const moduleDir = path.dirname(fileURLToPath(import.meta.url));
+  const packageRoot =
+    path.basename(moduleDir) === "dist" || path.basename(moduleDir) === "src"
+      ? path.dirname(moduleDir)
+      : moduleDir;
   const candidates = [
-    // packages/cli/src or packages/cli/dist -> packages/ui/*
-    path.resolve(moduleDir, "../../ui/dist/ui"),
-    path.resolve(moduleDir, "../../ui/build/demo"),
-    // packaged CLI copy alongside the bundle
-    path.resolve(moduleDir, "ui"),
-    path.resolve(moduleDir, "../ui"),
+    // The CLI's own functional SPA (LocalHttpSseTransport, no mock data).
+    path.join(packageRoot, "dist/ui"),
+    // A workspace build of the shared UI demo, then the published UI layout.
+    path.resolve(packageRoot, "../ui/dist/ui"),
+    path.resolve(packageRoot, "../ui/build/demo"),
   ];
   for (const candidate of candidates) {
-    if (existsSync(candidate) && statSync(candidate).isDirectory()) {
+    if (
+      existsSync(candidate) &&
+      statSync(candidate).isDirectory() &&
+      existsSync(path.join(candidate, "index.html"))
+    ) {
       return candidate;
     }
   }
