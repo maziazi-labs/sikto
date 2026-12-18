@@ -1,0 +1,40 @@
+{
+  "name": "sikto",
+  "version": "0.0.0",
+  "type": "module",
+  "license": "Apache-2.0",
+  "description": "Sikto CLI: zero-key Double-Billing demo, local HTTP/SSE server on :4321, and stdio MCP proxy launcher",
+  "bin": {
+    "sikto": "./dist/cli.js"
+  },
+  "main": "./dist/index.js",
+  "exports": {
+    ".": "./dist/index.js",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "lint": "node scripts/check-zero-native.mjs",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@sikto/core": "workspace:*",
+    "@sikto/mcp-proxy": "workspace:*",
+    "@sikto/registry": "workspace:*",
+    "@sikto/sdk": "workspace:*"
+  },
+  "devDependencies": {
+    "@sikto/ui": "workspace:*",
+    "@types/node": "^22.20.8",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "esbuild": "^0.27.0",
+    "react": "^19.1.10",
+    "react-dom": "^19.1.10",
+    "vitest": "^3.2.7"
+  }
+}
