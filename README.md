@@ -26,14 +26,20 @@ that only fires after a canonical `planHash` and an Ed25519 approval match.
 
 ## Demo
 
+From a fresh clone — fully offline, zero API keys:
+
 ```bash
-npx sikto demo
+pnpm install
+pnpm --filter sikto build
+node packages/cli/dist/cli.js demo
 ```
 
 Seeds the **Double-Billing Incident** — four chained steps across Stripe, Linear, and
-Resend — fully offline with zero API keys, then serves the Business PR inbox at
-<http://localhost:4321>. Use `--no-open` in CI, `--port` to change the port, and
-`--store FILE` to persist state.
+Resend — then serves the Business PR inbox at <http://localhost:4321>. Use
+`--no-open` in CI, `--port` to change the port, and `--store FILE` to persist state.
+
+The `sikto` npm package is not published yet; once `v0.1.0` is on npm the one-liner is
+`npx sikto demo`.
 
 <!--
 Demo GIF slot (20–30 s, 1200×720, < 8 MB): save the recording as docs/assets/demo.gif
@@ -49,7 +55,7 @@ and uncomment the line below.
 | `packages/core` | Zero-dependency TypeScript: CoW staging overlay, `staged://` handles, Kahn DAG ordering with the 3-tier barrier, RFC 8785 `planHash`, Ed25519 approval helpers, CAS field hashing, audit-chain helpers. |
 | `packages/registry` | Open SaaS capability registry: `ConnectorManifest` contracts, conditional reversibility tiers, fail-safe defaults, and a deterministic Double-Billing simulator. Ships Stripe, Linear, GitHub, and email (Resend/Gmail) manifests. |
 | `packages/ui` | Pure React 19 shared components: PR inbox, semantic diff, inline step editor, barrier, 3-way conflict modal, live DAG, audit ledger, recovery banner. Transport-agnostic (`SiktoTransport`). |
-| `packages/cli` | `npx sikto demo`: local HTTP + SSE server on `:4321` with the shared UI, zero-signup. |
+| `packages/cli` | `sikto demo`: local HTTP + SSE server on `:4321` with the shared UI, zero-signup. |
 | `packages/mcp-proxy` | `stdio` MCP proxy that wraps an upstream server with Sikto staging and `sikto_request_review`. |
 | `packages/sdk` | Programmatic client for the same transport contract. |
 | `convex/` | Real-time state and commit engine: change sets, steps, CAS snapshots, approvals, and per-change-set audit ledger. |
@@ -60,7 +66,7 @@ and uncomment the line below.
 ```bash
 pnpm install
 cp .env.example .env.local   # fill in only what you need
-pnpm dev                     # convex dev
+pnpm dev                     # starts convex dev (needs a Convex project)
 ```
 
 Requirements: Node.js >= 22 and pnpm 9.15 (`corepack enable`).
@@ -72,21 +78,21 @@ Requirements: Node.js >= 22 and pnpm 9.15 (`corepack enable`).
 | `CONVEX_DEPLOYMENT`, `VITE_CONVEX_URL` | Convex deployment + client |
 | `SIKTO_SIGNING_KEY` | Ed25519 approval signing (64-char hex seed) |
 | `WORKOS_CLIENT_ID`, `WORKOS_API_KEY`, `WORKOS_COOKIE_PASSWORD`, `WORKOS_REDIRECT_URI` | WorkOS AuthKit |
-| `SENTRY_DSN`, `SENTRY_AUTH_TOKEN`, `VITE_SENTRY_ORG_SLUG` | Optional error reporting |
-| `OPENAI_API_KEY` | Optional live agent demo; falls back to the deterministic simulator |
+| `SENTRY_DSN`, `SENTRY_AUTH_TOKEN`, `VITE_SENTRY_ORG_SLUG` | Reserved for error reporting; not read by code in this tree yet |
+| `OPENAI_API_KEY` | Reserved for a live LLM agent; `sikto demo` is deterministic and needs none |
 
-The app runs without any of them: sandbox mode and `npx sikto demo` never require a
-key.
+The app runs without any of them: sandbox mode and the local `sikto demo` server never
+require a key.
 
 ## MCP proxy
 
 ```bash
-npx sikto proxy -- npx -y @modelcontextprotocol/server-filesystem /tmp
+node packages/cli/dist/cli.js proxy -- npx -y @modelcontextprotocol/server-filesystem /tmp
 ```
 
-Upstream tools are bound through the connector manifests, staged instead of executed,
-and surfaced as one review request. Writes that are not reversible stay behind the
-commit barrier.
+(After the npm publish: `npx sikto proxy -- ...`.) Upstream tools are bound through
+the connector manifests, staged instead of executed, and surfaced as one review
+request. Writes that are not reversible stay behind the commit barrier.
 
 ## Verify
 

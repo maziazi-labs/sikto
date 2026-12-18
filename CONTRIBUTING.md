@@ -14,7 +14,7 @@ cp .env.example .env.local
 ```
 
 Node.js >= 22 and pnpm 9.15 are required. `pnpm dev` starts `convex dev`; the sandbox
-UI and `npx sikto demo` work with an empty `.env.local`.
+UI and the local CLI demo work with an empty `.env.local`.
 
 ## Checks
 
