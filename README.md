@@ -1,20 +1,112 @@
 # Sikto
 
-**Git Staging (`git add` / `git diff` / `git commit`) + Terraform `plan`/`apply` for AI Agent SaaS Mutations.**
+**Git staging, semantic diff, and CAS-guarded commit for AI agent SaaS mutations.**
 
-Let AI agents chain multi-step business tool calls at full speed without mutating production—review one semantic **Business PR**, edit payloads inline, catch **3-Way Business Merge Conflicts** before execution, and merge safely with cryptographic `planHash` verification.
+Sikto is the review layer between an AI agent and production SaaS. The agent keeps
+calling tools at full speed; every write lands in a copy-on-write staging overlay as
+one **Business PR**. You get a before/after semantic diff, inline payload edits, a
+three-way business merge conflict when production drifted, and an atomic commit
+that only fires after a canonical `planHash` and an Ed25519 approval match.
 
-## Architecture
-- **Core (`packages/core`):** Zero-dependency TypeScript CoW staging overlay, symbolic handles (`staged://...`), Kahn topological DAG sort, RFC 8785 `planHash`, and Ed25519 verification.
-- **Single State & Commit Engine (`convex/`):** Real-time Business PR Inbox, CAS read-set preconditions, atomic `approveAndLock` + watchdog, and per-PR hash-chained `auditLedger`.
-- **Web App (`apps/web`):** TanStack Start + Convex + WorkOS AuthKit + Mastra live demo + Sentry observability.
+> **10-second pitch:** agents stage freely, you review once, drift blocks the merge,
+> and nothing irreversible executes without a signed approval.
 
-## Quickstart (Development)
+## Why
+
+- **No confirmation popup per tool call.** The agent chains all four steps, then asks
+  for one review.
+- **One review, not forty.** A semantic diff shows the business change (plan, seat
+  count, refund amount, recipient) instead of raw JSON.
+- **Drift is a conflict, not a lost write.** Read-set snapshots are re-checked before
+  execution; a changed field aborts with a 3-column conflict instead of overwriting.
+- **The point of no return is explicit.** Tier 1 `REVERSIBLE`, Tier 2 `NATIVE_DRAFT`,
+  and Tier 3 `IRREVERSIBLE_OUTBOX` are separated in the diff and the commit DAG.
+- **Honest recovery.** A failed step is never silently retried; dependents are
+  skipped, and a Recovery PR carries only the work that is safe to re-run.
+
+## Demo
+
+From a fresh clone — fully offline, zero API keys:
+
 ```bash
 pnpm install
-cp .env.example .env.local
-pnpm dev
+pnpm --filter sikto build
+node packages/cli/dist/cli.js demo
 ```
 
+Seeds the **Double-Billing Incident** — four chained steps across Stripe, Linear, and
+Resend — then serves the Business PR inbox at <http://localhost:4321>. Use
+`--no-open` in CI, `--port` to change the port, and `--store FILE` to persist state.
+
+The `sikto` npm package is not published yet; once `v0.1.0` is on npm the one-liner is
+`npx sikto demo`.
+
+<!--
+Demo GIF slot (20–30 s, 1200×720, < 8 MB): save the recording as docs/assets/demo.gif
+and uncomment the line below.
+
+![Sikto Business PR inbox](docs/assets/demo.gif)
+-->
+
+## Repository layout
+
+| Path | What it is |
+|---|---|
+| `packages/core` | Zero-dependency TypeScript: CoW staging overlay, `staged://` handles, Kahn DAG ordering with the 3-tier barrier, RFC 8785 `planHash`, Ed25519 approval helpers, CAS field hashing, audit-chain helpers. |
+| `packages/registry` | Open SaaS capability registry: `ConnectorManifest` contracts, conditional reversibility tiers, fail-safe defaults, and a deterministic Double-Billing simulator. Ships Stripe, Linear, GitHub, and email (Resend/Gmail) manifests. |
+| `packages/ui` | Pure React 19 shared components: PR inbox, semantic diff, inline step editor, barrier, 3-way conflict modal, live DAG, audit ledger, recovery banner. Transport-agnostic (`SiktoTransport`). |
+| `packages/cli` | `sikto demo`: local HTTP + SSE server on `:4321` with the shared UI, zero-signup. |
+| `packages/mcp-proxy` | `stdio` MCP proxy that wraps an upstream server with Sikto staging and `sikto_request_review`. |
+| `packages/sdk` | Programmatic client for the same transport contract. |
+| `convex/` | Real-time state and commit engine: change sets, steps, CAS snapshots, approvals, and per-change-set audit ledger. |
+| `apps/web` | TanStack Start app with WorkOS AuthKit sign-in, callback/sign-out routes, and the sandbox/workspace shell. |
+
+## Quickstart (development)
+
+```bash
+pnpm install
+cp .env.example .env.local   # fill in only what you need
+pnpm dev                     # starts convex dev (needs a Convex project)
+```
+
+Requirements: Node.js >= 22 and pnpm 9.15 (`corepack enable`).
+
+### Environment variables
+
+| Variable | Used by |
+|---|---|
+| `CONVEX_DEPLOYMENT`, `VITE_CONVEX_URL` | Convex deployment + client |
+| `SIKTO_SIGNING_KEY` | Ed25519 approval signing (64-char hex seed) |
+| `WORKOS_CLIENT_ID`, `WORKOS_API_KEY`, `WORKOS_COOKIE_PASSWORD`, `WORKOS_REDIRECT_URI` | WorkOS AuthKit |
+| `SENTRY_DSN`, `SENTRY_AUTH_TOKEN`, `VITE_SENTRY_ORG_SLUG` | Reserved for error reporting; not read by code in this tree yet |
+| `OPENAI_API_KEY` | Reserved for a live LLM agent; `sikto demo` is deterministic and needs none |
+
+The app runs without any of them: sandbox mode and the local `sikto demo` server never
+require a key.
+
+## MCP proxy
+
+```bash
+node packages/cli/dist/cli.js proxy -- npx -y @modelcontextprotocol/server-filesystem /tmp
+```
+
+(After the npm publish: `npx sikto proxy -- ...`.) Upstream tools are bound through
+the connector manifests, staged instead of executed, and surfaced as one review
+request. Writes that are not reversible stay behind the commit barrier.
+
+## Verify
+
+```bash
+pnpm install --frozen-lockfile
+pnpm lint
+pnpm typecheck
+pnpm test
+pnpm build
+```
+
+CI runs the same four commands on every pull request. See [CONTRIBUTING.md](CONTRIBUTING.md)
+for the review flow and the 15-minute connector guide.
+
 ## License
+
 Apache-2.0
