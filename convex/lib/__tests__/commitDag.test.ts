@@ -428,6 +428,33 @@ describe("commitDag.execute", () => {
     expect(String(step4?.productionOutputJson)).not.toContain("{{step_3.id}}");
   });
 
+  it("resumes idempotently without re-dispatching succeeded steps", async () => {
+    const { ctx, changeSetId, planHash } = await seedOpenChangeSet();
+    const { lock } = await approve(ctx, changeSetId, planHash);
+    const first = createActionHarness(ctx);
+    await executeAction(first.ctx, {
+      changeSetId,
+      executionRunId: lock.executionRunId,
+    });
+
+    // Simulate a Convex scheduled-action retry of the same run.
+    await ctx.db.patch(changeSetId, {
+      status: "COMMITTING",
+      executionRunId: lock.executionRunId,
+    });
+    const retry = createActionHarness(ctx);
+    const result = await executeAction(retry.ctx, {
+      changeSetId,
+      executionRunId: lock.executionRunId,
+    });
+    expect(result.status).toBe("MERGED");
+    expect(
+      retry.calls.filter(
+        (call) => call.name === "commitDagState:markStepDispatching",
+      ),
+    ).toEqual([]);
+  });
+
   it("aborts to CONFLICT before any step mutation on drift", async () => {
     const { ctx, changeSetId, planHash } = await seedOpenChangeSet({
       simulatedDrift: true,

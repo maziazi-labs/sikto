@@ -262,12 +262,50 @@ export const execute = internalAction({
     const statusByKey = new Map<string, StepStatus>();
     const binding: { handles: Record<string, string>; stepIds: Record<string, string> } =
       { handles: {}, stepIds: {} };
+    if (changeSet.inheritedBindingsJson) {
+      try {
+        const inherited = JSON.parse(changeSet.inheritedBindingsJson) as {
+          handles?: Record<string, string>;
+          stepIds?: Record<string, string>;
+        };
+        Object.assign(binding.handles, inherited.handles ?? {});
+        Object.assign(binding.stepIds, inherited.stepIds ?? {});
+      } catch {
+        // Malformed inherited bindings are ignored: the executor then fails
+        // closed on unresolved staged handles instead of substituting them.
+      }
+    }
     let failed = false;
     let failureMessage = "";
 
     for (const stepKey of order.order) {
       const step = stepByKey.get(stepKey);
       if (!step) continue;
+
+      // Idempotent resume: a scheduled-action retry must not re-dispatch a
+      // step that already succeeded, and a FAILED/AMBIGUOUS step is never
+      // retried blindly (only `reconcileStep` may requeue it).
+      if (step.status === "SUCCEEDED") {
+        if (step.productionResourceId) {
+          binding.stepIds[step.stepKey] = step.productionResourceId;
+          if (step.symbolicHandle) {
+            binding.handles[step.symbolicHandle] = step.productionResourceId;
+          }
+        }
+        statusByKey.set(step.stepKey, "SUCCEEDED");
+        continue;
+      }
+      if (step.status === "FAILED" || step.status === "AMBIGUOUS") {
+        failed = true;
+        failureMessage =
+          step.errorSummary ?? `Step ${step.stepKey} is ${step.status}.`;
+        statusByKey.set(step.stepKey, step.status);
+        continue;
+      }
+      if (step.status === "SKIPPED") {
+        statusByKey.set(step.stepKey, "SKIPPED");
+        continue;
+      }
 
       if (failed) {
         await ctx.runMutation(markSkippedRef, {
