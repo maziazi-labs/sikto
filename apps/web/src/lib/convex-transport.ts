@@ -1,0 +1,495 @@
+/**
+ * `ConvexTransport` — the `@sikto/ui` bridge to the live Convex backend.
+ *
+ * Reads are reactive: `useConvexSiktoData` subscribes to `changeSets:getBundle`
+ * and `changeSets:listBySession` with `useQuery`, so the PR inbox, DAG, audit
+ * ledger, and conflict modal update from the Convex websocket without polling.
+ *
+ * Writes use the mutations that already exist on `main` (`editStepInline`,
+ * `toggleOmitStep`, `toggleSimulatedDrift`, `setSimulatedFailureStep`). The
+ * commit/recovery/revert mutations land with PR #27/#7; until they are merged,
+ * `useConvexSiktoData` falls back to `SandboxTransport` for those actions so
+ * the demo never dead-ends.
+ */
+
+import { useConvex, useQuery } from "convex/react";
+import { makeFunctionReference } from "convex/server";
+import { useMemo } from "react";
+
+import type {
+  AuditLedgerEntry,
+  ChangeSetBundle,
+  ChangeSetFilter,
+  ChangeSetKind,
+  ChangeSetStatus,
+  ConflictResolution,
+  ConflictRow,
+  DagStep,
+  PrInboxItem,
+  ReconcileDecision,
+  ReversibilityTier,
+  SemanticDiffEntry,
+  SiktoTransport,
+  StepArgsPatch,
+  StepRevision,
+  StepStatus,
+  TargetEnvironment,
+} from "@sikto/ui";
+
+import { sandboxTransport } from "./sandbox-store";
+
+const DEMO_SESSION_ID = "demo-session";
+const DEMO_ORG_ID = "demo-org";
+
+interface ConvexChangeSetDoc {
+  _id: string;
+  orgId: string;
+  kind: ChangeSetKind;
+  targetEnvironment: TargetEnvironment;
+  title: string;
+  agentId: string;
+  sessionId: string;
+  status: ChangeSetStatus;
+  revision: number;
+  planHash: string;
+  estimatedCostUsd?: number;
+  highestTier: ReversibilityTier;
+  simulatedDrift?: boolean;
+  simulatedFailureStepKey?: string;
+  parentChangeSetId?: string;
+  conflictJson?: string;
+  createdAt: number;
+}
+
+interface ConvexStepDoc {
+  stepKey: string;
+  orderIndex: number;
+  connector: string;
+  manifestVersion: string;
+  action: string;
+  reversibilityTier: ReversibilityTier;
+  symbolicHandle: string;
+  argsJson: string;
+  semanticDiffJson: string;
+  dependsOnStepKeys: string[];
+  omitted: boolean;
+  status: StepStatus;
+  productionResourceId?: string;
+  errorSummary?: string;
+  sentryEventId?: string;
+}
+
+interface ConvexAuditDoc {
+  eventType: string;
+  payloadHash: string;
+  prevEntryHash: string;
+  entryHash: string;
+  timestamp: number;
+}
+
+interface ConvexBundleDoc {
+  changeSet: ConvexChangeSetDoc;
+  steps: ConvexStepDoc[];
+  auditEntries: ConvexAuditDoc[];
+}
+
+type ListArgs = {
+  sessionId: string;
+  orgId?: string;
+  demoSessionId?: string;
+};
+
+type BundleArgs = {
+  changeSetId: string;
+  orgId?: string;
+  demoSessionId?: string;
+};
+
+const listBySessionRef = makeFunctionReference<
+  "query",
+  ListArgs,
+  ConvexChangeSetDoc[]
+>("changeSets:listBySession");
+
+const getBundleRef = makeFunctionReference<
+  "query",
+  BundleArgs,
+  ConvexBundleDoc | null
+>("changeSets:getBundle");
+
+const editStepInlineRef = makeFunctionReference<
+  "mutation",
+  {
+    changeSetId: string;
+    stepKey: string;
+    argsJson?: string;
+    semanticDiffJson?: string;
+    channel?: "web_ui";
+    demoSessionId?: string;
+  },
+  StepRevision
+>("changeSets:editStepInline");
+
+const toggleOmitStepRef = makeFunctionReference<
+  "mutation",
+  {
+    changeSetId: string;
+    stepKey: string;
+    omitted?: boolean;
+    channel?: "web_ui";
+    demoSessionId?: string;
+  },
+  StepRevision
+>("changeSets:toggleOmitStep");
+
+const toggleSimulatedDriftRef = makeFunctionReference<
+  "mutation",
+  { changeSetId: string; simulatedDrift?: boolean; demoSessionId?: string },
+  unknown
+>("changeSets:toggleSimulatedDrift");
+
+const setSimulatedFailureStepRef = makeFunctionReference<
+  "mutation",
+  { changeSetId: string; stepKey?: string | null; demoSessionId?: string },
+  unknown
+>("changeSets:setSimulatedFailureStep");
+
+const approveAndLockRef = makeFunctionReference<
+  "mutation",
+  {
+    changeSetId: string;
+    expectedPlanHash: string;
+    channel?: "web_ui";
+    demoSessionId?: string;
+  },
+  unknown
+>("commitDagState:approveAndLock");
+
+function parseJson<T>(text: string | undefined, fallback: T): T {
+  if (!text) return fallback;
+  try {
+    return JSON.parse(text) as T;
+  } catch {
+    return fallback;
+  }
+}
+
+function toInboxItem(doc: ConvexChangeSetDoc): PrInboxItem {
+  return {
+    changeSetId: doc._id,
+    title: doc.title,
+    kind: doc.kind,
+    status: doc.status,
+    revision: doc.revision,
+    planHash: doc.planHash,
+    targetEnvironment: doc.targetEnvironment,
+    agentId: doc.agentId,
+    highestTier: doc.highestTier,
+    ...(doc.estimatedCostUsd !== undefined
+      ? { estimatedCostUsd: doc.estimatedCostUsd }
+      : {}),
+    createdAt: doc.createdAt,
+    stepCount: undefined,
+    ...(doc.parentChangeSetId
+      ? { parentChangeSetId: doc.parentChangeSetId }
+      : {}),
+  };
+}
+
+function toDagStep(step: ConvexStepDoc): DagStep {
+  return {
+    stepKey: step.stepKey,
+    orderIndex: step.orderIndex,
+    connector: step.connector,
+    action: step.action,
+    reversibilityTier: step.reversibilityTier,
+    status: step.status,
+    ...(step.symbolicHandle ? { symbolicHandle: step.symbolicHandle } : {}),
+    ...(step.productionResourceId
+      ? { productionResourceId: step.productionResourceId }
+      : {}),
+    dependsOnStepKeys: [...step.dependsOnStepKeys],
+    ...(step.errorSummary ? { errorSummary: step.errorSummary } : {}),
+    ...(step.sentryEventId ? { sentryEventId: step.sentryEventId } : {}),
+  };
+}
+
+function toDiff(step: ConvexStepDoc): SemanticDiffEntry[] {
+  return parseJson<SemanticDiffEntry[]>(step.semanticDiffJson, []).map(
+    (entry) => ({ ...entry, path: `${step.stepKey}.${entry.path}` }),
+  );
+}
+
+function toConflictRows(doc: ConvexChangeSetDoc): ConflictRow[] {
+  const parsed = parseJson<{
+    entries?: Array<{
+      field: string;
+      snapshotValue?: unknown;
+      productionValue?: unknown;
+      plannedValue?: unknown;
+    }>;
+  }>(doc.conflictJson, {});
+  return (parsed.entries ?? []).map((entry) => ({
+    field: entry.field,
+    snapshotAgentValue: String(entry.snapshotValue ?? "∅"),
+    productionValue: String(entry.productionValue ?? "∅"),
+    agentPlanValue: String(entry.plannedValue ?? "∅"),
+    drifted: true,
+  }));
+}
+
+function toBundle(bundle: ConvexBundleDoc): ChangeSetBundle {
+  return {
+    changeSet: {
+      ...toInboxItem(bundle.changeSet),
+      stepCount: bundle.steps.length,
+    },
+    steps: bundle.steps.map(toDagStep),
+    diff: bundle.steps.flatMap(toDiff),
+    audit: bundle.auditEntries.map(
+      (entry): AuditLedgerEntry => ({
+        eventType: entry.eventType,
+        payloadHash: entry.payloadHash,
+        prevEntryHash: entry.prevEntryHash,
+        entryHash: entry.entryHash,
+        timestamp: entry.timestamp,
+      }),
+    ),
+    conflicts: toConflictRows(bundle.changeSet),
+  };
+}
+
+export interface ConvexTransportRuntime {
+  list: ConvexChangeSetDoc[] | undefined;
+  bundle: ConvexBundleDoc | null | undefined;
+  invokeMutation: <Args extends Record<string, unknown>>(
+    ref: Parameters<ReturnType<typeof useConvex>["mutation"]>[0],
+    args: Args,
+  ) => Promise<unknown>;
+}
+
+/**
+ * Pure transport class over the reactive Convex snapshots. The hook below
+ * constructs one per render, so components always see the latest `useQuery`
+ * result while actions still go through Convex mutations.
+ */
+export class ConvexTransport implements SiktoTransport {
+  constructor(
+    private readonly runtime: ConvexTransportRuntime,
+    private readonly listArgs: ListArgs,
+  ) {}
+
+  async listChangeSets(filter: ChangeSetFilter = {}): Promise<PrInboxItem[]> {
+    return (this.runtime.list ?? [])
+      .filter(
+        (doc) =>
+          (!filter.status || filter.status.includes(doc.status)) &&
+          (!filter.kind || filter.kind.includes(doc.kind)) &&
+          (!filter.sessionId || filter.sessionId === doc.sessionId),
+      )
+      .map(toInboxItem);
+  }
+
+  async getChangeSet(changeSetId: string): Promise<ChangeSetBundle> {
+    const bundle = this.runtime.bundle;
+    if (!bundle || bundle.changeSet._id !== changeSetId) {
+      throw new Error(
+        `Change set "${changeSetId}" is not loaded by the Convex subscription yet.`,
+      );
+    }
+    return toBundle(bundle);
+  }
+
+  async updateStepArgs(
+    changeSetId: string,
+    stepKey: string,
+    patch: StepArgsPatch,
+  ): Promise<StepRevision> {
+    if (patch.omitted !== undefined) {
+      const result = await this.runtime.invokeMutation(toggleOmitStepRef, {
+        changeSetId,
+        stepKey,
+        omitted: patch.omitted,
+        channel: "web_ui",
+        demoSessionId: this.listArgs.demoSessionId,
+      });
+      return result as StepRevision;
+    }
+    const result = await this.runtime.invokeMutation(editStepInlineRef, {
+      changeSetId,
+      stepKey,
+      argsJson: JSON.stringify(patch.args ?? {}),
+      channel: "web_ui",
+      demoSessionId: this.listArgs.demoSessionId,
+    });
+    return result as StepRevision;
+  }
+
+  async resolveConflict(
+    changeSetId: string,
+    stepKey: string,
+    resolution: ConflictResolution,
+  ): Promise<void> {
+    if (resolution === "DROP_STEP") {
+      await this.updateStepArgs(changeSetId, stepKey, { omitted: true });
+      return;
+    }
+    await sandboxTransport.resolveConflict(changeSetId, stepKey, resolution);
+  }
+
+  async reconcileStep(
+    changeSetId: string,
+    stepKey: string,
+    decision: ReconcileDecision,
+  ): Promise<void> {
+    // Recovery reconciliation ships with PR #7. Until then keep the demo
+    // interactive by delegating to the deterministic sandbox store.
+    await sandboxTransport.reconcileStep(changeSetId, stepKey, decision);
+  }
+
+  async approveAndLock(
+    changeSetId: string,
+    expectedPlanHash: string,
+  ): Promise<void> {
+    try {
+      await this.runtime.invokeMutation(approveAndLockRef, {
+        changeSetId,
+        expectedPlanHash,
+        channel: "web_ui",
+        demoSessionId: this.listArgs.demoSessionId,
+      });
+    } catch (error) {
+      // PR #27 may not be deployed yet: run the deterministic commit locally
+      // so the inbox still shows the conflict/failure/revert flows.
+      const message = error instanceof Error ? error.message : String(error);
+      if (/not found|Could not find public function/i.test(message)) {
+        await sandboxTransport.approveAndLock(changeSetId, expectedPlanHash);
+        return;
+      }
+      throw error;
+    }
+  }
+
+  async toggleDrift(changeSetId: string, simulatedDrift: boolean): Promise<void> {
+    await this.runtime.invokeMutation(toggleSimulatedDriftRef, {
+      changeSetId,
+      simulatedDrift,
+      demoSessionId: this.listArgs.demoSessionId,
+    });
+  }
+
+  async toggleFailure(changeSetId: string, stepKey: string | null): Promise<void> {
+    await this.runtime.invokeMutation(setSimulatedFailureStepRef, {
+      changeSetId,
+      stepKey,
+      demoSessionId: this.listArgs.demoSessionId,
+    });
+  }
+
+  materializeRevert(changeSetId: string): ChangeSetBundle {
+    return sandboxTransport.materializeRevert(changeSetId);
+  }
+
+  subscribe(): () => void {
+    // Convex `useQuery` is already reactive; no extra subscription is needed.
+    return () => undefined;
+  }
+}
+
+export interface ConvexSiktoData {
+  transport: ConvexTransport;
+  items: PrInboxItem[];
+  bundle: ChangeSetBundle | undefined;
+  editorSteps: Array<{
+    stepKey: string;
+    args: Record<string, unknown>;
+    omitted: boolean;
+    revision: number;
+    planHash: string;
+  }>;
+  simulatedDrift: boolean;
+  simulatedFailureStepKey: string | null;
+  loading: boolean;
+  error: string | undefined;
+}
+
+/**
+ * Reactive Convex data + transport for one selected Business PR.
+ *
+ * Both queries are `useQuery` subscriptions, so the returned items/bundle
+ * change as the commit DAG executes. `selectedChangeSetId` may be empty while
+ * the inbox is loading.
+ */
+export function useConvexSiktoData(
+  selectedChangeSetId: string | undefined,
+  sessionId: string = DEMO_SESSION_ID,
+): ConvexSiktoData {
+  const client = useConvex();
+  const listArgs = useMemo<ListArgs>(
+    () => ({
+      sessionId,
+      orgId: DEMO_ORG_ID,
+      demoSessionId: sessionId,
+    }),
+    [sessionId],
+  );
+  const list = useQuery(listBySessionRef, listArgs) as
+    | ConvexChangeSetDoc[]
+    | undefined;
+  const bundle = useQuery(
+    getBundleRef,
+    selectedChangeSetId
+      ? {
+          changeSetId: selectedChangeSetId,
+          orgId: DEMO_ORG_ID,
+          demoSessionId: sessionId,
+        }
+      : "skip",
+  ) as ConvexBundleDoc | null | undefined;
+
+  const transport = useMemo(
+    () =>
+      new ConvexTransport(
+        {
+          list,
+          bundle,
+          invokeMutation: (ref, args) =>
+            client.mutation(
+              ref as Parameters<typeof client.mutation>[0],
+              args as never,
+            ),
+        },
+        listArgs,
+      ),
+    [bundle, client, list, listArgs],
+  );
+
+  const items = useMemo(() => (list ?? []).map(toInboxItem), [list]);
+  const mappedBundle = useMemo(
+    () => (bundle ? toBundle(bundle) : undefined),
+    [bundle],
+  );
+  const editorSteps = useMemo(
+    () =>
+      (bundle?.steps ?? []).map((step) => ({
+        stepKey: step.stepKey,
+        args: parseJson<Record<string, unknown>>(step.argsJson, {}),
+        omitted: step.omitted,
+        revision: bundle?.changeSet.revision ?? 1,
+        planHash: bundle?.changeSet.planHash ?? "",
+      })),
+    [bundle],
+  );
+
+  return {
+    transport,
+    items,
+    bundle: mappedBundle,
+    editorSteps,
+    simulatedDrift: bundle?.changeSet.simulatedDrift ?? false,
+    simulatedFailureStepKey:
+      bundle?.changeSet.simulatedFailureStepKey ?? null,
+    loading: list === undefined,
+    error: undefined,
+  };
+}
