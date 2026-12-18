@@ -11,14 +11,26 @@
 - **Convex features:** schema, tables, indexes, queries, mutations
 - **Auth:** WorkOS
 - **AI models:** none
-- **Started:** 2026-12-15T09:30:00Z
-- **Last updated:** 2026-12-15T09:30:00Z
+- **Started:** 2026-12-15T09:42:46Z
+- **Last updated:** 2026-12-18T02:46:38Z
 
 ## Partner evidence
-- **Convex:** schema, indexes, queries, mutations (`convex/schema.ts`, `convex/changeSets.ts`)
-- **WorkOS:** optional AuthKit JWT provider configuration reading `WORKOS_CLIENT_ID` (`convex/auth.config.ts`)
+- **Convex:** schema, tables, indexes, realtime queries and mutations for change sets, steps, CAS snapshots, approvals, and the audit ledger (`convex/schema.ts`, `convex/changeSets.ts`, `convex/lib/changeSetOps.ts`, `convex/lib/auth.ts`)
+- **WorkOS:** AuthKit request middleware plus sign-in, callback, and sign-out routes in the web app, backed by a WorkOS JWT provider config in Convex (`apps/web/src/start.ts`, `apps/web/src/routes/api/auth/callback.ts`, `apps/web/src/routes/api/auth/sign-out.ts`, `convex/auth.config.ts`)
 
 ## Log
 
-### 2026-12-15 - working tree
-Initialized the Sikto monorepo with the core Convex backend schema for Business PR change sets, steps, read-set CAS snapshots, policy verdicts, approval events, and per-change-set hash-chained audit ledger (`convex/schema.ts`). Added initial session queries, bundle lookup, draft creation mutation, and WorkOS AuthKit JWT configuration (`convex/changeSets.ts`, `convex/auth.config.ts`), plus core staged handle types (`packages/core/src/index.ts`). Convex features: schema, tables, indexes, queries, mutations.
+### 2026-12-15 - 5587735
+Initialized the Sikto monorepo with the Convex schema for Business PR change sets, steps, read-set CAS snapshots, policy verdicts, approval events, and a per-change-set hash-chained audit ledger (`convex/schema.ts`). Added session queries, a bundle lookup, a draft-change-set mutation, and WorkOS AuthKit JWT provider configuration (`convex/changeSets.ts`, `convex/auth.config.ts`). Convex features: schema, tables, indexes, queries, mutations.
+
+### 2026-12-17 - 02da662
+Built the zero-dependency core and shared React UI for staged agent writes. Core: copy-on-write staging overlay with `staged://` symbolic handles and an anti-spoofing resolver, Kahn topological DAG ordering with a three-tier commit barrier, RFC 8785 `planHash`, Ed25519 approval signing/verification, CAS field hashing, three-way diff, and audit-chain helpers (`packages/core/src/cow/`, `packages/core/src/dag/`, `packages/core/src/hash/`, `packages/core/src/signing/`, `packages/core/src/cas/`). UI: transport-agnostic PR inbox, semantic diff viewer, inline step editor, point-of-no-return barrier, three-way conflict modal, live commit DAG, audit ledger, and recovery banner (`packages/ui/src/components/`).
+
+### 2026-12-17 - 2a1948e
+Defined the Open SaaS capability registry: `ConnectorManifest` contracts, conditional reversibility-tier resolution, fail-safe defaults, and deterministic simulators for Stripe, Linear, GitHub, and email (Resend/Gmail). Added the Double-Billing Incident four-step scenario with drift, failure, and revert toggles (`packages/registry/src/types.ts`, `packages/registry/src/connectors/`, `packages/registry/src/simulator.ts`).
+
+### 2026-12-17 - 2fc2fc7
+Wired WorkOS AuthKit into the TanStack Start web app and added dual-mode RBAC guards to Convex. The web app now has AuthKit request middleware plus sign-in, callback, and sign-out routes (`apps/web/src/start.ts`, `apps/web/src/routes/api/auth/`), and Convex mutations enforce org/actor access while recording CAS snapshots and supporting inline step edits and omissions (`convex/lib/auth.ts`, `convex/changeSets.ts`, `convex/lib/changeSetOps.ts`). Convex features: schema, tables, indexes, queries, mutations.
+
+### 2026-12-18 - 200acc6
+Shipped the zero-key developer path: `npx sikto demo` seeds the Double-Billing Incident offline and serves the shared PR inbox over a local HTTP + SSE server on `:4321`, plus a stdio MCP proxy that stages upstream tool calls and a typed SDK client (`packages/cli/src/command.ts`, `packages/cli/src/server.ts`, `packages/mcp-proxy/src/proxy.ts`, `packages/sdk/src/`).
