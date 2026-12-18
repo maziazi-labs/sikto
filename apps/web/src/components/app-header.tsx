@@ -1,3 +1,5 @@
+import { Link } from "@tanstack/react-router";
+
 import { useSiktoAuth } from "../lib/auth-client";
 import { useUiMode } from "../lib/mode-context";
 import type { UiMode } from "../lib/mode";
@@ -18,12 +20,25 @@ export function AppHeader() {
 
   return (
     <header className="border-b border-zinc-200 bg-white">
-      <div className="mx-auto flex w-full max-w-5xl flex-wrap items-center justify-between gap-4 px-4 py-3">
-        <div className="flex items-baseline gap-2">
-          <span className="text-lg font-semibold tracking-tight text-zinc-900">
-            Sikto
-          </span>
-          <span className="text-xs text-zinc-500">Business PR Inbox</span>
+      <div className="mx-auto flex w-full max-w-6xl flex-wrap items-center justify-between gap-4 px-4 py-3">
+        <div className="flex items-center gap-4">
+          <Link to="/" className="flex items-baseline gap-2">
+            <span className="text-lg font-semibold tracking-tight text-zinc-900">
+              Sikto
+            </span>
+            <span className="text-xs text-zinc-500">Business PR Inbox</span>
+          </Link>
+          <nav aria-label="Primary" className="flex items-center gap-3 text-xs">
+            <Link to="/" className="text-zinc-600 hover:text-zinc-900">
+              Inbox
+            </Link>
+            <Link to="/audit" className="text-zinc-600 hover:text-zinc-900">
+              Audit
+            </Link>
+            <Link to="/docs" className="text-zinc-600 hover:text-zinc-900">
+              Docs
+            </Link>
+          </nav>
         </div>
 
         <nav

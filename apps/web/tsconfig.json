@@ -3,8 +3,32 @@
   "compilerOptions": {
     "noEmit": true,
     "jsx": "react-jsx",
-    "lib": ["ES2022", "DOM", "DOM.Iterable"],
-    "types": ["vite/client", "node", "vitest/globals"]
+    "lib": [
+      "ES2022",
+      "DOM",
+      "DOM.Iterable"
+    ],
+    "types": [
+      "vite/client",
+      "node",
+      "vitest/globals"
+    ],
+    "paths": {
+      "@sikto/ui": [
+        "../../packages/ui/src/index.ts"
+      ],
+      "@sikto/core": [
+        "../../packages/core/src/index.ts"
+      ],
+      "@sikto/registry": [
+        "../../packages/registry/src/index.ts"
+      ]
+    }
   },
-  "include": ["src/**/*.ts", "src/**/*.tsx", "vite.config.ts", "vitest.config.ts"]
+  "include": [
+    "src/**/*.ts",
+    "src/**/*.tsx",
+    "vite.config.ts",
+    "vitest.config.ts"
+  ]
 }
