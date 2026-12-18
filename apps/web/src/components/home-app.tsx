@@ -114,6 +114,7 @@ function SandboxHome() {
 function ConvexHome() {
   const [selectedId, setSelectedId] = useState<string | undefined>(undefined);
   const data = useConvexSiktoData(selectedId);
+  const record = data.record;
   const homeData = useMemo<HomeData>(
     () => ({
       items: data.items,
@@ -121,8 +122,27 @@ function ConvexHome() {
       editorSteps: data.editorSteps,
       simulatedDrift: data.simulatedDrift,
       simulatedFailureStepKey: data.simulatedFailureStepKey,
+      ...(record?.recoveryPr
+        ? {
+            recovery: {
+              changeSetId: record.recoveryPr.changeSetId,
+              title: record.recoveryPr.title,
+              failedStepKey: record.recoveryPr.failedStepKey,
+              sentryEventId: record.recoveryPr.sentryEventId,
+            },
+          }
+        : {}),
+      ...(record?.revertPr
+        ? {
+            revert: {
+              changeSetId: record.revertPr.changeSetId,
+              title: record.revertPr.title,
+              planHash: record.revertPr.planHash,
+            },
+          }
+        : {}),
     }),
-    [data],
+    [data, record],
   );
 
   const changeSetId = data.bundle?.changeSet.changeSetId;
@@ -158,6 +178,7 @@ function ConvexHome() {
           await data.transport.approveAndLock(
             changeSetId,
             data.bundle.changeSet.planHash,
+            sentryEventId ? { sentryEventId } : {},
           );
         },
         onRevert: () => {

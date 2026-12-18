@@ -385,6 +385,21 @@ export class SandboxStore {
     return record;
   }
 
+  has(changeSetId: string): boolean {
+    return this.changeSets.has(changeSetId);
+  }
+
+  /**
+   * Register a Convex-backed change set under its real `_id` so the
+   * deterministic commit/recovery/revert paths can operate on it while the
+   * backend mutations from PR #27/#7 are not deployed yet.
+   */
+  adopt(record: SandboxChangeSet): void {
+    if (this.changeSets.has(record.changeSetId)) return;
+    this.changeSets.set(record.changeSetId, record);
+    this.emit({ changeSetId: record.changeSetId, type: "CHANGESET_STATUS" });
+  }
+
   subscribe(listener: (event: SiktoRealtimeEvent) => void): () => void {
     this.listeners.add(listener);
     return () => {
