@@ -449,12 +449,14 @@ describe("revert across a recovery chain", () => {
     const { ctx, changeSetId, recoveryId } = await recoveredChangeSet();
     const viaRoot = await synthesizeRevertPr(ctx, { changeSetId, demoSessionId: "visitor-a" });
     const rootRevertId = String(viaRoot.revertChangeSetId);
-    await toggleOmitStep(ctx, {
-      changeSetId: rootRevertId,
-      stepKey: "revert_step_2",
-      omitted: true,
-      demoSessionId: "visitor-a",
-    });
+    for (const stepKey of ["revert_step_1", "revert_step_2"]) {
+      await toggleOmitStep(ctx, {
+        changeSetId: rootRevertId,
+        stepKey,
+        omitted: true,
+        demoSessionId: "visitor-a",
+      });
+    }
     await ctx.db.patch(rootRevertId, { status: "MERGED" });
 
     const viaRecovery = await synthesizeRevertPr(ctx, {
