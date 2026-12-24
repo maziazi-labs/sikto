@@ -3,6 +3,7 @@ import type { MutationCtx, QueryCtx } from "./_generated/server";
 import type { Doc, Id } from "./_generated/dataModel";
 import { v } from "convex/values";
 import { reversibilityTierValidator } from "./schema";
+import { recordAuditEvent } from "./lib/auditOps";
 import {
   assertExternalSaasAllowed,
   assertActorCanAccessChangeSet,
@@ -164,6 +165,18 @@ async function recordEditApprovalEvent(
   }
 ): Promise<void> {
   const now = Date.now();
+  await recordAuditEvent(ctx, {
+    orgId: changeSet.orgId,
+    changeSetId: changeSet._id,
+    eventType: "EDITED",
+    payload: {
+      stepKey: args.stepKey ?? null,
+      revision: args.revision,
+      planHash: args.planHash,
+      actorId: actor.actorId,
+      channel: args.channel,
+    },
+  });
   await ctx.db.insert("approvalEvents", {
     orgId: changeSet.orgId,
     changeSetId: changeSet._id,
@@ -469,6 +482,17 @@ export const finalizeDraftToOpen = mutation({
       status: "OPEN",
       planHash: plan.planHash,
       highestTier: plan.highestTier,
+    });
+    await recordAuditEvent(ctx, {
+      orgId: changeSet.orgId,
+      changeSetId: changeSet._id,
+      eventType: "STAGED",
+      payload: {
+        kind: changeSet.kind,
+        revision: changeSet.revision,
+        planHash: plan.planHash,
+        stepKeys: steps.map((step) => step.stepKey),
+      },
     });
     return {
       changeSetId: changeSet._id,

@@ -78,7 +78,8 @@ Requirements: Node.js >= 22 and pnpm 9.15 (`corepack enable`).
 | `CONVEX_DEPLOYMENT`, `VITE_CONVEX_URL` | Convex deployment + client |
 | `SIKTO_SIGNING_KEY` | Ed25519 approval signing (64-char hex seed) |
 | `WORKOS_CLIENT_ID`, `WORKOS_API_KEY`, `WORKOS_COOKIE_PASSWORD`, `WORKOS_REDIRECT_URI` | WorkOS AuthKit |
-| `SENTRY_DSN`, `SENTRY_AUTH_TOKEN`, `VITE_SENTRY_ORG_SLUG` | Reserved for error reporting; not read by code in this tree yet |
+| `SENTRY_DSN`, `SENTRY_ENVIRONMENT` | `@sentry/node` capture of failed commit steps in the Convex executor. Set them on the Convex deployment (`npx convex env set SENTRY_DSN ...`), not only in `.env`. Without a DSN the step still gets an event id but nothing is sent |
+| `SENTRY_AUTH_TOKEN`, `VITE_SENTRY_ORG_SLUG` | Reserved for source maps and Sentry issue links; not read by code in this tree yet |
 | `OPENAI_API_KEY` | Reserved for a live LLM agent; `sikto demo` is deterministic and needs none |
 
 The app runs without any of them: sandbox mode and the local `sikto demo` server never

@@ -9,7 +9,9 @@
     "test": "vitest run --config vitest.config.ts"
   },
   "dependencies": {
+    "@sentry/node": "^11.28.0",
     "@sikto/core": "workspace:*",
+    "@sikto/registry": "workspace:*",
     "convex": "^1.21.0"
   },
   "devDependencies": {

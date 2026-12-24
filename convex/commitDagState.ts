@@ -11,7 +11,11 @@
 import { makeFunctionReference } from "convex/server";
 import { v } from "convex/values";
 
-import { signApprovalPayload, type ApprovalPayload } from "@sikto/core";
+import {
+  computePayloadHash,
+  signApprovalPayload,
+  type ApprovalPayload,
+} from "@sikto/core";
 
 import {
   internalMutation,
@@ -24,6 +28,7 @@ import {
   assertActorCanAccessChangeSet,
   resolveActorContext,
 } from "./lib/auth";
+import { recordAuditEvent } from "./lib/auditOps";
 import { computeChangeSetPlan } from "./lib/changeSetOps";
 import {
   STUCK_COMMIT_WATCHDOG_MS,
@@ -221,6 +226,20 @@ export const approveAndLock = mutation({
       executionError: undefined,
       conflictJson: undefined,
     });
+    await recordAuditEvent(ctx, {
+      orgId: changeSet.orgId,
+      changeSetId: changeSet._id,
+      eventType: "APPROVED",
+      payload: {
+        approvalEventId,
+        revision: changeSet.revision,
+        planHash: changeSet.planHash,
+        actorId: actor.actorId,
+        actorRole: actor.actorRole,
+        channel: args.channel ?? "web_ui",
+        executionRunId,
+      },
+    });
 
     await ctx.scheduler.runAfter(0, executeRef, {
       changeSetId: changeSet._id,
@@ -305,7 +324,11 @@ export const markStepSucceeded = internalMutation({
     productionOutputJson: v.string(),
   },
   handler: async (ctx, args) => {
-    await loadLockedChangeSet(ctx, args.changeSetId, args.executionRunId);
+    const changeSet = await loadLockedChangeSet(
+      ctx,
+      args.changeSetId,
+      args.executionRunId,
+    );
     const step = await loadStepByKey(ctx, args.changeSetId, args.stepKey);
     await ctx.db.patch(step._id, {
       status: "SUCCEEDED",
@@ -315,6 +338,17 @@ export const markStepSucceeded = internalMutation({
       errorSummary: undefined,
       sentryEventId: undefined,
       reconciliationStatus: undefined,
+    });
+    await recordAuditEvent(ctx, {
+      orgId: changeSet.orgId,
+      changeSetId: changeSet._id,
+      eventType: "STEP_SUCCEEDED",
+      payload: {
+        stepKey: step.stepKey,
+        executionRunId: args.executionRunId,
+        idempotencyKey: args.idempotencyKey,
+        productionResourceId: args.productionResourceId,
+      },
     });
     return { ok: true as const };
   },
@@ -329,7 +363,11 @@ export const markStepFailed = internalMutation({
     sentryEventId: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
-    await loadLockedChangeSet(ctx, args.changeSetId, args.executionRunId);
+    const changeSet = await loadLockedChangeSet(
+      ctx,
+      args.changeSetId,
+      args.executionRunId,
+    );
     const step = await loadStepByKey(ctx, args.changeSetId, args.stepKey);
     const patch: Partial<Doc<"changeSetSteps">> = {
       status: "FAILED",
@@ -340,6 +378,19 @@ export const markStepFailed = internalMutation({
       patch.sentryEventId = args.sentryEventId;
     }
     await ctx.db.patch(step._id, patch);
+    // The error text may quote customer data, so only its hash is chained.
+    await recordAuditEvent(ctx, {
+      orgId: changeSet.orgId,
+      changeSetId: changeSet._id,
+      eventType: "STEP_FAILED",
+      payload: {
+        stepKey: step.stepKey,
+        status: "FAILED",
+        executionRunId: args.executionRunId,
+        errorHash: computePayloadHash(args.errorSummary),
+        sentryEventId: args.sentryEventId ?? null,
+      },
+    });
     return { ok: true as const };
   },
 });
@@ -364,11 +415,25 @@ export const markCommitMerged = internalMutation({
     executionRunId: v.string(),
   },
   handler: async (ctx, args) => {
-    await loadLockedChangeSet(ctx, args.changeSetId, args.executionRunId);
+    const changeSet = await loadLockedChangeSet(
+      ctx,
+      args.changeSetId,
+      args.executionRunId,
+    );
     await ctx.db.patch(args.changeSetId, {
       status: "MERGED",
       conflictJson: undefined,
       executionError: undefined,
+    });
+    await recordAuditEvent(ctx, {
+      orgId: changeSet.orgId,
+      changeSetId: changeSet._id,
+      eventType: "MERGED",
+      payload: {
+        executionRunId: args.executionRunId,
+        planHash: changeSet.planHash,
+        revision: changeSet.revision,
+      },
     });
     return { ok: true as const };
   },
@@ -381,10 +446,23 @@ export const markCommitFailed = internalMutation({
     executionError: v.string(),
   },
   handler: async (ctx, args) => {
-    await loadLockedChangeSet(ctx, args.changeSetId, args.executionRunId);
+    const changeSet = await loadLockedChangeSet(
+      ctx,
+      args.changeSetId,
+      args.executionRunId,
+    );
     await ctx.db.patch(args.changeSetId, {
       status: "PARTIAL_FAILED",
       executionError: args.executionError,
+    });
+    await recordAuditEvent(ctx, {
+      orgId: changeSet.orgId,
+      changeSetId: changeSet._id,
+      eventType: "COMMIT_FAILED",
+      payload: {
+        executionRunId: args.executionRunId,
+        errorHash: computePayloadHash(args.executionError),
+      },
     });
     return { ok: true as const };
   },
@@ -397,12 +475,25 @@ export const markCommitConflict = internalMutation({
     conflictJson: v.string(),
   },
   handler: async (ctx, args) => {
-    await loadLockedChangeSet(ctx, args.changeSetId, args.executionRunId);
+    const changeSet = await loadLockedChangeSet(
+      ctx,
+      args.changeSetId,
+      args.executionRunId,
+    );
     await ctx.db.patch(args.changeSetId, {
       status: "CONFLICT",
       conflictJson: args.conflictJson,
       executionRunId: undefined,
       executionError: undefined,
+    });
+    await recordAuditEvent(ctx, {
+      orgId: changeSet.orgId,
+      changeSetId: changeSet._id,
+      eventType: "CONFLICT",
+      payload: {
+        executionRunId: args.executionRunId,
+        conflictHash: computePayloadHash(args.conflictJson),
+      },
     });
     return { ok: true as const };
   },
@@ -437,7 +528,11 @@ export const markStuckStepsAmbiguous = internalMutation({
     executionRunId: v.string(),
   },
   handler: async (ctx, args) => {
-    await loadLockedChangeSet(ctx, args.changeSetId, args.executionRunId);
+    const changeSet = await loadLockedChangeSet(
+      ctx,
+      args.changeSetId,
+      args.executionRunId,
+    );
     const steps = await ctx.db
       .query("changeSetSteps")
       .withIndex("by_changeSet_order", (q) =>
@@ -452,6 +547,17 @@ export const markStuckStepsAmbiguous = internalMutation({
         await ctx.db.patch(step._id, {
           status: "AMBIGUOUS",
           reconciliationStatus: "PENDING_RECONCILE",
+        });
+        await recordAuditEvent(ctx, {
+          orgId: changeSet.orgId,
+          changeSetId: changeSet._id,
+          eventType: "STEP_FAILED",
+          payload: {
+            stepKey: step.stepKey,
+            status: "AMBIGUOUS",
+            executionRunId: args.executionRunId,
+            reason: "WATCHDOG",
+          },
         });
       } else if (step.status === "SUCCEEDED") {
         succeededStepKeys.push(step.stepKey);

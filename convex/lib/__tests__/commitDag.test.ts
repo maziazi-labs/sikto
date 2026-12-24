@@ -1,5 +1,4 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { getFunctionName } from "convex/server";
 
 import {
   buildIdempotencyKey,
@@ -8,229 +7,20 @@ import {
   simulateStepDispatch,
   substituteStagedValues,
 } from "../commitDagOps.js";
-import * as changeSets from "../../changeSets.js";
-import * as commitDag from "../../commitDag.js";
-import * as commitDagState from "../../commitDagState.js";
-import * as recovery from "../../recovery.js";
-import { createMockCtx, handlerOf, type MockConvexCtx } from "./mockConvex.js";
-
-type AnyHandler = (ctx: any, args: any) => Promise<any>;
-
-function actionHandler(func: unknown): AnyHandler {
-  return (func as { _handler: AnyHandler })._handler;
-}
-
-const createDraft = handlerOf(changeSets.createDraft) as AnyHandler;
-const stageStep = handlerOf(changeSets.stageStep) as AnyHandler;
-const saveReadSnapshot = handlerOf(changeSets.saveReadSnapshot) as AnyHandler;
-const finalizeDraftToOpen = handlerOf(changeSets.finalizeDraftToOpen) as AnyHandler;
-const toggleSimulatedDrift = handlerOf(changeSets.toggleSimulatedDrift) as AnyHandler;
-const setSimulatedFailureStep = handlerOf(changeSets.setSimulatedFailureStep) as AnyHandler;
-const approveAndLock = handlerOf(commitDagState.approveAndLock) as AnyHandler;
-const executeAction = actionHandler(commitDag.execute);
-const reapStuckAction = actionHandler(commitDag.reapStuckCommit);
-
-const SIGNING_KEY = "11".repeat(32);
-
-const REFUND_HANDLE = "staged://stripe/refund/01J3";
-
-const DAG_STEPS = [
-  {
-    stepKey: "step_1",
-    connector: "stripe",
-    manifestVersion: "1.0.0",
-    action: "subscriptions.update",
-    reversibilityTier: "REVERSIBLE" as const,
-    argsJson: JSON.stringify({ subscription: "sub_acme_pro" }),
-    dependsOnStepKeys: [],
-    omitted: false,
-  },
-  {
-    stepKey: "step_2",
-    connector: "linear",
-    manifestVersion: "1.0.0",
-    action: "issues.update",
-    reversibilityTier: "REVERSIBLE" as const,
-    argsJson: JSON.stringify({ id: "SUP-412", stateId: "state_done" }),
-    dependsOnStepKeys: ["step_1"],
-    omitted: false,
-  },
-  {
-    stepKey: "step_3",
-    connector: "stripe",
-    manifestVersion: "1.0.0",
-    action: "refunds.create",
-    reversibilityTier: "IRREVERSIBLE_OUTBOX" as const,
-    argsJson: JSON.stringify({ charge: "ch_456", amount: 9900 }),
-    dependsOnStepKeys: ["step_1"],
-    omitted: false,
-  },
-  {
-    stepKey: "step_4",
-    connector: "email",
-    manifestVersion: "1.0.0",
-    action: "resend.emails.send",
-    reversibilityTier: "IRREVERSIBLE_OUTBOX" as const,
-    argsJson: JSON.stringify({
-      to: "maya@acme.co",
-      subject: "Refund confirmation",
-      body: "Your refund of {{step_3.id}} is on the way.",
-    }),
-    dependsOnStepKeys: ["step_3"],
-    omitted: false,
-  },
-];
-
-function withScheduler(mock: MockConvexCtx) {
-  const scheduled: Array<{ delayMs: number; name: string; args: any }> = [];
-  const ctx = {
-    ...mock,
-    scheduler: {
-      async runAfter(delayMs: number, ref: unknown, args: unknown) {
-        scheduled.push({ delayMs, name: getFunctionName(ref as never), args });
-        return `sched_${scheduled.length}`;
-      },
-    },
-  };
-  return { ctx, scheduled };
-}
-
-function createActionHarness(mock: MockConvexCtx) {
-  const calls: Array<{ name: string; args: any }> = [];
-  const queries: Record<string, unknown> = {
-    "commitDagState:getExecutionBundle": commitDagState.getExecutionBundle,
-  };
-  const mutations: Record<string, unknown> = {
-    "commitDagState:markStepDispatching": commitDagState.markStepDispatching,
-    "commitDagState:markStepSucceeded": commitDagState.markStepSucceeded,
-    "commitDagState:markStepFailed": commitDagState.markStepFailed,
-    "commitDagState:markStepSkipped": commitDagState.markStepSkipped,
-    "commitDagState:markCommitMerged": commitDagState.markCommitMerged,
-    "commitDagState:markCommitFailed": commitDagState.markCommitFailed,
-    "commitDagState:markCommitConflict": commitDagState.markCommitConflict,
-    "commitDagState:releaseCommitLock": commitDagState.releaseCommitLock,
-    "commitDagState:markStuckStepsAmbiguous":
-      commitDagState.markStuckStepsAmbiguous,
-    "recovery:spawnRecoveryPr": recovery.spawnRecoveryPr,
-  };
-  const ctx = {
-    runQuery: async (ref: unknown, args: unknown) => {
-      const name = getFunctionName(ref as never);
-      const fn = queries[name];
-      if (!fn) throw new Error(`Unknown query ${name}`);
-      return handlerOf(fn)(mock, args as never);
-    },
-    runMutation: async (ref: unknown, args: unknown) => {
-      const name = getFunctionName(ref as never);
-      calls.push({ name, args });
-      const fn = mutations[name];
-      if (!fn) throw new Error(`Unknown mutation ${name}`);
-      return handlerOf(fn)(mock, args as never);
-    },
-  };
-  return { ctx, calls };
-}
-
-async function stageDemoSteps(
-  ctx: MockConvexCtx,
-  changeSetId: string,
-  demoSessionId = "visitor-a",
-) {
-  const steps = [
-    ["step_1", "stripe", "subscriptions.update", "REVERSIBLE", "staged://stripe/subscription/01J1", { subscription: "sub_acme_pro", proration_behavior: "none" }, []],
-    ["step_2", "linear", "issues.update", "REVERSIBLE", "staged://linear/issue/01J2", { id: "SUP-412", stateId: "state_done" }, ["step_1"]],
-    ["step_3", "stripe", "refunds.create", "IRREVERSIBLE_OUTBOX", REFUND_HANDLE, { charge: "ch_456", amount: 9900 }, ["step_1"]],
-    ["step_4", "email", "resend.emails.send", "IRREVERSIBLE_OUTBOX", "staged://email/message/01J4", { to: "maya@acme.co", subject: "Refund confirmation", body: "Your refund of {{step_3.id}} is on the way." }, ["step_3"]],
-  ] as const;
-  for (const [stepKey, connector, action, tier, handle, args, deps] of steps) {
-    await stageStep(ctx, {
-      changeSetId,
-      demoSessionId,
-      stepKey,
-      connector,
-      manifestVersion: "1.0.0",
-      action,
-      reversibilityTier: tier,
-      symbolicHandle: handle,
-      argsJson: JSON.stringify(args),
-      beforeSnapshotJson: JSON.stringify({ id: stepKey }),
-      semanticDiffJson: JSON.stringify({ summary: stepKey }),
-      dependsOnStepKeys: [...deps],
-    });
-  }
-  await saveReadSnapshot(ctx, {
-    changeSetId,
-    demoSessionId,
-    connector: "stripe",
-    resourceType: "charge",
-    resourceId: "ch_456",
-    watchedFields: ["charge.amount_refunded"],
-    record: { charge: { id: "ch_456", amount_refunded: 0 } },
-  });
-}
-
-async function seedOpenChangeSet(
-  options: { simulatedDrift?: boolean; simulatedFailure?: string | null } = {},
-) {
-  const ctx = createMockCtx();
-  const changeSetId = await createDraft(ctx, {
-    orgId: "demo-org",
-    demoSessionId: "visitor-a",
-    targetEnvironment: "sandbox",
-    title: "Double billing incident",
-    agentId: "agent_1",
-    sessionId: "ignored",
-    planHash: "initial",
-    highestTier: "REVERSIBLE",
-  });
-  await stageDemoSteps(ctx, changeSetId);
-  const plan = await finalizeDraftToOpen(ctx, {
-    changeSetId,
-    demoSessionId: "visitor-a",
-  });
-  if (options.simulatedDrift) {
-    await toggleSimulatedDrift(ctx, {
-      changeSetId,
-      demoSessionId: "visitor-a",
-      simulatedDrift: true,
-    });
-  }
-  if (options.simulatedFailure) {
-    await setSimulatedFailureStep(ctx, {
-      changeSetId,
-      demoSessionId: "visitor-a",
-      stepKey: options.simulatedFailure,
-    });
-  }
-  return { ctx, changeSetId: changeSetId as string, planHash: plan.planHash as string };
-}
-
-async function approve(
-  ctx: MockConvexCtx,
-  changeSetId: string,
-  planHash: string,
-  demoSessionId: string | undefined = "visitor-a",
-) {
-  const { ctx: scheduledCtx, scheduled } = withScheduler(ctx);
-  const lock = await approveAndLock(scheduledCtx, {
-    changeSetId,
-    expectedPlanHash: planHash,
-    demoSessionId,
-  });
-  return { lock, scheduled };
-}
-
-function row(ctx: MockConvexCtx, table: string, predicate: (r: any) => boolean) {
-  return (ctx.tables[table] ?? []).find(predicate);
-}
-
-function stepRow(ctx: MockConvexCtx, changeSetId: string, stepKey: string) {
-  return row(
-    ctx,
-    "changeSetSteps",
-    (r) => r.changeSetId === changeSetId && r.stepKey === stepKey,
-  );
-}
+import {
+  DAG_STEPS,
+  REFUND_HANDLE,
+  SIGNING_KEY,
+  approve,
+  approveAndLock,
+  createActionHarness,
+  executeAction,
+  reapStuckAction,
+  row,
+  seedOpenChangeSet,
+  stepRow,
+  withScheduler,
+} from "./harness.js";
 
 beforeEach(() => {
   process.env.SIKTO_SIGNING_KEY = SIGNING_KEY;

@@ -4,19 +4,24 @@
     "noEmit": true,
     "types": [],
     "paths": {
-      "@sikto/core": ["../packages/core/src/index.ts"]
+      "@sikto/core": ["../packages/core/src/index.ts"],
+      "@sikto/registry": ["../packages/registry/src/index.ts"]
     }
   },
   "include": [
     "./env.d.ts",
+    "./audit.ts",
     "./changeSets.ts",
     "./commitDag.ts",
     "./commitDagState.ts",
     "./recovery.ts",
     "./schema.ts",
+    "./lib/auditOps.ts",
     "./lib/auth.ts",
     "./lib/changeSetOps.ts",
     "./lib/commitDagOps.ts",
+    "./lib/revertOps.ts",
+    "./lib/sentryCapture.ts",
     "./_generated/**/*.ts"
   ]
 }
