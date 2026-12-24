@@ -3,6 +3,7 @@ import type { MutationCtx, QueryCtx } from "./_generated/server";
 import type { Doc, Id } from "./_generated/dataModel";
 import { v } from "convex/values";
 import { reversibilityTierValidator } from "./schema";
+import { stepSucceededElsewhereInChain } from "./recovery";
 import { recordAuditEvent } from "./lib/auditOps";
 import {
   assertExternalSaasAllowed,
@@ -615,6 +616,16 @@ export const toggleOmitStep = mutation({
         revision: changeSet.revision,
         planHash: changeSet.planHash,
       };
+    }
+
+    if (
+      !nextOmitted &&
+      changeSet.kind === "RECOVERY" &&
+      (await stepSucceededElsewhereInChain(ctx, changeSet, args.stepKey))
+    ) {
+      throw new Error(
+        `Step "${args.stepKey}" already SUCCEEDED in its recovery chain; it cannot be re-enabled.`
+      );
     }
 
     if (nextOmitted) {

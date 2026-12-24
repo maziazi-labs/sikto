@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import * as changeSets from "../../changeSets.js";
 import * as recovery from "../../recovery.js";
 import { planRevertSteps, type RevertSourceStep } from "../revertOps.js";
 import {
@@ -22,6 +23,7 @@ vi.mock("@sentry/node", () => ({
 }));
 
 const synthesizeRevertPr = handlerOf(recovery.synthesizeRevertPr);
+const toggleOmitStep = handlerOf(changeSets.toggleOmitStep);
 
 const STRIPE_BEFORE = {
   id: "sub_acme_pro",
@@ -419,6 +421,25 @@ describe("revert across a recovery chain", () => {
     const viaRoot = await synthesizeRevertPr(ctx, { changeSetId, demoSessionId: "visitor-a" });
     expect(viaRoot.stepKeys).toEqual(["revert_step_2", "revert_step_1"]);
 
+    await expect(
+      synthesizeRevertPr(ctx, { changeSetId: recoveryId, demoSessionId: "visitor-a" }),
+    ).rejects.toThrow(/Already reverted by another Revert PR/);
+  });
+
+  it("keeps owning an omitted step: un-omitting it cannot revert the step twice", async () => {
+    const { ctx, changeSetId, recoveryId } = await recoveredChangeSet();
+    const viaRoot = await synthesizeRevertPr(ctx, { changeSetId, demoSessionId: "visitor-a" });
+    const rootRevertId = String(viaRoot.revertChangeSetId);
+    for (const stepKey of ["revert_step_1", "revert_step_2"]) {
+      await toggleOmitStep(ctx, {
+        changeSetId: rootRevertId,
+        stepKey,
+        omitted: true,
+        demoSessionId: "visitor-a",
+      });
+    }
+
+    // The Recovery PR's Revert PR must not take a step the root PR still owns.
     await expect(
       synthesizeRevertPr(ctx, { changeSetId: recoveryId, demoSessionId: "visitor-a" }),
     ).rejects.toThrow(/Already reverted by another Revert PR/);

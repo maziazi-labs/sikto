@@ -28,6 +28,7 @@ const SENTRY_EVENT_ID = "9f2c4e0a7b1d4c3e8a5f6b7c8d9e0f1a";
 const spawnRecoveryPr = handlerOf(recovery.spawnRecoveryPr);
 const reconcileStep = handlerOf(recovery.reconcileStep);
 const editStepInline = handlerOf(changeSets.editStepInline);
+const toggleOmitStep = handlerOf(changeSets.toggleOmitStep);
 
 const mocked = vi.mocked(Sentry);
 
@@ -618,5 +619,24 @@ describe("multi-generation recovery chains", () => {
       failedStepKey: "step_3",
     });
     expect(spawned.recoveryChangeSetId).toBeNull();
+  });
+
+  it("refuses to re-enable a Recovery PR step that already SUCCEEDED in the chain", async () => {
+    const { ctx, changeSetId, result } = await runFailedCommit();
+    const childId = String(result.recoveryChangeSetId);
+    await ctx.db.patch(String(stepRow(ctx, changeSetId, "step_3")?._id), {
+      status: "SUCCEEDED",
+      productionResourceId: "re_live_done",
+    });
+    await ctx.db.patch(String(stepRow(ctx, childId, "step_3")?._id), { omitted: true });
+
+    await expect(
+      toggleOmitStep(ctx, {
+        changeSetId: childId,
+        stepKey: "step_3",
+        omitted: false,
+        demoSessionId: "visitor-a",
+      }),
+    ).rejects.toThrow(/already SUCCEEDED in its recovery chain/);
   });
 });

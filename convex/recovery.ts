@@ -129,6 +129,25 @@ async function loadRecoveryChain(
   return members;
 }
 
+/**
+ * True when `stepKey` SUCCEEDED in any other generation of the chain of
+ * `changeSet`, so re-enabling it here would run it a second time.
+ */
+export async function stepSucceededElsewhereInChain(
+  ctx: Pick<MutationCtx, "db">,
+  changeSet: Doc<"changeSets">,
+  stepKey: string,
+): Promise<boolean> {
+  for (const member of await loadRecoveryChain(ctx, changeSet)) {
+    if (member._id === changeSet._id) continue;
+    const memberStep = (await loadSteps(ctx, member._id)).find(
+      (candidate) => candidate.stepKey === stepKey,
+    );
+    if (memberStep?.status === "SUCCEEDED") return true;
+  }
+  return false;
+}
+
 /** Step keys already reverted by a non-rejected Revert PR in the chain. */
 async function revertedStepKeysInChain(
   ctx: Pick<MutationCtx, "db">,
@@ -139,7 +158,9 @@ async function revertedStepKeysInChain(
     for (const revert of await loadChildren(ctx, member._id, "REVERT")) {
       if (revert.status === "REJECTED") continue;
       for (const step of await loadSteps(ctx, revert._id)) {
-        if (!step.omitted && step.stepKey.startsWith(REVERT_STEP_PREFIX)) {
+        // An omitted step still counts: omit is reversible, so the Revert PR
+        // keeps owning it until the whole PR is rejected.
+        if (step.stepKey.startsWith(REVERT_STEP_PREFIX)) {
           reverted.add(step.stepKey.slice(REVERT_STEP_PREFIX.length));
         }
       }
