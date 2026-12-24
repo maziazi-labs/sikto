@@ -119,8 +119,13 @@ function ancestorsByStep(
   return cache;
 }
 
+/**
+ * @param alreadyReverted step keys that another Revert PR of the same recovery
+ *   chain already compensates; each step is reverted by exactly one PR.
+ */
 export function planRevertSteps(
   steps: readonly RevertSourceStep[],
+  alreadyReverted: ReadonlySet<string> = new Set(),
 ): RevertPlan {
   const byKey = new Map(steps.map((step) => [step.stepKey, step]));
   const ancestors = ancestorsByStep(steps);
@@ -131,6 +136,13 @@ export function planRevertSteps(
   for (const stepKey of [...topological].reverse()) {
     const step = byKey.get(stepKey);
     if (!step || step.status !== "SUCCEEDED") continue;
+    if (alreadyReverted.has(stepKey)) {
+      skipped.push({
+        stepKey,
+        reason: "Already reverted by another Revert PR in this recovery chain.",
+      });
+      continue;
+    }
     if (step.reversibilityTier !== "REVERSIBLE") {
       skipped.push({
         stepKey,

@@ -80,6 +80,43 @@ async function runWatchdogCommit() {
   return { ...seeded, lock, harness, result };
 }
 
+/** Root FAILED -> C1 (Recovery PR) stuck AMBIGUOUS -> C2 (Recovery PR of C1). */
+async function runFailedThenAmbiguousChain() {
+  const base = await runFailedCommit();
+  const c1Id = String(base.result.recoveryChangeSetId);
+  const c1 = row(base.ctx, "changeSets", (r) => r._id === c1Id);
+  const { lock } = await approve(base.ctx, c1Id, String(c1?.planHash));
+  await base.ctx.db.patch(String(stepRow(base.ctx, c1Id, "step_3")?._id), {
+    status: "DISPATCHING",
+    dispatchedAt: Date.now() - 91_000,
+  });
+  const reap = await reapStuckAction(base.harness.ctx, {
+    changeSetId: c1Id,
+    executionRunId: lock.executionRunId,
+  });
+  expect(reap.status).toBe("reaped");
+  return { ...base, c1Id, c2Id: String(reap.recoveryChangeSetId) };
+}
+
+/** Root FAILED -> C1 fails again (PARTIAL_FAILED) -> C2 live. */
+async function runFailedTwiceChain() {
+  const base = await runFailedCommit();
+  const c1Id = String(base.result.recoveryChangeSetId);
+  await base.ctx.db.patch(c1Id, { simulatedFailureStepKey: "step_3" });
+  const c1 = row(base.ctx, "changeSets", (r) => r._id === c1Id);
+  const { lock } = await approve(base.ctx, c1Id, String(c1?.planHash));
+  const second = await executeAction(base.harness.ctx, {
+    changeSetId: c1Id,
+    executionRunId: lock.executionRunId,
+  });
+  expect(second.status).toBe("PARTIAL_FAILED");
+  return { ...base, c1Id, c2Id: String(second.recoveryChangeSetId) };
+}
+
+function recoveryCount(ctx: MockConvexCtx): number {
+  return (ctx.tables.changeSets ?? []).filter((r) => r.kind === "RECOVERY").length;
+}
+
 function childOf(ctx: MockConvexCtx, parentId: string) {
   return row(
     ctx,
@@ -515,5 +552,71 @@ describe("reconcileStep", () => {
     await expect(reconcile(ctx, changeSetId, "SKIP_STEP")).rejects.toThrow(
       /committing/i,
     );
+  });
+});
+
+describe("multi-generation recovery chains", () => {
+  it("a retry from the root keeps the pinned key of an AMBIGUOUS middle generation", async () => {
+    const { ctx, changeSetId, harness, c1Id, c2Id } = await runFailedThenAmbiguousChain();
+    const c1Key = String(stepRow(ctx, c1Id, "step_3")?.idempotencyKey);
+    expect(stepRow(ctx, c2Id, "step_3")?.pinnedIdempotencyKey).toBe(c1Key);
+
+    await reconcile(ctx, changeSetId, "CONFIRM_NOT_APPLIED_RETRY");
+    expect(stepRow(ctx, c2Id, "step_3")?.pinnedIdempotencyKey).toBe(c1Key);
+    expect(stepRow(ctx, c2Id, "step_3")?.attemptNonce).toBe(1);
+
+    const c2 = row(ctx, "changeSets", (r) => r._id === c2Id);
+    const { lock } = await approve(ctx, c2Id, String(c2?.planHash));
+    await executeAction(harness.ctx, {
+      changeSetId: c2Id,
+      executionRunId: lock.executionRunId,
+    });
+    const dispatched = JSON.parse(
+      String(stepRow(ctx, c2Id, "step_3")?.productionOutputJson),
+    );
+    expect(dispatched.idempotencyKey).toBe(c1Key);
+  });
+
+  it("CONFIRM_ALREADY_APPLIED on a middle generation resolves the root and rejects the live PR", async () => {
+    const { ctx, changeSetId, c1Id, c2Id } = await runFailedThenAmbiguousChain();
+    await reconcile(ctx, c1Id, "CONFIRM_ALREADY_APPLIED");
+
+    expect(stepRow(ctx, c1Id, "step_3")?.status).toBe("SUCCEEDED");
+    expect(stepRow(ctx, changeSetId, "step_3")?.status).toBe("SUCCEEDED");
+    expect(row(ctx, "changeSets", (r) => r._id === c2Id)?.status).toBe("REJECTED");
+    await expect(
+      reconcile(ctx, changeSetId, "CONFIRM_NOT_APPLIED_RETRY"),
+    ).rejects.toThrow(/only AMBIGUOUS or FAILED/);
+    expect(recoveryCount(ctx)).toBe(2);
+  });
+
+  it("CONFIRM_ALREADY_APPLIED on the root resolves every descendant, so a later retry is refused", async () => {
+    const { ctx, changeSetId, c1Id, c2Id } = await runFailedTwiceChain();
+    await reconcile(ctx, changeSetId, "CONFIRM_ALREADY_APPLIED");
+
+    expect(stepRow(ctx, c1Id, "step_3")?.status).toBe("SUCCEEDED");
+    expect(row(ctx, "changeSets", (r) => r._id === c2Id)?.status).toBe("REJECTED");
+    await expect(
+      reconcile(ctx, c1Id, "CONFIRM_NOT_APPLIED_RETRY"),
+    ).rejects.toThrow(/only AMBIGUOUS or FAILED/);
+    expect(recoveryCount(ctx)).toBe(2);
+  });
+
+  it("never carries a step that SUCCEEDED in another generation into a new Recovery PR", async () => {
+    const { ctx, changeSetId, c1Id } = await runFailedTwiceChain();
+    await ctx.db.patch(String(stepRow(ctx, c1Id, "step_3")?._id), {
+      status: "SUCCEEDED",
+      productionResourceId: "re_live_done",
+    });
+    for (const open of (ctx.tables.changeSets ?? []).filter(
+      (r) => r.kind === "RECOVERY" && r._id !== c1Id,
+    )) {
+      await ctx.db.patch(String(open._id), { status: "REJECTED" });
+    }
+    const spawned = await spawnRecoveryPr(ctx, {
+      parentChangeSetId: changeSetId,
+      failedStepKey: "step_3",
+    });
+    expect(spawned.recoveryChangeSetId).toBeNull();
   });
 });

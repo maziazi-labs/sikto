@@ -33,7 +33,7 @@ import {
   toPlanStepRecords,
   toPreconditionRecords,
 } from "./lib/commitDagOps";
-import { planRevertSteps } from "./lib/revertOps";
+import { REVERT_STEP_PREFIX, planRevertSteps } from "./lib/revertOps";
 
 export interface InheritedBindings {
   readonly handles: Record<string, string>;
@@ -91,6 +91,61 @@ async function loadChildren(
     .withIndex("by_parent", (q) => q.eq("parentChangeSetId", parentChangeSetId))
     .collect();
   return children.filter((child) => child.kind === kind);
+}
+
+interface ChainRow {
+  readonly changeSet: Doc<"changeSets">;
+  readonly steps: Doc<"changeSetSteps">[];
+  readonly step: Doc<"changeSetSteps">;
+}
+
+/**
+ * Every change set of the recovery chain `start` belongs to: the original
+ * change set plus all of its `RECOVERY` descendants, oldest generation first.
+ * Step statuses are copied per generation, so anything that must hold for a
+ * step "anywhere in the chain" has to look at all of these.
+ */
+async function loadRecoveryChain(
+  ctx: Pick<MutationCtx, "db">,
+  start: Doc<"changeSets">,
+): Promise<Doc<"changeSets">[]> {
+  let root = start;
+  for (let hops = 0; hops < 16; hops += 1) {
+    if (root.kind !== "RECOVERY" || !root.parentChangeSetId) break;
+    const parent = await ctx.db.get(root.parentChangeSetId);
+    if (!parent) break;
+    root = parent;
+  }
+  const members: Doc<"changeSets">[] = [root];
+  for (let index = 0; index < members.length && members.length < 64; index += 1) {
+    const current = members[index];
+    if (!current) continue;
+    for (const child of await loadChildren(ctx, current._id, "RECOVERY")) {
+      if (!members.some((member) => member._id === child._id)) {
+        members.push(child);
+      }
+    }
+  }
+  return members;
+}
+
+/** Step keys already reverted by a non-rejected Revert PR in the chain. */
+async function revertedStepKeysInChain(
+  ctx: Pick<MutationCtx, "db">,
+  chain: readonly Doc<"changeSets">[],
+): Promise<Set<string>> {
+  const reverted = new Set<string>();
+  for (const member of chain) {
+    for (const revert of await loadChildren(ctx, member._id, "REVERT")) {
+      if (revert.status === "REJECTED") continue;
+      for (const step of await loadSteps(ctx, revert._id)) {
+        if (!step.omitted && step.stepKey.startsWith(REVERT_STEP_PREFIX)) {
+          reverted.add(step.stepKey.slice(REVERT_STEP_PREFIX.length));
+        }
+      }
+    }
+  }
+  return reverted;
 }
 
 /**
@@ -240,9 +295,20 @@ export async function createRecoveryPr(
     }
   }
 
+  // A step that SUCCEEDED in any generation of the chain is done: never
+  // carry it into a new Recovery PR.
+  const resolvedElsewhere = new Set<string>();
+  for (const member of await loadRecoveryChain(ctx, parent)) {
+    if (member._id === parent._id) continue;
+    for (const memberStep of await loadSteps(ctx, member._id)) {
+      if (memberStep.status === "SUCCEEDED") resolvedElsewhere.add(memberStep.stepKey);
+    }
+  }
   const selected = steps.filter(
     (step) =>
-      !step.omitted && (step.status === "FAILED" || step.status === "AMBIGUOUS"),
+      !step.omitted &&
+      !resolvedElsewhere.has(step.stepKey) &&
+      (step.status === "FAILED" || step.status === "AMBIGUOUS"),
   );
   if (selected.length === 0) {
     return {
@@ -503,26 +569,47 @@ export const reconcileStep = mutation({
       throw new Error("Change set is committing; wait for the lock to release.");
     }
 
-    const steps = await loadSteps(ctx, changeSet._id);
-    const step = steps.find((candidate) => candidate.stepKey === args.stepKey);
-    if (!step) {
+    const chain = await loadRecoveryChain(ctx, changeSet);
+    if (chain.some((member) => member.status === "COMMITTING")) {
+      throw new Error(
+        "A change set in this recovery chain is committing; wait for it to finish.",
+      );
+    }
+    const rows: ChainRow[] = [];
+    for (const member of chain) {
+      const memberSteps = await loadSteps(ctx, member._id);
+      const memberStep = memberSteps.find((c) => c.stepKey === args.stepKey);
+      if (memberStep) rows.push({ changeSet: member, steps: memberSteps, step: memberStep });
+    }
+    const own = rows.find((row) => row.changeSet._id === changeSet._id);
+    if (!own) {
       throw new Error(
         `Step "${args.stepKey}" was not found in change set "${changeSet._id}".`,
       );
     }
+    const step = own.step;
     if (step.status !== "AMBIGUOUS" && step.status !== "FAILED") {
       throw new Error(
         `Step "${args.stepKey}" is ${step.status}; only AMBIGUOUS or FAILED steps can be reconciled.`,
       );
     }
+    // A step resolved in any generation must never be run from another one.
+    if (rows.some((row) => row.step.status === "SUCCEEDED")) {
+      throw new Error(
+        `Step "${args.stepKey}" already SUCCEEDED in its recovery chain; nothing is left to reconcile.`,
+      );
+    }
+    const isTerminal = (row: ChainRow) =>
+      row.step.status === "AMBIGUOUS" || row.step.status === "FAILED";
+    // The newest generation that still holds the step unresolved: the attempt
+    // that may have reached the connector last.
+    const latest = [...rows].reverse().find(isTerminal) ?? own;
 
     const fromStatus = step.status;
-    let recovery = await findLiveRecovery(ctx, changeSet._id);
-    if (recovery?.status === "COMMITTING") {
-      throw new Error("The Recovery PR is committing; wait for it to finish.");
-    }
+    let recovery = await findLiveRecovery(ctx, chain[0]?._id ?? changeSet._id);
 
     let outcome: string = args.action;
+    const touched: Array<Doc<"changeSets">> = [];
 
     if (args.action === "RUN_RECONCILE_CHECK") {
       const state = lookupAppliedState(step);
@@ -537,15 +624,17 @@ export const reconcileStep = mutation({
       args.action === "CONFIRM_ALREADY_APPLIED" ||
       args.action === "SKIP_STEP"
     ) {
-      const childSteps = recovery ? await loadSteps(ctx, recovery._id) : [];
-      const childStep = childSteps.find((c) => c.stepKey === step.stepKey);
-      const syncChild =
-        recovery !== undefined &&
-        childStep !== undefined &&
-        EDITABLE_CHILD_STATUSES.has(recovery.status);
-      if (syncChild) {
+      // Resolve the step across the WHOLE chain: terminal generations get the
+      // result, and the live Recovery PR drops it, so no generation can run it.
+      const pending = rows.filter(
+        (row) =>
+          !isTerminal(row) &&
+          !row.step.omitted &&
+          EDITABLE_CHILD_STATUSES.has(row.changeSet.status),
+      );
+      for (const row of pending) {
         assertCanOmit(
-          childSteps.map((c) => ({
+          row.steps.map((c) => ({
             stepKey: c.stepKey,
             dependsOnStepKeys: c.dependsOnStepKeys,
             omitted: c.omitted,
@@ -554,57 +643,53 @@ export const reconcileStep = mutation({
         );
       }
 
-      if (args.action === "CONFIRM_ALREADY_APPLIED") {
-        const productionResourceId =
-          args.productionResourceId ??
-          step.productionResourceId ??
-          simulateStepDispatch({
-            stepKey: step.stepKey,
-            connector: step.connector,
-            action: step.action,
-            symbolicHandle: step.symbolicHandle,
-            idempotencyKey: step.idempotencyKey,
-            resolvedArgs: undefined,
-          }).productionResourceId;
-        outcome = "CONFIRMED_APPLIED";
-        await ctx.db.patch(step._id, {
-          status: "SUCCEEDED",
-          productionResourceId,
-          productionOutputJson: JSON.stringify({
-            ok: true,
-            reconciled: true,
-            idempotencyKey: step.idempotencyKey,
-            productionResourceId,
-          }),
-          errorSummary: undefined,
-          reconciliationStatus: outcome,
-        });
-      } else {
-        outcome = "SKIPPED_BY_OPERATOR";
-        await ctx.db.patch(step._id, {
-          status: "SKIPPED",
-          reconciliationStatus: outcome,
-        });
-      }
+      const attemptKey = latest.step.pinnedIdempotencyKey ?? latest.step.idempotencyKey;
+      const productionResourceId =
+        args.productionResourceId ??
+        latest.step.productionResourceId ??
+        simulateStepDispatch({
+          stepKey: step.stepKey,
+          connector: step.connector,
+          action: step.action,
+          symbolicHandle: step.symbolicHandle,
+          idempotencyKey: attemptKey,
+          resolvedArgs: undefined,
+        }).productionResourceId;
+      outcome =
+        args.action === "CONFIRM_ALREADY_APPLIED"
+          ? "CONFIRMED_APPLIED"
+          : "SKIPPED_BY_OPERATOR";
 
-      if (syncChild && recovery && childStep) {
-        await omitStepFromChild(
-          ctx,
-          recovery,
-          childSteps,
-          childStep,
-          actor.actorId,
+      for (const row of rows.filter(isTerminal)) {
+        await ctx.db.patch(
+          row.step._id,
+          args.action === "CONFIRM_ALREADY_APPLIED"
+            ? {
+                status: "SUCCEEDED",
+                productionResourceId,
+                productionOutputJson: JSON.stringify({
+                  ok: true,
+                  reconciled: true,
+                  idempotencyKey: attemptKey,
+                  productionResourceId,
+                }),
+                errorSummary: undefined,
+                reconciliationStatus: outcome,
+              }
+            : { status: "SKIPPED", reconciliationStatus: outcome },
         );
+        if (row.changeSet._id !== changeSet._id) touched.push(row.changeSet);
+      }
+      for (const row of pending) {
+        await omitStepFromChild(ctx, row.changeSet, row.steps, row.step, actor.actorId);
       }
     } else {
       // CONFIRM_NOT_APPLIED_RETRY
-      const attemptNonce =
-        step.status === "FAILED" ? step.attemptNonce + 1 : step.attemptNonce;
       outcome = "RETRY_QUEUED";
 
       if (!recovery) {
         const spawned = await createRecoveryPr(ctx, {
-          parentChangeSetId: changeSet._id,
+          parentChangeSetId: latest.changeSet._id,
           failedStepKey: step.stepKey,
           trigger: "RECONCILE",
         });
@@ -636,23 +721,30 @@ export const reconcileStep = mutation({
         };
       }
 
-      if (step.status === "AMBIGUOUS") {
-        // Same attempt: keep the original key on both sides so the connector
-        // can de-duplicate if the first call did land.
-        const lineageKey = step.pinnedIdempotencyKey ?? step.idempotencyKey;
-        await ctx.db.patch(step._id, { reconciliationStatus: outcome });
+      // The key and nonce follow the attempt this Recovery PR retries, i.e.
+      // its direct parent's step, whichever ancestor the operator clicked.
+      const basisRow =
+        rows.find((row) => row.changeSet._id === recovery?.parentChangeSetId) ??
+        latest;
+      const basis = basisRow.step;
+      if (basis.status === "AMBIGUOUS") {
+        // Same attempt: keep the original key so the connector can
+        // de-duplicate if the first call did land.
+        const lineageKey = basis.pinnedIdempotencyKey ?? basis.idempotencyKey;
+        await ctx.db.patch(basis._id, { reconciliationStatus: outcome });
         await ctx.db.patch(childStep._id, {
           idempotencyKey: lineageKey,
           pinnedIdempotencyKey: lineageKey,
           reconciliationStatus: "CONFIRMED_NOT_APPLIED",
         });
-      } else {
-        await ctx.db.patch(step._id, {
+      } else if (basis.status === "FAILED") {
+        const attemptNonce = basis.attemptNonce + 1;
+        await ctx.db.patch(basis._id, {
           attemptNonce,
           idempotencyKey: buildIdempotencyKey(
-            changeSet._id,
-            step.stepKey,
-            changeSet.revision,
+            basisRow.changeSet._id,
+            basis.stepKey,
+            basisRow.changeSet.revision,
             attemptNonce,
           ),
           pinnedIdempotencyKey: undefined,
@@ -669,7 +761,29 @@ export const reconcileStep = mutation({
           pinnedIdempotencyKey: undefined,
           reconciliationStatus: "CONFIRMED_NOT_APPLIED",
         });
+      } else {
+        throw new Error(
+          `Step "${step.stepKey}" is ${basis.status} in "${basisRow.changeSet._id}"; nothing to retry.`,
+        );
       }
+      if (basis._id !== step._id) {
+        await ctx.db.patch(step._id, { reconciliationStatus: outcome });
+      }
+    }
+
+    for (const other of touched) {
+      await recordAuditEvent(ctx, {
+        orgId: other.orgId,
+        changeSetId: other._id,
+        eventType: "RECONCILED",
+        payload: {
+          stepKey: step.stepKey,
+          action: args.action,
+          outcome,
+          viaChangeSetId: changeSet._id,
+          actorId: actor.actorId,
+        },
+      });
     }
 
     await recordAuditEvent(ctx, {
@@ -744,7 +858,13 @@ export const synthesizeRevertPr = mutation({
     }
 
     const parentSteps = await loadSteps(ctx, parent._id);
-    const plan = planRevertSteps(parentSteps);
+    // A recovered step is SUCCEEDED in both the Recovery PR and its parent:
+    // whichever Revert PR comes first owns it, the other leaves it alone.
+    const chain = await loadRecoveryChain(ctx, parent);
+    const plan = planRevertSteps(
+      parentSteps,
+      await revertedStepKeysInChain(ctx, chain),
+    );
     if (plan.steps.length === 0) {
       throw new Error(
         plan.skipped.length > 0

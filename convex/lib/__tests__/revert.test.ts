@@ -370,3 +370,68 @@ describe("planRevertSteps", () => {
     expect(plan.skipped.map((s) => s.stepKey).sort()).toEqual(["x", "y"]);
   });
 });
+
+describe("revert across a recovery chain", () => {
+  /** step_2 fails, its Recovery PR merges: step_2 is SUCCEEDED in both. */
+  async function recoveredChangeSet() {
+    const seeded = await seedOpenChangeSet({ simulatedFailure: "step_2" });
+    const { ctx, changeSetId } = seeded;
+    await ctx.db.patch(String(stepRow(ctx, changeSetId, "step_1")?._id), {
+      beforeSnapshotJson: JSON.stringify(STRIPE_BEFORE),
+    });
+    await ctx.db.patch(String(stepRow(ctx, changeSetId, "step_2")?._id), {
+      beforeSnapshotJson: JSON.stringify(LINEAR_BEFORE),
+    });
+    const harness = createActionHarness(ctx);
+    const first = await approve(ctx, changeSetId, seeded.planHash);
+    const failed = await executeAction(harness.ctx, {
+      changeSetId,
+      executionRunId: first.lock.executionRunId,
+    });
+    expect(failed.status).toBe("PARTIAL_FAILED");
+    const recoveryId = String(failed.recoveryChangeSetId);
+    const recoveryRow = row(ctx, "changeSets", (r) => r._id === recoveryId);
+    const second = await approve(ctx, recoveryId, String(recoveryRow?.planHash));
+    const merged = await executeAction(harness.ctx, {
+      changeSetId: recoveryId,
+      executionRunId: second.lock.executionRunId,
+    });
+    expect(merged.status).toBe("MERGED");
+    expect(stepRow(ctx, changeSetId, "step_2")?.status).toBe("SUCCEEDED");
+    return { ctx, changeSetId, recoveryId };
+  }
+
+  it("Recovery PR first: the root revert leaves the recovered step to the first Revert PR", async () => {
+    const { ctx, changeSetId, recoveryId } = await recoveredChangeSet();
+    const viaRecovery = await synthesizeRevertPr(ctx, {
+      changeSetId: recoveryId,
+      demoSessionId: "visitor-a",
+    });
+    expect(viaRecovery.stepKeys).toEqual(["revert_step_2"]);
+
+    const viaRoot = await synthesizeRevertPr(ctx, { changeSetId, demoSessionId: "visitor-a" });
+    expect(viaRoot.stepKeys).toEqual(["revert_step_1"]);
+    expect(viaRoot.skipped.map((s: { stepKey: string }) => s.stepKey)).toContain("step_2");
+  });
+
+  it("root first: a Revert PR of the Recovery PR has nothing left to revert", async () => {
+    const { ctx, changeSetId, recoveryId } = await recoveredChangeSet();
+    const viaRoot = await synthesizeRevertPr(ctx, { changeSetId, demoSessionId: "visitor-a" });
+    expect(viaRoot.stepKeys).toEqual(["revert_step_2", "revert_step_1"]);
+
+    await expect(
+      synthesizeRevertPr(ctx, { changeSetId: recoveryId, demoSessionId: "visitor-a" }),
+    ).rejects.toThrow(/Already reverted by another Revert PR/);
+  });
+
+  it("a rejected Revert PR releases its steps", async () => {
+    const { ctx, changeSetId, recoveryId } = await recoveredChangeSet();
+    const viaRoot = await synthesizeRevertPr(ctx, { changeSetId, demoSessionId: "visitor-a" });
+    await ctx.db.patch(String(viaRoot.revertChangeSetId), { status: "REJECTED" });
+    const viaRecovery = await synthesizeRevertPr(ctx, {
+      changeSetId: recoveryId,
+      demoSessionId: "visitor-a",
+    });
+    expect(viaRecovery.stepKeys).toEqual(["revert_step_2"]);
+  });
+});
