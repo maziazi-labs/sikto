@@ -158,9 +158,15 @@ async function revertedStepKeysInChain(
     for (const revert of await loadChildren(ctx, member._id, "REVERT")) {
       if (revert.status === "REJECTED") continue;
       for (const step of await loadSteps(ctx, revert._id)) {
-        // An omitted step still counts: omit is reversible, so the Revert PR
-        // keeps owning it until the whole PR is rejected.
-        if (step.stepKey.startsWith(REVERT_STEP_PREFIX)) {
+        // An omitted step still counts while omit is reversible. Once the PR
+        // has run (MERGED/PARTIAL_FAILED) it can no longer be edited, so an
+        // omitted step never ran and is free for another Revert PR.
+        const frozen =
+          revert.status === "MERGED" || revert.status === "PARTIAL_FAILED";
+        if (
+          step.stepKey.startsWith(REVERT_STEP_PREFIX) &&
+          !(step.omitted && frozen)
+        ) {
           reverted.add(step.stepKey.slice(REVERT_STEP_PREFIX.length));
         }
       }

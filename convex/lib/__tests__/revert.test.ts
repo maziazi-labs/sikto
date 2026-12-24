@@ -445,6 +445,25 @@ describe("revert across a recovery chain", () => {
     ).rejects.toThrow(/Already reverted by another Revert PR/);
   });
 
+  it("frees an omitted step once its Revert PR has merged without it", async () => {
+    const { ctx, changeSetId, recoveryId } = await recoveredChangeSet();
+    const viaRoot = await synthesizeRevertPr(ctx, { changeSetId, demoSessionId: "visitor-a" });
+    const rootRevertId = String(viaRoot.revertChangeSetId);
+    await toggleOmitStep(ctx, {
+      changeSetId: rootRevertId,
+      stepKey: "revert_step_2",
+      omitted: true,
+      demoSessionId: "visitor-a",
+    });
+    await ctx.db.patch(rootRevertId, { status: "MERGED" });
+
+    const viaRecovery = await synthesizeRevertPr(ctx, {
+      changeSetId: recoveryId,
+      demoSessionId: "visitor-a",
+    });
+    expect(viaRecovery.stepKeys).toEqual(["revert_step_2"]);
+  });
+
   it("a rejected Revert PR releases its steps", async () => {
     const { ctx, changeSetId, recoveryId } = await recoveredChangeSet();
     const viaRoot = await synthesizeRevertPr(ctx, { changeSetId, demoSessionId: "visitor-a" });
