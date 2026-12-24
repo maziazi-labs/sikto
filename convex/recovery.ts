@@ -93,6 +93,78 @@ async function loadChildren(
   return children.filter((child) => child.kind === kind);
 }
 
+/**
+ * The live Recovery PR of `parentChangeSetId`, looking through failed
+ * generations: when the first Recovery PR itself failed and spawned its own,
+ * the deepest live descendant is the one that must carry any retry, so no
+ * parallel branch can run the same step twice. `REJECTED` children never
+ * count; a `MERGED` child is handled by `propagateRecoveryMerge`.
+ */
+async function findLiveRecovery(
+  ctx: Pick<MutationCtx, "db">,
+  parentChangeSetId: Id<"changeSets">,
+  depth = 0,
+): Promise<Doc<"changeSets"> | undefined> {
+  if (depth > 16) return undefined;
+  for (const child of await loadChildren(ctx, parentChangeSetId, "RECOVERY")) {
+    if (LIVE_CHILD_STATUSES.has(child.status)) return child;
+    if (child.status === "PARTIAL_FAILED") {
+      const nested = await findLiveRecovery(ctx, child._id, depth + 1);
+      if (nested) return nested;
+    }
+  }
+  return undefined;
+}
+
+/**
+ * When a Recovery PR merges, mark the steps it completed as `SUCCEEDED` on
+ * its parent (and, for nested recoveries, on every ancestor), so a resolved
+ * step can never be reconciled or spawned again.
+ */
+export async function propagateRecoveryMerge(
+  ctx: MutationCtx,
+  merged: Doc<"changeSets">,
+): Promise<void> {
+  let current = merged;
+  for (let hops = 0; hops < 16; hops += 1) {
+    if (current.kind !== "RECOVERY" || !current.parentChangeSetId) return;
+    const parent = await ctx.db.get(current.parentChangeSetId);
+    if (!parent) return;
+    const [currentSteps, parentSteps] = await Promise.all([
+      loadSteps(ctx, current._id),
+      loadSteps(ctx, parent._id),
+    ]);
+    const synced: string[] = [];
+    for (const done of currentSteps) {
+      if (done.omitted || done.status !== "SUCCEEDED") continue;
+      const target = parentSteps.find((step) => step.stepKey === done.stepKey);
+      if (!target || (target.status !== "FAILED" && target.status !== "AMBIGUOUS")) {
+        continue;
+      }
+      await ctx.db.patch(target._id, {
+        status: "SUCCEEDED",
+        productionResourceId: done.productionResourceId,
+        productionOutputJson: done.productionOutputJson,
+        errorSummary: undefined,
+        reconciliationStatus: "RECOVERED_BY_RECOVERY_PR",
+      });
+      synced.push(done.stepKey);
+    }
+    if (synced.length === 0) return;
+    await recordAuditEvent(ctx, {
+      orgId: parent.orgId,
+      changeSetId: parent._id,
+      eventType: "RECONCILED",
+      payload: {
+        action: "RECOVERY_MERGED",
+        recoveryChangeSetId: current._id,
+        stepKeys: synced,
+      },
+    });
+    current = parent;
+  }
+}
+
 async function recomputeChildPlan(
   ctx: Pick<MutationCtx, "db">,
   child: Doc<"changeSets">,
@@ -143,9 +215,7 @@ export async function createRecoveryPr(
     );
   }
 
-  const existing = (await loadChildren(ctx, parent._id, "RECOVERY")).find(
-    (child) => LIVE_CHILD_STATUSES.has(child.status),
-  );
+  const existing = await findLiveRecovery(ctx, parent._id);
   if (existing) {
     return {
       recoveryChangeSetId: existing._id,
@@ -172,11 +242,7 @@ export async function createRecoveryPr(
 
   const selected = steps.filter(
     (step) =>
-      !step.omitted &&
-      (step.status === "FAILED" ||
-        step.status === "AMBIGUOUS" ||
-        (args.failedStepKey !== undefined &&
-          step.stepKey === args.failedStepKey)),
+      !step.omitted && (step.status === "FAILED" || step.status === "AMBIGUOUS"),
   );
   if (selected.length === 0) {
     return {
@@ -210,6 +276,13 @@ export async function createRecoveryPr(
   for (let index = 0; index < selected.length; index += 1) {
     const step = selected[index];
     if (!step) continue;
+    // An AMBIGUOUS step may already have reached the connector: retry it with
+    // the original key so the connector can de-duplicate. A FAILED step gets
+    // a fresh key from the new change set.
+    const pinnedKey =
+      step.status === "AMBIGUOUS"
+        ? (step.pinnedIdempotencyKey ?? step.idempotencyKey)
+        : undefined;
     await ctx.db.insert("changeSetSteps", {
       changeSetId: recoveryChangeSetId,
       stepKey: step.stepKey,
@@ -225,12 +298,15 @@ export async function createRecoveryPr(
         selectedKeys.has(key),
       ),
       omitted: false,
-      idempotencyKey: buildIdempotencyKey(
-        recoveryChangeSetId,
-        step.stepKey,
-        1,
-        step.attemptNonce,
-      ),
+      idempotencyKey:
+        pinnedKey ??
+        buildIdempotencyKey(
+          recoveryChangeSetId,
+          step.stepKey,
+          1,
+          step.attemptNonce,
+        ),
+      ...(pinnedKey !== undefined ? { pinnedIdempotencyKey: pinnedKey } : {}),
       attemptNonce: step.attemptNonce,
       status: "STAGED" as const,
       reconciliationStatus: "PENDING_RECONCILE",
@@ -335,6 +411,7 @@ async function omitStepFromChild(
   child: Doc<"changeSets">,
   childSteps: readonly Doc<"changeSetSteps">[],
   childStep: Doc<"changeSetSteps">,
+  actorId: string,
 ): Promise<void> {
   const remaining = childSteps.filter(
     (step) => !step.omitted && step._id !== childStep._id,
@@ -342,12 +419,25 @@ async function omitStepFromChild(
   await ctx.db.patch(childStep._id, { omitted: true });
   if (remaining.length === 0) {
     await ctx.db.patch(child._id, { status: "REJECTED" });
+    await recordAuditEvent(ctx, {
+      orgId: child.orgId,
+      changeSetId: child._id,
+      eventType: "EDITED",
+      payload: {
+        stepKey: childStep.stepKey,
+        revision: child.revision,
+        planHash: child.planHash,
+        actorId,
+        rejected: true,
+      },
+    });
     return;
   }
 
   const revision = child.revision + 1;
   const plan = await recomputeChildPlan(ctx, child, revision);
   for (const step of childSteps) {
+    if (step.pinnedIdempotencyKey !== undefined) continue;
     await ctx.db.patch(step._id, {
       idempotencyKey: buildIdempotencyKey(
         child._id,
@@ -358,6 +448,18 @@ async function omitStepFromChild(
     });
   }
   await ctx.db.patch(child._id, { revision, ...plan });
+  await recordAuditEvent(ctx, {
+    orgId: child.orgId,
+    changeSetId: child._id,
+    eventType: "EDITED",
+    payload: {
+      stepKey: childStep.stepKey,
+      revision,
+      planHash: plan.planHash,
+      actorId,
+      rejected: false,
+    },
+  });
 }
 
 /**
@@ -415,9 +517,7 @@ export const reconcileStep = mutation({
     }
 
     const fromStatus = step.status;
-    let recovery = (await loadChildren(ctx, changeSet._id, "RECOVERY")).find(
-      (child) => LIVE_CHILD_STATUSES.has(child.status),
-    );
+    let recovery = await findLiveRecovery(ctx, changeSet._id);
     if (recovery?.status === "COMMITTING") {
       throw new Error("The Recovery PR is committing; wait for it to finish.");
     }
@@ -488,7 +588,13 @@ export const reconcileStep = mutation({
       }
 
       if (syncChild && recovery && childStep) {
-        await omitStepFromChild(ctx, recovery, childSteps, childStep);
+        await omitStepFromChild(
+          ctx,
+          recovery,
+          childSteps,
+          childStep,
+          actor.actorId,
+        );
       }
     } else {
       // CONFIRM_NOT_APPLIED_RETRY
@@ -530,26 +636,40 @@ export const reconcileStep = mutation({
         };
       }
 
-      await ctx.db.patch(step._id, {
-        attemptNonce,
-        idempotencyKey: buildIdempotencyKey(
-          changeSet._id,
-          step.stepKey,
-          changeSet.revision,
+      if (step.status === "AMBIGUOUS") {
+        // Same attempt: keep the original key on both sides so the connector
+        // can de-duplicate if the first call did land.
+        const lineageKey = step.pinnedIdempotencyKey ?? step.idempotencyKey;
+        await ctx.db.patch(step._id, { reconciliationStatus: outcome });
+        await ctx.db.patch(childStep._id, {
+          idempotencyKey: lineageKey,
+          pinnedIdempotencyKey: lineageKey,
+          reconciliationStatus: "CONFIRMED_NOT_APPLIED",
+        });
+      } else {
+        await ctx.db.patch(step._id, {
           attemptNonce,
-        ),
-        reconciliationStatus: outcome,
-      });
-      await ctx.db.patch(childStep._id, {
-        attemptNonce,
-        idempotencyKey: buildIdempotencyKey(
-          recovery._id,
-          step.stepKey,
-          recovery.revision,
+          idempotencyKey: buildIdempotencyKey(
+            changeSet._id,
+            step.stepKey,
+            changeSet.revision,
+            attemptNonce,
+          ),
+          pinnedIdempotencyKey: undefined,
+          reconciliationStatus: outcome,
+        });
+        await ctx.db.patch(childStep._id, {
           attemptNonce,
-        ),
-        reconciliationStatus: "CONFIRMED_NOT_APPLIED",
-      });
+          idempotencyKey: buildIdempotencyKey(
+            recovery._id,
+            step.stepKey,
+            recovery.revision,
+            attemptNonce,
+          ),
+          pinnedIdempotencyKey: undefined,
+          reconciliationStatus: "CONFIRMED_NOT_APPLIED",
+        });
+      }
     }
 
     await recordAuditEvent(ctx, {
@@ -606,13 +726,17 @@ export const synthesizeRevertPr = mutation({
       );
     }
 
+    // Any non-rejected Revert PR counts: a MERGED one already undid the change
+    // (a second would "revert" state that is no longer there), and a
+    // PARTIAL_FAILED one must be resolved first.
     const existing = (await loadChildren(ctx, parent._id, "REVERT")).find(
-      (child) => LIVE_CHILD_STATUSES.has(child.status),
+      (child) => child.status !== "REJECTED",
     );
     if (existing) {
       return {
         revertChangeSetId: existing._id,
         planHash: existing.planHash,
+        status: existing.status,
         created: false as const,
         stepKeys: [] as string[],
         skipped: [] as Array<{ stepKey: string; reason: string }>,
@@ -723,6 +847,7 @@ export const synthesizeRevertPr = mutation({
     return {
       revertChangeSetId,
       planHash: computed.planHash,
+      status: "OPEN" as const,
       created: true as const,
       stepKeys: plan.steps.map((step) => step.stepKey),
       skipped: [...plan.skipped],

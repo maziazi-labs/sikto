@@ -348,12 +348,14 @@ export const execute = internalAction({
             `Simulated failure at ${step.stepKey} (${step.connector}.${step.action})`,
           );
         }
-        const idempotencyKey = buildIdempotencyKey(
-          changeSet._id,
-          step.stepKey,
-          changeSet.revision,
-          step.attemptNonce,
-        );
+        const idempotencyKey =
+          step.pinnedIdempotencyKey ??
+          buildIdempotencyKey(
+            changeSet._id,
+            step.stepKey,
+            changeSet.revision,
+            step.attemptNonce,
+          );
         const outcome = simulateStepDispatch({
           stepKey: step.stepKey,
           connector: step.connector,

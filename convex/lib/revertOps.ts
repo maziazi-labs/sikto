@@ -32,6 +32,10 @@ const MANIFESTS: Readonly<Record<string, ConnectorManifest>> = {
 
 export const REVERT_STEP_PREFIX = "revert_";
 
+/** Last path segment of fields the SaaS updates on its own on every write. */
+const SERVER_MANAGED_FIELD =
+  /(^|\.)(updated_?at|modified_?at|last_?modified|etag)$/i;
+
 export interface RevertSourceStep extends PlanCapableStep {
   readonly status: string;
   readonly beforeSnapshotJson?: string | undefined;
@@ -187,9 +191,14 @@ export function planRevertSteps(
     );
 
     // Post-commit CAS: only watch fields the original step actually produced.
+    // Server-managed fields (`updatedAt`, etags) change because of the commit
+    // itself, so the stale before-snapshot value would be a false conflict.
     const postCommit = { ...(before ?? {}), ...applied };
     const watchedFields = evaluation.spec.watchedCasFields.filter(
-      (field) => readManifestField(postCommit, field) !== undefined,
+      (field) =>
+        readManifestField(postCommit, field) !== undefined &&
+        (!SERVER_MANAGED_FIELD.test(field) ||
+          readManifestField(applied, field) !== undefined),
     );
     const resourceId = step.productionResourceId;
 

@@ -28,6 +28,7 @@ import {
   assertActorCanAccessChangeSet,
   resolveActorContext,
 } from "./lib/auth";
+import { propagateRecoveryMerge } from "./recovery";
 import { recordAuditEvent } from "./lib/auditOps";
 import { computeChangeSetPlan } from "./lib/changeSetOps";
 import {
@@ -435,6 +436,8 @@ export const markCommitMerged = internalMutation({
         revision: changeSet.revision,
       },
     });
+    // A merged Recovery PR resolves the failed steps of its parent chain.
+    await propagateRecoveryMerge(ctx, changeSet);
     return { ok: true as const };
   },
 });

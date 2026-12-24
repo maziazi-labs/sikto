@@ -160,6 +160,34 @@ describe("synthesizeRevertPr", () => {
     ).toHaveLength(1);
   });
 
+  it("refuses a second Revert PR once the first one merged", async () => {
+    const { ctx, changeSetId, harness } = await mergedChangeSet();
+    const first = await synthesizeRevertPr(ctx, { changeSetId, demoSessionId: "visitor-a" });
+    const { lock } = await approve(ctx, String(first.revertChangeSetId), String(first.planHash));
+    const run = await executeAction(harness.ctx, {
+      changeSetId: String(first.revertChangeSetId),
+      executionRunId: lock.executionRunId,
+    });
+    expect(run.status).toBe("MERGED");
+
+    const again = await synthesizeRevertPr(ctx, { changeSetId, demoSessionId: "visitor-a" });
+    expect(again).toMatchObject({
+      created: false,
+      status: "MERGED",
+      revertChangeSetId: first.revertChangeSetId,
+    });
+    expect((ctx.tables.changeSets ?? []).filter((r) => r.kind === "REVERT")).toHaveLength(1);
+  });
+
+  it("allows a new Revert PR after the previous one was rejected", async () => {
+    const { ctx, changeSetId } = await mergedChangeSet();
+    const first = await synthesizeRevertPr(ctx, { changeSetId, demoSessionId: "visitor-a" });
+    await ctx.db.patch(String(first.revertChangeSetId), { status: "REJECTED" });
+    const again = await synthesizeRevertPr(ctx, { changeSetId, demoSessionId: "visitor-a" });
+    expect(again.created).toBe(true);
+    expect(again.revertChangeSetId).not.toBe(first.revertChangeSetId);
+  });
+
   it("still needs a planHash approval and merges with CAS passing", async () => {
     const { ctx, changeSetId, harness } = await mergedChangeSet();
     const staged = await synthesizeRevertPr(ctx, { changeSetId, demoSessionId: "visitor-a" });
@@ -293,6 +321,28 @@ describe("planRevertSteps", () => {
     expect(plan.steps.map((s) => s.stepKey)).toEqual(["revert_c", "revert_a"]);
     expect(plan.steps[1]?.dependsOnStepKeys).toEqual(["revert_c"]);
     expect(plan.skipped.map((s) => s.stepKey)).toEqual(["mid"]);
+  });
+
+  it("does not watch server-managed fields such as updatedAt in the post-commit precondition", () => {
+    const plan = planRevertSteps([
+      {
+        ...base,
+        stepKey: "a",
+        connector: "linear",
+        action: "issues.update",
+        argsJson: JSON.stringify({ stateId: "s1" }),
+        dependsOnStepKeys: [],
+        beforeSnapshotJson: JSON.stringify({
+          id: "L-1",
+          stateId: "s0",
+          updatedAt: "2026-12-01T00:00:00Z",
+        }),
+        productionResourceId: "lin_a",
+      },
+    ]);
+    const watched = plan.steps[0]?.precondition?.watchedFields ?? [];
+    expect(watched).toContain("stateId");
+    expect(watched).not.toContain("updatedAt");
   });
 
   it("skips connectors without a manifest and steps without an inverse", () => {

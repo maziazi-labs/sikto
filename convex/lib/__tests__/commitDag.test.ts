@@ -386,8 +386,10 @@ describe("reapStuckCommit watchdog", () => {
     );
     expect(childSteps.map((r) => r.stepKey)).toEqual(["step_3"]);
     expect(childSteps[0]?.dependsOnStepKeys).toEqual([]);
-    expect(childSteps[0]?.idempotencyKey).toBe(
-      `sikto_${recoveryChangeSetId}_step_3_v1_a1`,
+    // AMBIGUOUS: the retry keeps the parent's original key (de-duplication).
+    expect(childSteps[0]?.idempotencyKey).toBe(`sikto_${changeSetId}_step_3_v1_a1`);
+    expect(childSteps[0]?.pinnedIdempotencyKey).toBe(
+      `sikto_${changeSetId}_step_3_v1_a1`,
     );
   });
 });

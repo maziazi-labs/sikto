@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as Sentry from "@sentry/node";
 
+import * as changeSets from "../../changeSets.js";
 import * as recovery from "../../recovery.js";
 import { simulateStepDispatch } from "../commitDagOps.js";
 import {
@@ -26,6 +27,7 @@ const SENTRY_EVENT_ID = "9f2c4e0a7b1d4c3e8a5f6b7c8d9e0f1a";
 
 const spawnRecoveryPr = handlerOf(recovery.spawnRecoveryPr);
 const reconcileStep = handlerOf(recovery.reconcileStep);
+const editStepInline = handlerOf(changeSets.editStepInline);
 
 const mocked = vi.mocked(Sentry);
 
@@ -288,8 +290,139 @@ describe("reconcileStep", () => {
     expect(stepRow(ctx, changeSetId, "step_3")?.attemptNonce).toBe(1);
     expect(stepRow(ctx, childId, "step_3")?.attemptNonce).toBe(1);
     expect(stepRow(ctx, childId, "step_3")?.idempotencyKey).toBe(
-      `sikto_${childId}_step_3_v1_a1`,
+      `sikto_${changeSetId}_step_3_v1_a1`,
     );
+  });
+
+  it("dispatches an AMBIGUOUS retry with the parent's original key, even after the child revision rises", async () => {
+    const { ctx, changeSetId, harness } = await runWatchdogCommit();
+    const parentKey = `sikto_${changeSetId}_step_3_v1_a1`;
+    await reconcile(ctx, changeSetId, "CONFIRM_NOT_APPLIED_RETRY");
+    const childId = String(childOf(ctx, changeSetId)?._id);
+
+    // Editing the Recovery PR bumps its revision; the pinned key must survive.
+    await editStepInline(ctx, {
+      changeSetId: childId,
+      stepKey: "step_3",
+      argsJson: JSON.stringify({ charge: "ch_456", amount: 9900 }),
+      demoSessionId: "visitor-a",
+    });
+    const child = row(ctx, "changeSets", (r) => r._id === childId);
+    expect(child?.revision).toBe(2);
+    expect(stepRow(ctx, childId, "step_3")?.idempotencyKey).toBe(parentKey);
+
+    const { lock } = await approve(ctx, childId, String(child?.planHash));
+    const run = await executeAction(harness.ctx, {
+      changeSetId: childId,
+      executionRunId: lock.executionRunId,
+    });
+    expect(run.status).toBe("MERGED");
+
+    const done = stepRow(ctx, childId, "step_3");
+    const dispatched = JSON.parse(String(done?.productionOutputJson));
+    expect(dispatched.idempotencyKey).toBe(parentKey);
+    expect(done?.productionResourceId).toBe(
+      simulateStepDispatch({
+        stepKey: "step_3",
+        connector: "stripe",
+        action: "refunds.create",
+        symbolicHandle: "",
+        idempotencyKey: parentKey,
+        resolvedArgs: undefined,
+      }).productionResourceId,
+    );
+  });
+
+  it("a FAILED step retried in a Recovery PR gets a fresh key, not the parent's", async () => {
+    const { ctx, changeSetId, harness } = await runFailedCommit();
+    await reconcile(ctx, changeSetId, "CONFIRM_NOT_APPLIED_RETRY");
+    const childId = String(childOf(ctx, changeSetId)?._id);
+    const child = row(ctx, "changeSets", (r) => r._id === childId);
+    const { lock } = await approve(ctx, childId, String(child?.planHash));
+    await executeAction(harness.ctx, {
+      changeSetId: childId,
+      executionRunId: lock.executionRunId,
+    });
+    const dispatched = JSON.parse(
+      String(stepRow(ctx, childId, "step_3")?.productionOutputJson),
+    );
+    expect(dispatched.idempotencyKey).toBe(`sikto_${childId}_step_3_v1_a2`);
+    expect(dispatched.idempotencyKey).not.toBe(`sikto_${changeSetId}_step_3_v1_a1`);
+  });
+
+  it("a merged Recovery PR resolves the parent step, so it cannot be retried into a double refund", async () => {
+    const { ctx, changeSetId, harness, result } = await runFailedCommit();
+    const childId = String(result.recoveryChangeSetId);
+    const child = row(ctx, "changeSets", (r) => r._id === childId);
+    const { lock } = await approve(ctx, childId, String(child?.planHash));
+    await executeAction(harness.ctx, {
+      changeSetId: childId,
+      executionRunId: lock.executionRunId,
+    });
+
+    const parentStep = stepRow(ctx, changeSetId, "step_3");
+    expect(parentStep?.status).toBe("SUCCEEDED");
+    expect(parentStep?.productionResourceId).toBe(
+      stepRow(ctx, childId, "step_3")?.productionResourceId,
+    );
+    for (const action of ["CONFIRM_NOT_APPLIED_RETRY", "CONFIRM_ALREADY_APPLIED", "SKIP_STEP"]) {
+      await expect(reconcile(ctx, changeSetId, action)).rejects.toThrow(
+        /only AMBIGUOUS or FAILED/,
+      );
+    }
+    // Spawning again finds nothing left to recover.
+    const again = await spawnRecoveryPr(ctx, {
+      parentChangeSetId: changeSetId,
+      failedStepKey: "step_3",
+    });
+    expect(again.recoveryChangeSetId).toBeNull();
+    expect((ctx.tables.changeSets ?? []).filter((r) => r.kind === "RECOVERY")).toHaveLength(1);
+  });
+
+  it("routes a retry to the deepest live Recovery PR instead of branching in parallel", async () => {
+    const { ctx, changeSetId, harness, result } = await runFailedCommit();
+    const firstId = String(result.recoveryChangeSetId);
+    // The first Recovery PR fails again and spawns its own.
+    await ctx.db.patch(firstId, { simulatedFailureStepKey: "step_3" });
+    const first = row(ctx, "changeSets", (r) => r._id === firstId);
+    const { lock } = await approve(ctx, firstId, String(first?.planHash));
+    const second = await executeAction(harness.ctx, {
+      changeSetId: firstId,
+      executionRunId: lock.executionRunId,
+    });
+    expect(second.status).toBe("PARTIAL_FAILED");
+    const secondId = String(second.recoveryChangeSetId);
+    expect(secondId).not.toBe(firstId);
+
+    const outcome = await reconcile(ctx, changeSetId, "CONFIRM_NOT_APPLIED_RETRY");
+    expect(outcome.recoveryChangeSetId).toBe(secondId);
+    expect(
+      (ctx.tables.changeSets ?? []).filter((r) => r.kind === "RECOVERY"),
+    ).toHaveLength(2);
+    expect(stepRow(ctx, secondId, "step_3")?.reconciliationStatus).toBe(
+      "CONFIRMED_NOT_APPLIED",
+    );
+
+    // Merging the deepest Recovery PR resolves the whole chain.
+    const deepest = row(ctx, "changeSets", (r) => r._id === secondId);
+    const run = await approve(ctx, secondId, String(deepest?.planHash));
+    await executeAction(harness.ctx, {
+      changeSetId: secondId,
+      executionRunId: run.lock.executionRunId,
+    });
+    expect(stepRow(ctx, firstId, "step_3")?.status).toBe("SUCCEEDED");
+    expect(stepRow(ctx, changeSetId, "step_3")?.status).toBe("SUCCEEDED");
+  });
+
+  it("records EDITED on the Recovery PR when a reconcile removes its step", async () => {
+    const { ctx, changeSetId } = await runFailedCommit();
+    const childId = String(childOf(ctx, changeSetId)?._id);
+    await reconcile(ctx, changeSetId, "SKIP_STEP");
+
+    const events = (ctx.tables.auditLedger ?? [])
+      .filter((r) => r.changeSetId === childId)
+      .map((r) => r.eventType);
+    expect(events).toEqual(["STAGED", "EDITED"]);
   });
 
   it("CONFIRM_NOT_APPLIED_RETRY spawns the Recovery PR when none exists", async () => {

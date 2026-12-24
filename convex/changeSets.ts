@@ -141,6 +141,7 @@ async function updateIdempotencyKeys(
   revision: number
 ): Promise<void> {
   for (const step of steps) {
+    if (step.pinnedIdempotencyKey !== undefined) continue;
     await ctx.db.patch(step._id, {
       idempotencyKey: buildIdempotencyKey(
         step.changeSetId,

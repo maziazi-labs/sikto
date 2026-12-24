@@ -85,6 +85,12 @@ export default defineSchema({
     dependsOnStepKeys: v.array(v.string()),
     omitted: v.boolean(),
     idempotencyKey: v.string(),
+    /**
+     * Idempotency key inherited from an earlier attempt (an AMBIGUOUS step
+     * retried by a Recovery PR). When set it is dispatched verbatim, so the
+     * connector can de-duplicate; edits and revision bumps never rewrite it.
+     */
+    pinnedIdempotencyKey: v.optional(v.string()),
     attemptNonce: v.number(),
     status: stepStatusValidator,
     reconciliationStatus: v.optional(v.string()),
