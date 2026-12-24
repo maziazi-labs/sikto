@@ -7,16 +7,17 @@
 - **Frontend:** not deployed
 - **Convex deployment:** not deployed
 - **Components:** none
-- **Partner stack:** convex, workos
-- **Convex features:** schema, tables, indexes, queries, mutations
+- **Partner stack:** convex, workos, sentry
+- **Convex features:** schema, tables, indexes, queries, mutations, actions, scheduled functions
 - **Auth:** WorkOS
 - **AI models:** none
 - **Started:** 2026-12-15T09:42:46Z
-- **Last updated:** 2026-12-18T02:46:38Z
+- **Last updated:** 2026-12-18T20:44:14Z
 
 ## Partner evidence
 - **Convex:** schema, tables, indexes, realtime queries and mutations for change sets, steps, CAS snapshots, approvals, and the audit ledger (`convex/schema.ts`, `convex/changeSets.ts`, `convex/lib/changeSetOps.ts`, `convex/lib/auth.ts`)
 - **WorkOS:** AuthKit request middleware plus sign-in, callback, and sign-out routes in the web app, backed by a WorkOS JWT provider config in Convex (`apps/web/src/start.ts`, `apps/web/src/routes/api/auth/callback.ts`, `apps/web/src/routes/api/auth/sign-out.ts`, `convex/auth.config.ts`)
+- **Sentry:** server tracing bootstrap, global request and function middleware, and a Vite plugin that uploads sourcemaps when an auth token is set; DSN is optional so keyless runs stay a no-op (`apps/web/instrument.server.mjs`, `apps/web/src/start.ts`, `apps/web/vite.config.ts`, `apps/web/src/lib/sentry-links.ts`)
 
 ## Log
 
@@ -34,3 +35,9 @@ Wired WorkOS AuthKit into the TanStack Start web app and added dual-mode RBAC gu
 
 ### 2026-12-18 - 200acc6
 Shipped the zero-key developer path: `sikto demo` seeds the Double-Billing Incident offline and serves the shared PR inbox over a local HTTP + SSE server on `:4321`, plus a stdio MCP proxy that stages upstream tool calls and a typed SDK client (`packages/cli/src/command.ts`, `packages/cli/src/server.ts`, `packages/mcp-proxy/src/proxy.ts`, `packages/sdk/src/`).
+
+### 2026-12-18 - 313ff44
+Implemented the commit engine in Convex: an atomic approve-and-lock mutation, a commit DAG executor that runs steps in dependency order behind the three-tier barrier, CAS conflict detection against read-set snapshots, a stuck-commit watchdog, and Recovery PR spawning that copies only failed or ambiguous steps (`convex/commitDag.ts`, `convex/commitDagState.ts`, `convex/recovery.ts`). Convex features: actions, scheduled functions.
+
+### 2026-12-18 - 8f48cda
+Built the TanStack Start PR inbox end to end, with a sandbox store and a server-side billing agent that stages the Double-Billing Incident. Added Sentry instrumentation: server tracing bootstrap, request and function middleware, and Recovery PR error links (`apps/web/src/`, `apps/web/instrument.server.mjs`, `apps/web/vite.config.ts`). The Mastra adapter is not shipped yet, so Mastra is not listed as a partner.
