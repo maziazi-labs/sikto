@@ -24,9 +24,9 @@ export default defineConfig({
   },
   plugins: [
     tanstackStart(),
-    // Node.js runtime preset: emits `.output/server/index.mjs` for Node hosts
-    // (Vercel Node, Railway, Fly) without tying the app to a vendor runtime.
-    nitro({ preset: "node-server" }),
+    // Vercel preset: emits `.vercel/output` (Build Output API v3) for the
+    // Vercel Node runtime, the host this repo deploys to (see vercel.json).
+    nitro({ preset: "vercel" }),
     tailwindcss(),
     viteReact(),
     // Sourcemap upload is gated on the auth token so CI builds without Sentry
