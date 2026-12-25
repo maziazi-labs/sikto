@@ -3,6 +3,8 @@ import type { MutationCtx, QueryCtx } from "./_generated/server";
 import type { Doc, Id } from "./_generated/dataModel";
 import { v } from "convex/values";
 import { reversibilityTierValidator } from "./schema";
+import { stepSucceededElsewhereInChain } from "./recovery";
+import { recordAuditEvent } from "./lib/auditOps";
 import {
   assertExternalSaasAllowed,
   assertActorCanAccessChangeSet,
@@ -140,6 +142,7 @@ async function updateIdempotencyKeys(
   revision: number
 ): Promise<void> {
   for (const step of steps) {
+    if (step.pinnedIdempotencyKey !== undefined) continue;
     await ctx.db.patch(step._id, {
       idempotencyKey: buildIdempotencyKey(
         step.changeSetId,
@@ -164,6 +167,18 @@ async function recordEditApprovalEvent(
   }
 ): Promise<void> {
   const now = Date.now();
+  await recordAuditEvent(ctx, {
+    orgId: changeSet.orgId,
+    changeSetId: changeSet._id,
+    eventType: "EDITED",
+    payload: {
+      stepKey: args.stepKey ?? null,
+      revision: args.revision,
+      planHash: args.planHash,
+      actorId: actor.actorId,
+      channel: args.channel,
+    },
+  });
   await ctx.db.insert("approvalEvents", {
     orgId: changeSet.orgId,
     changeSetId: changeSet._id,
@@ -470,6 +485,17 @@ export const finalizeDraftToOpen = mutation({
       planHash: plan.planHash,
       highestTier: plan.highestTier,
     });
+    await recordAuditEvent(ctx, {
+      orgId: changeSet.orgId,
+      changeSetId: changeSet._id,
+      eventType: "STAGED",
+      payload: {
+        kind: changeSet.kind,
+        revision: changeSet.revision,
+        planHash: plan.planHash,
+        stepKeys: steps.map((step) => step.stepKey),
+      },
+    });
     return {
       changeSetId: changeSet._id,
       status: "OPEN" as const,
@@ -590,6 +616,16 @@ export const toggleOmitStep = mutation({
         revision: changeSet.revision,
         planHash: changeSet.planHash,
       };
+    }
+
+    if (
+      !nextOmitted &&
+      changeSet.kind === "RECOVERY" &&
+      (await stepSucceededElsewhereInChain(ctx, changeSet, args.stepKey))
+    ) {
+      throw new Error(
+        `Step "${args.stepKey}" already SUCCEEDED in its recovery chain; it cannot be re-enabled.`
+      );
     }
 
     if (nextOmitted) {

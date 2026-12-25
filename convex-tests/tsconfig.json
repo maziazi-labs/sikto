@@ -1,0 +1,12 @@
+{
+  "extends": "../tsconfig.base.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "types": [],
+    "paths": {
+      "@sikto/core": ["../packages/core/src/index.ts"],
+      "@sikto/registry": ["../packages/registry/src/index.ts"]
+    }
+  },
+  "include": ["./*.test.ts", "./harness.ts", "./mockConvex.ts", "../convex/env.d.ts", "../convex/_generated/**/*.ts"]
+}

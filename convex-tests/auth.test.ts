@@ -11,7 +11,7 @@ import {
   resolveActorContext,
   type AuthContextLike,
   type AuthIdentityLike,
-} from "../auth.js";
+} from "../convex/lib/auth.js";
 
 function ctxWith(identity: AuthIdentityLike | null): AuthContextLike {
   return {

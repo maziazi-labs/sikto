@@ -5,15 +5,15 @@
   "type": "module",
   "license": "Apache-2.0",
   "scripts": {
-    "typecheck": "tsc -p tsconfig.json --noEmit",
-    "test": "vitest run --config vitest.config.ts"
+    "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {
+    "@sentry/node": "^11.28.0",
     "@sikto/core": "workspace:*",
+    "@sikto/registry": "workspace:*",
     "convex": "^1.21.0"
   },
   "devDependencies": {
-    "typescript": "^5.8.0",
-    "vitest": "^3.2.7"
+    "typescript": "^5.8.0"
   }
 }

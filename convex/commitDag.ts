@@ -23,6 +23,7 @@ import { internalAction } from "./_generated/server";
 import type { ActionCtx } from "./_generated/server";
 import type { Doc, Id } from "./_generated/dataModel";
 import { computeChangeSetPlan } from "./lib/changeSetOps";
+import { captureStepFailure } from "./lib/sentryCapture";
 import {
   STUCK_COMMIT_WATCHDOG_MS,
   approvalPayloadFromRecord,
@@ -277,6 +278,7 @@ export const execute = internalAction({
     }
     let failed = false;
     let failureMessage = "";
+    let firstFailedStepKey: string | undefined;
 
     for (const stepKey of order.order) {
       const step = stepByKey.get(stepKey);
@@ -297,6 +299,7 @@ export const execute = internalAction({
       }
       if (step.status === "FAILED" || step.status === "AMBIGUOUS") {
         failed = true;
+        firstFailedStepKey ??= step.stepKey;
         failureMessage =
           step.errorSummary ?? `Step ${step.stepKey} is ${step.status}.`;
         statusByKey.set(step.stepKey, step.status);
@@ -345,12 +348,14 @@ export const execute = internalAction({
             `Simulated failure at ${step.stepKey} (${step.connector}.${step.action})`,
           );
         }
-        const idempotencyKey = buildIdempotencyKey(
-          changeSet._id,
-          step.stepKey,
-          changeSet.revision,
-          step.attemptNonce,
-        );
+        const idempotencyKey =
+          step.pinnedIdempotencyKey ??
+          buildIdempotencyKey(
+            changeSet._id,
+            step.stepKey,
+            changeSet.revision,
+            step.attemptNonce,
+          );
         const outcome = simulateStepDispatch({
           stepKey: step.stepKey,
           connector: step.connector,
@@ -374,12 +379,26 @@ export const execute = internalAction({
         statusByKey.set(step.stepKey, "SUCCEEDED");
       } catch (error) {
         failed = true;
+        firstFailedStepKey ??= step.stepKey;
         failureMessage = errorMessage(error);
+        // Capture first so the event id lands on the same FAILED transition.
+        const capture = await captureStepFailure(error, {
+          orgId: changeSet.orgId,
+          changeSetId: changeSet._id,
+          executionRunId: args.executionRunId,
+          stepKey: step.stepKey,
+          connector: step.connector,
+          action: step.action,
+          attemptNonce: step.attemptNonce,
+        });
         await ctx.runMutation(markFailedRef, {
           changeSetId: args.changeSetId,
           executionRunId: args.executionRunId,
           stepKey: step.stepKey,
           errorSummary: failureMessage,
+          ...(capture.eventId !== undefined
+            ? { sentryEventId: capture.eventId }
+            : {}),
         });
         statusByKey.set(step.stepKey, "FAILED");
       }
@@ -391,7 +410,19 @@ export const execute = internalAction({
         executionRunId: args.executionRunId,
         executionError: failureMessage,
       });
-      return { status: "PARTIAL_FAILED" as const };
+      // Dependents of the failed step were SKIPPED above, so the Recovery PR
+      // carries only the failed step: the outbox email can never fire twice.
+      const recovery = await ctx.runMutation(spawnRecoveryRef, {
+        parentChangeSetId: args.changeSetId,
+        ...(firstFailedStepKey !== undefined
+          ? { failedStepKey: firstFailedStepKey }
+          : {}),
+        trigger: "FAILURE",
+      });
+      return {
+        status: "PARTIAL_FAILED" as const,
+        recoveryChangeSetId: recovery.recoveryChangeSetId,
+      };
     }
 
     await ctx.runMutation(markMergedRef, {

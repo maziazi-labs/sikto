@@ -17,7 +17,7 @@
 ## Partner evidence
 - **Convex:** schema, tables, indexes, realtime queries and mutations for change sets, steps, CAS snapshots, approvals, and the audit ledger (`convex/schema.ts`, `convex/changeSets.ts`, `convex/lib/changeSetOps.ts`, `convex/lib/auth.ts`)
 - **WorkOS:** AuthKit request middleware plus sign-in, callback, and sign-out routes in the web app, backed by a WorkOS JWT provider config in Convex (`apps/web/src/start.ts`, `apps/web/src/routes/api/auth/callback.ts`, `apps/web/src/routes/api/auth/sign-out.ts`, `convex/auth.config.ts`)
-- **Sentry:** server tracing bootstrap, global request and function middleware, and a Vite plugin that uploads sourcemaps when an auth token is set; DSN is optional so keyless runs stay a no-op (`apps/web/instrument.server.mjs`, `apps/web/src/start.ts`, `apps/web/vite.config.ts`, `apps/web/src/lib/sentry-links.ts`)
+- **Sentry:** server tracing bootstrap, global request and function middleware, and a Vite plugin that uploads sourcemaps when an auth token is set; DSN is optional so keyless runs stay a no-op (`apps/web/instrument.server.mjs`, `apps/web/src/start.ts`, `apps/web/vite.config.ts`, `apps/web/src/lib/sentry-links.ts`); in Convex, `@sentry/node` captures a failed commit step with `captureException` + `flush(2000)` and stores the event id on the step (`convex/lib/sentryCapture.ts`, `convex/commitDag.ts`). Capture sends events only when `SENTRY_DSN` is set on the Convex deployment; a simulated step 3 failure on a dev deployment delivered one real event to Sentry on 2026-12-25
 
 ## Log
 
@@ -44,6 +44,9 @@ Built the TanStack Start PR inbox end to end, with a sandbox store and a server-
 
 ### 2026-12-18 - 33c7a20
 Wrote the README, the "Add a SaaS connector in 15 minutes" guide in `CONTRIBUTING.md`, and this log. The README demo GIF slot is still commented out because no recording is checked in.
+
+### 2026-12-24 - 08b4f27
+Added failure handling and undo for commits. A failed step is captured with `@sentry/node` (`flush(2000)`) and its event id stored on the step, then a child Recovery PR is spawned that inherits the live ids of succeeded steps and never copies skipped dependents, so the outbox email cannot fire twice (`convex/lib/sentryCapture.ts`, `convex/commitDag.ts`, `convex/recovery.ts`). `reconcileStep` resolves `AMBIGUOUS`/`FAILED` steps and `synthesizeRevertPr` stages a Revert PR of Tier 1 inverses in reverse topological order with post-commit CAS preconditions (`convex/recovery.ts`, `convex/lib/revertOps.ts`). Every event is chained in a per-change-set hash-chained audit ledger with a `verifyAuditLedger` query (`convex/audit.ts`, `convex/lib/auditOps.ts`). Convex features: actions, scheduled functions, indexes.
 
 ### 2026-12-25 - 1ccfa23
 Set the first release-please release to 0.1.0 (`release-please-config.json`). Nothing is deployed yet: the live app, Convex production deployment, Mastra adapter, and Entire trail are not in the repository.
