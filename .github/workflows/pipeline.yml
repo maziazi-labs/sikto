@@ -64,8 +64,8 @@ jobs:
   # The web app runs on Cloudflare Workers (static assets + SSR) through the
   # organisation workflow. A same-repository pull request gets a preview, a push
   # to main gets the production deployment. Fork pull requests never receive the
-  # Cloudflare secrets, so they skip it. The Convex backend is deployed
-  # separately with `npx convex deploy`; see docs/public/deploy.md.
+  # Cloudflare secrets, so they skip it. The Convex backend is deployed by the
+  # `convex-deploy` job below; see docs/public/deploy.md.
   # A repository without the Cloudflare secrets skips the deployment with a
   # warning instead of failing the pipeline. Set both secrets to enable it.
   cloudflare-secrets:
