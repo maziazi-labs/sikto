@@ -12,7 +12,7 @@
 - **Auth:** WorkOS
 - **AI models:** none
 - **Started:** 2026-12-15T09:42:46Z
-- **Last updated:** 2026-12-18T20:44:14Z
+- **Last updated:** 2026-12-25T02:02:04Z
 
 ## Partner evidence
 - **Convex:** schema, tables, indexes, realtime queries and mutations for change sets, steps, CAS snapshots, approvals, and the audit ledger (`convex/schema.ts`, `convex/changeSets.ts`, `convex/lib/changeSetOps.ts`, `convex/lib/auth.ts`)
@@ -41,3 +41,9 @@ Implemented the commit engine in Convex: an atomic approve-and-lock mutation, a 
 
 ### 2026-12-18 - 8f48cda
 Built the TanStack Start PR inbox end to end, with a sandbox store and a server-side billing agent that stages the Double-Billing Incident. Added Sentry instrumentation: server tracing bootstrap, request and function middleware, and Recovery PR error links (`apps/web/src/`, `apps/web/instrument.server.mjs`, `apps/web/vite.config.ts`). The Mastra adapter is not shipped yet, so Mastra is not listed as a partner.
+
+### 2026-12-18 - 33c7a20
+Wrote the README, the "Add a SaaS connector in 15 minutes" guide in `CONTRIBUTING.md`, and this log. The README demo GIF slot is still commented out because no recording is checked in.
+
+### 2026-12-25 - 1ccfa23
+Set the first release-please release to 0.1.0 (`release-please-config.json`). Nothing is deployed yet: the live app, Convex production deployment, Mastra adapter, and Entire trail are not in the repository.
