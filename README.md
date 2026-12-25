@@ -11,6 +11,8 @@ that only fires after a canonical `planHash` and an Ed25519 approval match.
 > **10-second pitch:** agents stage freely, you review once, drift blocks the merge,
 > and nothing irreversible executes without a signed approval.
 
+![Sikto demo: the billing agent opens one Business PR, production drift blocks the merge, the refund step is dropped, the rest merges, and a Revert PR is staged](docs/assets/demo.gif)
+
 ## Why
 
 - **No confirmation popup per tool call.** The agent chains all four steps, then asks
@@ -40,13 +42,6 @@ Resend — then serves the Business PR inbox at <http://localhost:4321>. Use
 
 The `sikto` npm package is not published yet; once `v0.1.0` is on npm the one-liner is
 `npx sikto demo`.
-
-<!--
-Demo GIF slot (20–30 s, 1200×720, < 8 MB): save the recording as docs/assets/demo.gif
-and uncomment the line below.
-
-![Sikto Business PR inbox](docs/assets/demo.gif)
--->
 
 ## Repository layout
 
@@ -80,7 +75,7 @@ Requirements: Node.js >= 22 and pnpm 9.15 (`corepack enable`).
 | `WORKOS_CLIENT_ID`, `WORKOS_API_KEY`, `WORKOS_COOKIE_PASSWORD`, `WORKOS_REDIRECT_URI` | WorkOS AuthKit |
 | `SENTRY_DSN`, `SENTRY_AUTH_TOKEN`, `VITE_SENTRY_ORG_SLUG` | Sentry tracing, error capture, and sourcemap upload in `apps/web` (all optional; unset `SENTRY_DSN` means no error capture, and an unset `VITE_SENTRY_ORG_SLUG` falls back to the slug `sikto` in Sentry links) |
 | `SENTRY_DSN`, `SENTRY_ENVIRONMENT` (Convex deployment) | `@sentry/node` capture of failed commit steps in the Convex executor. Set them on the Convex deployment (`npx convex env set SENTRY_DSN ...`), not only in `.env`. Without a DSN the step still gets an event id but nothing is sent |
-| `OPENAI_API_KEY` | Reserved for a live LLM agent; `sikto demo` is deterministic and needs none |
+| `OPENAI_API_KEY`, `OPENAI_MODEL` | Live model for the Billing Ops agent in `apps/web`. Without a key it runs a deterministic mock model; `sikto demo` never needs one |
 
 The app runs without any of them: sandbox mode and the local `sikto demo` server never
 require a key.

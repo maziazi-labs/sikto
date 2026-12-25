@@ -2,17 +2,17 @@
 - **Project:** Sikto
 - **Event:** Build Break
 - **What it does:** Git-style staging, semantic diffs, CAS merge-conflict detection, and controlled commits for AI agent SaaS mutations.
-- **Live app:** not deployed
+- **Live app:** https://sikto-web.vercel.app
 - **Repo:** https://github.com/maziazi-labs/sikto
-- **Frontend:** not deployed
-- **Convex deployment:** not deployed
+- **Frontend:** Vercel
+- **Convex deployment:** https://enchanted-dove-416.convex.cloud
 - **Components:** none
 - **Partner stack:** convex, workos, mastra, sentry
 - **Convex features:** schema, tables, indexes, queries, mutations, actions, scheduled functions
 - **Auth:** WorkOS
 - **AI models:** openai/gpt-4o-mini (default for the live Billing Ops agent; mock model when keyless), groq/openai/gpt-oss-120b (live run verified via `OPENAI_MODEL`)
 - **Started:** 2026-12-15T09:42:46Z
-- **Last updated:** 2026-12-25T05:39:47Z
+- **Last updated:** 2026-12-25T07:52:26Z
 
 ## Partner evidence
 - **Convex:** schema, tables, indexes, realtime queries and mutations for change sets, steps, CAS snapshots, approvals, and the audit ledger (`convex/schema.ts`, `convex/changeSets.ts`, `convex/lib/changeSetOps.ts`, `convex/lib/auth.ts`)
@@ -48,3 +48,6 @@ Completed the recovery, revert, and audit-ledger path in Convex: failed steps sp
 
 ### 2026-12-25 - 17bdc7e
 Added the Mastra adapter and the live Billing Ops demo agent. `withSikto(agent)` wraps every Mastra tool with the CoW staging proxy, gives each `generate()`/`stream()` its own session, and flushes only after a successful run. The "Run Billing Agent (Mastra)" server function runs the agent (deterministic mock model without `OPENAI_API_KEY`), writes the staged plan to Convex as one OPEN Business PR of four steps, and limits public runs to 10 per hour per client. The `@mastra/sentry` exporter is wired for AI Monitoring spans when `SENTRY_DSN` is set (`packages/adapters/mastra/src/`, `apps/web/src/lib/agent-server.ts`, `apps/web/src/lib/agent-run.ts`, `apps/web/src/lib/rate-limit.ts`). Verified live end-to-end runs: with `groq/openai/gpt-oss-120b` the agent staged 4 steps and opened an `OPEN` Business PR through the real Convex mutations, and Sentry AI Monitoring delivered agent, chat, and tool spans. Convex features: mutations, realtime queries.
+
+### 2026-12-25 - working tree
+Put the app online: Convex production plus the TanStack Start web app on Vercel, checked by `pnpm smoke` (`vercel.json`, `scripts/smoke.mjs`). The public sandbox now runs on Convex with one isolated session per visitor (`convex/sandbox.ts`), and conflict resolution, reconciliation, and Revert PRs go through Convex mutations instead of a browser-local copy (`convex/changeSets.ts`, `convex/recovery.ts`, `apps/web/src/lib/convex-transport.ts`). WorkOS sign-in is not configured on the live deployment, so it serves Sandbox Mode only. Convex features: mutations, realtime queries, scheduled functions.
