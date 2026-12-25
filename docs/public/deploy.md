@@ -13,7 +13,7 @@ Deployment starts only after `ci gate` is green.
 
 ## One-time setup
 
-Repository secrets in `maziazi-labs/sikto`. The `web-deploy` job fails at its first step until both exist:
+Repository secrets in `maziazi-labs/sikto`. Until both exist, the pipeline skips the `web-deploy` job and prints a warning (it does not fail):
 
 - `CLOUDFLARE_API_TOKEN` (Workers Scripts: Edit; give it an expiry and record the date)
 - `CLOUDFLARE_ACCOUNT_ID`

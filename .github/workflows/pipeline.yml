@@ -66,11 +66,35 @@ jobs:
   # to main gets the production deployment. Fork pull requests never receive the
   # Cloudflare secrets, so they skip it. The Convex backend is deployed
   # separately with `npx convex deploy`; see docs/public/deploy.md.
+  # A repository without the Cloudflare secrets skips the deployment with a
+  # warning instead of failing the pipeline. Set both secrets to enable it.
+  cloudflare-secrets:
+    name: cloudflare secrets
+    needs: [ci-gate]
+    if: always() && needs['ci-gate'].result == 'success'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    outputs:
+      present: ${{ steps.check.outputs.present }}
+    steps:
+      - id: check
+        env:
+          TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          ACCOUNT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          if [ -n "$TOKEN" ] && [ -n "$ACCOUNT" ]; then
+            echo "present=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "present=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::CLOUDFLARE_API_TOKEN or CLOUDFLARE_ACCOUNT_ID is not set; the web deployment is skipped (docs/public/deploy.md)"
+          fi
+
   web-deploy:
     name: web deploy
-    needs: [ci-gate]
+    needs: [ci-gate, cloudflare-secrets]
     if: >-
       always() && needs['ci-gate'].result == 'success' &&
+      needs['cloudflare-secrets'].outputs.present == 'true' &&
       (github.event_name == 'push' ||
       (github.event_name == 'pull_request' &&
       github.event.pull_request.head.repo.full_name == github.repository))
