@@ -22,8 +22,13 @@ for (const path of paths) {
       redirect: "follow",
       signal: AbortSignal.timeout(20_000),
     });
-    const ok = response.status === 200;
-    console.log(`${ok ? "PASS" : "FAIL"} ${response.status} ${url}`);
+    const landedPath = new URL(response.url).pathname;
+    const ok = response.status === 200 && landedPath === path;
+    console.log(
+      `${ok ? "PASS" : "FAIL"} ${response.status} ${url}${
+        landedPath === path ? "" : ` -> ${response.url}`
+      }`,
+    );
     if (!ok) failed = true;
   } catch (error) {
     console.log(`FAIL ${url} ${error instanceof Error ? error.message : String(error)}`);
