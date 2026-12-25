@@ -6,6 +6,7 @@
   "license": "Apache-2.0",
   "description": "Tests for the Convex functions. They live outside convex/ because Convex bundles every file under convex/, and tests that import @sentry/node break the deploy.",
   "scripts": {
+    "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "vitest run --config vitest.config.ts"
   },
   "dependencies": {
@@ -15,6 +16,7 @@
     "convex": "^1.21.0"
   },
   "devDependencies": {
+    "typescript": "^5.8.0",
     "vitest": "^3.2.7"
   }
 }

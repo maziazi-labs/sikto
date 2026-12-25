@@ -202,7 +202,7 @@ describe("per-change-set audit ledger", () => {
     expect(ledgerOf(ctx, firstId)[0]?.prevEntryHash).toBe(AUDIT_GENESIS_HASH);
     expect(ledgerOf(ctx, secondId)[0]?.prevEntryHash).toBe(AUDIT_GENESIS_HASH);
 
-    await recordAuditEvent(ctx, {
+    await recordAuditEvent(ctx as never, {
       orgId: "demo-org",
       changeSetId: firstId as never,
       eventType: "EDITED",
@@ -218,7 +218,7 @@ describe("per-change-set audit ledger", () => {
     const { ctx, changeSetId } = await seedOpenChangeSet();
     const head = ledgerOf(ctx, changeSetId)[0];
     vi.spyOn(Date, "now").mockReturnValue(Number(head?.timestamp) - 60_000);
-    await recordAuditEvent(ctx, {
+    await recordAuditEvent(ctx as never, {
       orgId: "demo-org",
       changeSetId: changeSetId as never,
       eventType: "EDITED",
