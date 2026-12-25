@@ -94,9 +94,34 @@ importers:
 
   convex:
     dependencies:
+      '@sentry/node':
+        specifier: ^11.28.0
+        version: 11.28.0(rollup@4.71.1)
       '@sikto/core':
         specifier: workspace:*
         version: link:../packages/core
+      '@sikto/registry':
+        specifier: workspace:*
+        version: link:../packages/registry
+      convex:
+        specifier: ^1.21.0
+        version: 1.51.2(react@19.3.1)
+    devDependencies:
+      typescript:
+        specifier: ^5.8.0
+        version: 5.9.3
+
+  convex-tests:
+    dependencies:
+      '@sentry/node':
+        specifier: ^11.28.0
+        version: 11.28.0(rollup@4.71.1)
+      '@sikto/core':
+        specifier: workspace:*
+        version: link:../packages/core
+      '@sikto/registry':
+        specifier: workspace:*
+        version: link:../packages/registry
       convex:
         specifier: ^1.21.0
         version: 1.51.2(react@19.3.1)

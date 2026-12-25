@@ -7,9 +7,12 @@ export default {
       "@sikto/core": fileURLToPath(
         new URL("../packages/core/src/index.ts", import.meta.url),
       ),
+      "@sikto/registry": fileURLToPath(
+        new URL("../packages/registry/src/index.ts", import.meta.url),
+      ),
     },
   },
   test: {
-    include: ["convex/**/*.test.ts"],
+    include: ["convex-tests/**/*.test.ts"],
   },
 };

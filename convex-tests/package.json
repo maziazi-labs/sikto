@@ -1,0 +1,22 @@
+{
+  "name": "@sikto/convex-tests",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "license": "Apache-2.0",
+  "description": "Tests for the Convex functions. They live outside convex/ because Convex bundles every file under convex/, and tests that import @sentry/node break the deploy.",
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run --config vitest.config.ts"
+  },
+  "dependencies": {
+    "@sentry/node": "^11.28.0",
+    "@sikto/core": "workspace:*",
+    "@sikto/registry": "workspace:*",
+    "convex": "^1.21.0"
+  },
+  "devDependencies": {
+    "typescript": "^5.8.0",
+    "vitest": "^3.2.7"
+  }
+}

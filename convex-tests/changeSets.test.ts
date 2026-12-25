@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { OmitIntegrityError, computeWatchedFieldHash } from "@sikto/core";
 
-import * as changeSets from "../../changeSets.js";
+import * as changeSets from "../convex/changeSets.js";
 import {
   AuthenticationRequiredError,
   ForbiddenError,
   SandboxSessionRequiredError,
-} from "../auth.js";
+} from "../convex/lib/auth.js";
 import { createMockCtx, handlerOf } from "./mockConvex.js";
 
 const createDraft = handlerOf(changeSets.createDraft);
