@@ -10,5 +10,13 @@
   // input; see the `web-deploy` job in `.github/workflows/pipeline.yml`.
   "vars": {
     "CONVEX_URL": "https://enchanted-dove-416.convex.cloud"
+  },
+  // `wrangler preview` (pull-request previews) refuses to run without this block.
+  // Previews use the same public sandbox backend as the live site: sandbox data
+  // is isolated per visitor session and no secrets are shared with previews.
+  "previews": {
+    "vars": {
+      "CONVEX_URL": "https://enchanted-dove-416.convex.cloud"
+    }
   }
 }
