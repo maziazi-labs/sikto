@@ -13,10 +13,17 @@ Deployment starts only after `ci gate` is green.
 
 ## One-time setup
 
-Repository secrets (already set in `maziazi-labs/sikto`):
+Repository secrets in `maziazi-labs/sikto`. The `web-deploy` job fails at its first step until both exist:
 
-- `CLOUDFLARE_API_TOKEN` (Workers Scripts: Edit)
+- `CLOUDFLARE_API_TOKEN` (Workers Scripts: Edit; give it an expiry and record the date)
 - `CLOUDFLARE_ACCOUNT_ID`
+
+Set them from the clipboard so the value never appears in a shell history or a chat:
+
+```bash
+pbpaste | gh secret set CLOUDFLARE_API_TOKEN --repo maziazi-labs/sikto
+pbpaste | gh secret set CLOUDFLARE_ACCOUNT_ID --repo maziazi-labs/sikto
+```
 
 Worker runtime secrets, set once per environment (never committed):
 
