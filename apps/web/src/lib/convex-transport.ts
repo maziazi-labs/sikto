@@ -40,7 +40,6 @@ import type {
 import { sandboxStore, sandboxTransport } from "./sandbox-store";
 import type { SandboxChangeSet, SandboxStep } from "./sandbox-store";
 
-const DEMO_SESSION_ID = "demo-session";
 const DEMO_ORG_ID = "demo-org";
 
 interface ConvexChangeSetDoc {
@@ -166,6 +165,12 @@ const approveAndLockRef = makeFunctionReference<
   },
   unknown
 >("commitDagState:approveAndLock");
+
+const seedScenarioRef = makeFunctionReference<
+  "mutation",
+  { demoSessionId: string; scenario: "double-billing" },
+  { changeSetId: string }
+>("sandbox:seedScenario");
 
 function parseJson<T>(text: string | undefined, fallback: T): T {
   if (!text) return fallback;
@@ -340,6 +345,22 @@ export class ConvexTransport implements SiktoTransport {
       .map(toInboxItem);
   }
 
+  /**
+   * Seed this visitor's sandbox session with a scenario and return the new
+   * change set id. `sandbox:seedScenario` is the public Sandbox Mode entry
+   * point; every later edit/approve/commit goes through Convex mutations too.
+   */
+  async seedScenario(
+    demoSessionId: string,
+    scenario: "double-billing" = "double-billing",
+  ): Promise<string> {
+    const result = await this.runtime.invokeMutation(seedScenarioRef, {
+      demoSessionId,
+      scenario,
+    });
+    return (result as { changeSetId: string }).changeSetId;
+  }
+
   async getChangeSet(changeSetId: string): Promise<ChangeSetBundle> {
     const bundle = this.runtime.bundle;
     if (!bundle || bundle.changeSet._id !== changeSetId) {
@@ -507,32 +528,46 @@ const getServerSandboxVersion = (): number => 0;
  *
  * Both queries are `useQuery` subscriptions, so the returned items/bundle
  * change as the commit DAG executes. `selectedChangeSetId` may be empty while
- * the inbox is loading. Once a fallback commit/recovery/revert mirrors the
- * change set into `sandboxStore`, that mirror wins so the local state renders.
+ * the inbox is loading; the first change set of the visitor's session is then
+ * selected automatically. Both queries are skipped until the visitor's
+ * `demoSessionId` is known, so no request can ever leave the browser without
+ * the session that scopes it. Once a fallback commit/recovery/revert mirrors
+ * the change set into `sandboxStore`, that mirror wins so the local state
+ * renders.
  */
 export function useConvexSiktoData(
   selectedChangeSetId: string | undefined,
-  sessionId: string = DEMO_SESSION_ID,
+  sessionId: string | undefined,
 ): ConvexSiktoData {
   const client = useConvex();
+  const activeSessionId =
+    typeof sessionId === "string" && sessionId.trim().length > 0
+      ? sessionId
+      : undefined;
   const listArgs = useMemo<ListArgs>(
     () => ({
-      sessionId,
+      sessionId: activeSessionId ?? "",
       orgId: DEMO_ORG_ID,
-      demoSessionId: sessionId,
+      ...(activeSessionId ? { demoSessionId: activeSessionId } : {}),
     }),
-    [sessionId],
+    [activeSessionId],
   );
-  const list = useQuery(listBySessionRef, listArgs) as
+  const list = useQuery(listBySessionRef, activeSessionId ? listArgs : "skip") as
     | ConvexChangeSetDoc[]
     | undefined;
+  const inboxItems = useMemo(() => (list ?? []).map(toInboxItem), [list]);
+  const effectiveChangeSetId =
+    selectedChangeSetId &&
+    inboxItems.some((item) => item.changeSetId === selectedChangeSetId)
+      ? selectedChangeSetId
+      : inboxItems[0]?.changeSetId;
   const bundle = useQuery(
     getBundleRef,
-    selectedChangeSetId
+    activeSessionId && effectiveChangeSetId
       ? {
-          changeSetId: selectedChangeSetId,
+          changeSetId: effectiveChangeSetId,
           orgId: DEMO_ORG_ID,
-          demoSessionId: sessionId,
+          demoSessionId: activeSessionId,
         }
       : "skip",
   ) as ConvexBundleDoc | null | undefined;
@@ -561,14 +596,13 @@ export function useConvexSiktoData(
   );
 
   const mirrorRecord =
-    selectedChangeSetId && sandboxStore.has(selectedChangeSetId)
-      ? sandboxTransport.getRecord(selectedChangeSetId)
+    effectiveChangeSetId && sandboxStore.has(effectiveChangeSetId)
+      ? sandboxTransport.getRecord(effectiveChangeSetId)
       : undefined;
 
   const items = useMemo(() => {
-    const convexItems = (list ?? []).map(toInboxItem);
-    if (!mirrorRecord) return convexItems;
-    const known = new Set(convexItems.map((item) => item.changeSetId));
+    if (!mirrorRecord) return inboxItems;
+    const known = new Set(inboxItems.map((item) => item.changeSetId));
     const relatedIds = new Set<string>([
       mirrorRecord.changeSetId,
       `${mirrorRecord.changeSetId}_recovery`,
@@ -579,8 +613,8 @@ export function useConvexSiktoData(
       .filter(
         (item) => relatedIds.has(item.changeSetId) && !known.has(item.changeSetId),
       );
-    return extras.length ? [...convexItems, ...extras] : convexItems;
-  }, [list, mirrorRecord, sandboxVersion]);
+    return extras.length ? [...inboxItems, ...extras] : inboxItems;
+  }, [inboxItems, mirrorRecord, sandboxVersion]);
 
   const mappedBundle = useMemo(
     () => (bundle ? toBundle(bundle) : undefined),

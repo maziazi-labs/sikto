@@ -15,6 +15,7 @@
     "./commitDag.ts",
     "./commitDagState.ts",
     "./recovery.ts",
+    "./sandbox.ts",
     "./schema.ts",
     "./lib/auditOps.ts",
     "./lib/auth.ts",
