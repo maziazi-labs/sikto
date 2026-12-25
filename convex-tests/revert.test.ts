@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import * as changeSets from "../../changeSets.js";
-import * as recovery from "../../recovery.js";
-import { planRevertSteps, type RevertSourceStep } from "../revertOps.js";
+import * as changeSets from "../convex/changeSets.js";
+import * as recovery from "../convex/recovery.js";
+import { planRevertSteps, type RevertSourceStep } from "../convex/lib/revertOps.js";
 import {
   SIGNING_KEY,
   approve,

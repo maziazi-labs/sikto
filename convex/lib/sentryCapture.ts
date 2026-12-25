@@ -1,3 +1,5 @@
+"use node";
+
 /**
  * Sentry capture for the Node commit-DAG executor.
  *

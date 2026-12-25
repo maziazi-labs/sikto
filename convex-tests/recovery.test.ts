@@ -1,9 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as Sentry from "@sentry/node";
 
-import * as changeSets from "../../changeSets.js";
-import * as recovery from "../../recovery.js";
-import { simulateStepDispatch } from "../commitDagOps.js";
+import * as changeSets from "../convex/changeSets.js";
+import * as recovery from "../convex/recovery.js";
+import { simulateStepDispatch } from "../convex/lib/commitDagOps.js";
 import {
   SIGNING_KEY,
   approve,

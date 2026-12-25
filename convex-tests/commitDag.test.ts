@@ -6,7 +6,7 @@ import {
   orderSteps,
   simulateStepDispatch,
   substituteStagedValues,
-} from "../commitDagOps.js";
+} from "../convex/lib/commitDagOps.js";
 import {
   DAG_STEPS,
   REFUND_HANDLE,

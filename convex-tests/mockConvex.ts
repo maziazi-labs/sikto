@@ -1,4 +1,4 @@
-import type { AuthIdentityLike } from "../auth.js";
+import type { AuthIdentityLike } from "../convex/lib/auth.js";
 
 type Row = Record<string, unknown> & { _id: string };
 

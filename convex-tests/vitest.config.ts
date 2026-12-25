@@ -13,6 +13,6 @@ export default {
     },
   },
   test: {
-    include: ["convex/**/*.test.ts"],
+    include: ["convex-tests/**/*.test.ts"],
   },
 };

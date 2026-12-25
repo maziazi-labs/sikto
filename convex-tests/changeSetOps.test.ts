@@ -12,7 +12,7 @@ import {
   computeChangeSetPlan,
   parseJsonField,
   type ChangeSetPlanInput,
-} from "../changeSetOps.js";
+} from "../convex/lib/changeSetOps.js";
 
 const STEPS: ChangeSetPlanInput["steps"] = [
   {

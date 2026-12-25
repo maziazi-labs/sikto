@@ -5,10 +5,10 @@
  */
 import { getFunctionName } from "convex/server";
 
-import * as changeSets from "../../changeSets.js";
-import * as commitDag from "../../commitDag.js";
-import * as commitDagState from "../../commitDagState.js";
-import * as recovery from "../../recovery.js";
+import * as changeSets from "../convex/changeSets.js";
+import * as commitDag from "../convex/commitDag.js";
+import * as commitDagState from "../convex/commitDagState.js";
+import * as recovery from "../convex/recovery.js";
 import { createMockCtx, handlerOf, type MockConvexCtx } from "./mockConvex.js";
 
 export type AnyHandler = (ctx: any, args: any) => Promise<any>;

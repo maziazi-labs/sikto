@@ -5,7 +5,7 @@ import {
   SENTRY_FLUSH_TIMEOUT_MS,
   captureStepFailure,
   type StepFailureContext,
-} from "../sentryCapture.js";
+} from "../convex/lib/sentryCapture.js";
 
 vi.mock("@sentry/node", () => ({
   getClient: vi.fn(),

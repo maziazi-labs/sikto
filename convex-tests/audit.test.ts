@@ -2,9 +2,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { AUDIT_GENESIS_HASH } from "@sikto/core";
 
-import * as audit from "../../audit.js";
-import * as changeSets from "../../changeSets.js";
-import { recordAuditEvent } from "../auditOps.js";
+import * as audit from "../convex/audit.js";
+import * as changeSets from "../convex/changeSets.js";
+import { recordAuditEvent } from "../convex/lib/auditOps.js";
 import {
   SIGNING_KEY,
   approve,
