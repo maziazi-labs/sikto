@@ -8,10 +8,10 @@ one **Business PR**. You get a before/after semantic diff, inline payload edits,
 three-way business merge conflict when production drifted, and an atomic commit
 that only fires after a canonical `planHash` and an Ed25519 approval match.
 
+![Sikto demo: the billing agent opens one Business PR, production drift blocks the merge, the refund step is dropped, the rest merges, and a Revert PR is staged](docs/assets/demo.gif)
+
 > **10-second pitch:** agents stage freely, you review once, drift blocks the merge,
 > and nothing irreversible executes without a signed approval.
-
-![Sikto demo: the billing agent opens one Business PR, production drift blocks the merge, the refund step is dropped, the rest merges, and a Revert PR is staged](docs/assets/demo.gif)
 
 ## Why
 
