@@ -275,6 +275,35 @@ describe("withSikto semantics", () => {
     expect(perRun).toHaveBeenCalledTimes(1);
   });
 
+  it("frees the session of a stream that nobody reads", async () => {
+    vi.useFakeTimers();
+    try {
+      const { tools, spies } = spiedTools();
+      const onFlush = vi.fn();
+      const agent = await withSikto(makeAgent(tools), { onFlush, runTtlMs: 1000 });
+      const { RequestContext } = await import("@mastra/core/request-context");
+      const requestContext = new RequestContext();
+
+      await agent.stream("go", { requestContext });
+      const runId = String(requestContext.get(SIKTO_RUN_CONTEXT_KEY));
+      await vi.advanceTimersByTimeAsync(1500);
+
+      // The run is gone, so a late tool call is refused instead of staged.
+      const listed = await agent.listTools();
+      await expect(
+        listed.stripe_refunds_create?.execute?.(
+          { charge_id: "ch_456", amount_cents: 1 },
+          { requestContext } as never,
+        ),
+      ).rejects.toThrow(/outside a withSikto run/);
+      expect(runId).toMatch(/^sikto-run-/);
+      expect(spies.refund).not.toHaveBeenCalled();
+      expect(onFlush).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("refuses a tool call made outside a run", async () => {
     const { tools, spies } = spiedTools();
     const agent = await withSikto(makeAgent(tools));

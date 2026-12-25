@@ -24,6 +24,8 @@ result.sikto.changeSet; // the staged plan, or undefined if the run staged nothi
 - The session flushes when the run ends **successfully**. A run that throws
   flushes nothing: a half-finished plan is not shown to a reviewer as complete.
 - Pass per-run settings as `agent.generate(msg, { sikto: { title, sessionId, onFlush } })`.
+- A run that never ends (a stream nobody reads or cancels) is dropped after
+  `runTtlMs`, 10 minutes by default, and its staged writes are discarded.
 - A write tool called outside `generate()`/`stream()` throws. It is never run
   unstaged.
 - Tool names resolve through the `@sikto/registry` bindings, such as

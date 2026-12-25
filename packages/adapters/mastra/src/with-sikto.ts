@@ -29,8 +29,16 @@ import {
 /** The `requestContext` key that carries the id of the current Sikto run. */
 export const SIKTO_RUN_CONTEXT_KEY = "sikto.runId";
 
+/**
+ * How long a run may stay open. A stream that nobody reads or cancels never
+ * calls `onFinish` or `onAbort`, so this timer is what frees its session.
+ */
+export const DEFAULT_RUN_TTL_MS = 10 * 60 * 1000;
+
 export interface WithSiktoOptions
   extends Omit<SiktoSessionOptions, "onFlush"> {
+  /** Drop a run that has not finished after this long. Default 10 minutes. */
+  runTtlMs?: number;
   /** Called once per run with the change set the run staged. */
   onFlush?: (changeSet: StagedChangeSet) => void | Promise<void>;
   /** Called when flushing a finished run fails. Defaults to `console.error`. */
@@ -144,9 +152,15 @@ export async function withSikto<T extends MastraAgentLike>(
       console.error("Sikto flush failed:", error);
     });
 
-  const { onFlush: _onFlush, onError: _onError, ...sessionOptions } = options;
+  const {
+    onFlush: _onFlush,
+    onError: _onError,
+    runTtlMs: _runTtlMs,
+    ...sessionOptions
+  } = options;
   void _onFlush;
   void _onError;
+  void _runTtlMs;
 
   const wrapForRun = (run: SiktoRun, toolName: string) => {
     let byName = wrappedByRun.get(run.runId);
@@ -215,14 +229,21 @@ export async function withSikto<T extends MastraAgentLike>(
       },
     };
     runs.set(runId, run);
+    const timer = setTimeout(() => closeRun(run), options.runTtlMs ?? DEFAULT_RUN_TTL_MS);
+    if (typeof timer.unref === "function") timer.unref();
+    expiry.set(runId, timer);
     const requestContext = callOptions?.requestContext ?? new RequestContext();
     requestContext.set(SIKTO_RUN_CONTEXT_KEY, runId);
     return { run, requestContext };
   };
 
+  const expiry = new Map<string, ReturnType<typeof setTimeout>>();
   const closeRun = (run: SiktoRun) => {
     runs.delete(run.runId);
     wrappedByRun.delete(run.runId);
+    const timer = expiry.get(run.runId);
+    if (timer !== undefined) clearTimeout(timer);
+    expiry.delete(run.runId);
   };
 
   const finishRun = async (run: SiktoRun, succeeded: boolean) => {
