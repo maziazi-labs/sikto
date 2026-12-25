@@ -134,7 +134,9 @@ function ConvexHome() {
 
   // First visit (or after "Reset sandbox"): seed the visitor's session with
   // the double-billing scenario. The session is empty for a brand-new
-  // `demoSessionId`, so exactly one seed is issued per session.
+  // `demoSessionId`, so exactly one seed is issued per session. A failed seed
+  // is not retried automatically (no tight loop): the error stays visible
+  // until the visitor retries with "Reset sandbox".
   useEffect(() => {
     if (!demoSessionId) return;
     if (data.loading) return;
@@ -142,14 +144,21 @@ function ConvexHome() {
     if (seededRef.current === demoSessionId) return;
     seededRef.current = demoSessionId;
     setSeedError(null);
+    let cancelled = false;
     void data.transport
       .seedScenario(demoSessionId, "double-billing")
-      .then((changeSetId) => setSelectedId(changeSetId))
+      .then((changeSetId) => {
+        if (cancelled) return;
+        setSelectedId(changeSetId);
+      })
       .catch((cause: unknown) => {
-        seededRef.current = null;
+        if (cancelled) return;
         setSeedError(cause instanceof Error ? cause.message : String(cause));
       });
-  }, [data, demoSessionId]);
+    return () => {
+      cancelled = true;
+    };
+  }, [data.loading, data.items.length, data.transport, demoSessionId]);
 
   const resetSandbox = () => {
     seededRef.current = null;

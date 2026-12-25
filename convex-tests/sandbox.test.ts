@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import * as changeSets from "../convex/changeSets.js";
 import * as sandbox from "../convex/sandbox.js";
@@ -8,11 +8,27 @@ import {
 } from "../convex/lib/auth.js";
 import { computeChangeSetPlan } from "../convex/lib/changeSetOps.js";
 import { createMockCtx, handlerOf } from "./mockConvex.js";
+import {
+  SIGNING_KEY,
+  approve,
+  createActionHarness,
+  executeAction,
+  row,
+} from "./harness.js";
 
 const seedScenario = handlerOf(sandbox.seedScenario);
 const getBundle = handlerOf(changeSets.getBundle);
 const listBySession = handlerOf(changeSets.listBySession);
 const editStepInline = handlerOf(changeSets.editStepInline);
+const toggleSimulatedDrift = handlerOf(changeSets.toggleSimulatedDrift);
+
+beforeEach(() => {
+  process.env.SIKTO_SIGNING_KEY = SIGNING_KEY;
+});
+
+afterEach(() => {
+  delete process.env.SIKTO_SIGNING_KEY;
+});
 
 describe("sandbox:seedScenario", () => {
   it("creates an OPEN double-billing change set with its four staged steps", async () => {
@@ -78,12 +94,68 @@ describe("sandbox:seedScenario", () => {
         dependsOnStepKeys: step.dependsOnStepKeys,
         omitted: step.omitted,
       })),
-      snapshots: [],
+      snapshots: bundle.readSnapshots.map((snapshot: any) => ({
+        connector: snapshot.connector,
+        resourceType: snapshot.resourceType,
+        resourceId: snapshot.resourceId,
+        watchedFields: snapshot.watchedFields,
+        watchedValuesJson: snapshot.watchedValuesJson,
+        fieldHash: snapshot.fieldHash,
+      })),
     });
     expect(recomputed.planHash).toBe(result.planHash);
     expect(bundle.auditEntries.map((entry: any) => entry.eventType)).toEqual([
       "STAGED",
     ]);
+
+    expect(bundle.readSnapshots).toHaveLength(1);
+    expect(bundle.readSnapshots[0]).toMatchObject({
+      connector: "stripe",
+      resourceType: "charge",
+      resourceId: "ch_456",
+      watchedFields: ["charge.amount_refunded"],
+    });
+    expect(JSON.parse(bundle.readSnapshots[0].watchedValuesJson)).toEqual({
+      "charge.amount_refunded": 0,
+    });
+  });
+
+  it("records the CAS read set and produces a charge conflict on simulated drift", async () => {
+    const ctx = createMockCtx();
+    const seeded = await seedScenario(ctx, {
+      demoSessionId: "visitor-a",
+      scenario: "double-billing",
+    });
+
+    await toggleSimulatedDrift(ctx, {
+      changeSetId: seeded.changeSetId,
+      demoSessionId: "visitor-a",
+      simulatedDrift: true,
+    });
+    const { lock } = await approve(ctx, seeded.changeSetId, seeded.planHash);
+    const harness = createActionHarness(ctx);
+
+    const result = await executeAction(harness.ctx, {
+      changeSetId: seeded.changeSetId,
+      executionRunId: lock.executionRunId,
+    });
+    expect(result.status).toBe("CONFLICT");
+
+    const changeSet = row(
+      ctx,
+      "changeSets",
+      (r) => r._id === seeded.changeSetId,
+    );
+    expect(changeSet?.status).toBe("CONFLICT");
+    const conflicts = JSON.parse(String(changeSet?.conflictJson));
+    expect(conflicts.entries).toContainEqual(
+      expect.objectContaining({
+        stepKey: "step_3",
+        field: "charge.amount_refunded",
+        snapshotValue: 0,
+        productionValue: 9900,
+      }),
+    );
   });
 
   it("stamps the acting sandbox identity on later edits", async () => {

@@ -249,6 +249,61 @@ export function planFor(
   });
 }
 
+export async function saveReadSnapshotCore(
+  ctx: MutationCtx,
+  args: SaveReadSnapshotInput,
+): Promise<Id<"readSetSnapshots">> {
+  const changeSet = await loadChangeSetOrThrow(ctx, args.changeSetId);
+  await authorizeChangeSet(ctx, changeSet, args.demoSessionId);
+  if (changeSet.status !== "DRAFTING") {
+    throw new Error(
+      `Read snapshots can only be recorded while DRAFTING (current: ${changeSet.status}).`,
+    );
+  }
+
+  const { watchedValuesJson, fieldHash } = buildReadSnapshot(
+    args.record,
+    args.watchedFields,
+  );
+  const capturedAt = Date.now();
+
+  const existing = (await loadSnapshots(ctx, args.changeSetId)).find(
+    (snapshot) =>
+      snapshot.connector === args.connector &&
+      snapshot.resourceType === args.resourceType &&
+      snapshot.resourceId === args.resourceId,
+  );
+
+  const snapshot = {
+    changeSetId: args.changeSetId,
+    connector: args.connector,
+    resourceType: args.resourceType,
+    resourceId: args.resourceId,
+    watchedFields: [...args.watchedFields],
+    watchedValuesJson,
+    fieldHash,
+    etagOrUpdatedAt: args.etagOrUpdatedAt,
+    capturedAt,
+  };
+
+  if (existing) {
+    await ctx.db.patch(existing._id, snapshot);
+    return existing._id;
+  }
+  return await ctx.db.insert("readSetSnapshots", snapshot);
+}
+
+export interface SaveReadSnapshotInput {
+  readonly changeSetId: Id<"changeSets">;
+  readonly connector: string;
+  readonly resourceType: string;
+  readonly resourceId: string;
+  readonly watchedFields: readonly string[];
+  readonly record: unknown;
+  readonly etagOrUpdatedAt?: string;
+  readonly demoSessionId?: string;
+}
+
 export interface CreateDraftInput {
   readonly orgId: string;
   readonly targetEnvironment: Doc<"changeSets">["targetEnvironment"];

@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 
-import { ConvexTransport, type ConvexTransportRuntime } from "../convex-transport";
+import {
+  ConvexTransport,
+  resolveConvexSelection,
+  type ConvexTransportRuntime,
+} from "../convex-transport";
 import { sandboxStore, sandboxTransport } from "../sandbox-store";
 
 const SEED_ID = "cs_double_billing_demo";
@@ -117,5 +121,40 @@ describe("ConvexTransport sandbox fallback for missing PR #27/#7 mutations", () 
     const revert = transport.materializeRevert(id);
     expect(revert.changeSet.kind).toBe("REVERT");
     expect(sandboxStore.has(revert.changeSet.changeSetId)).toBe(true);
+  });
+});
+
+describe("resolveConvexSelection keeps mirror-only PRs selectable", () => {
+  it("keeps a mirror-only Recovery PR selected without querying Convex for it", async () => {
+    const id = "conv_mirror_recovery_1";
+    const transport = transportFor(id, { simulatedFailureStepKey: "step_3" });
+    await transport.approveAndLock(id, seedRecord().planHash);
+    const recoveryId = `${id}_recovery`;
+    expect(sandboxStore.has(recoveryId)).toBe(true);
+
+    expect(resolveConvexSelection(recoveryId, [id])).toEqual({
+      bundleChangeSetId: undefined,
+      mirrorChangeSetId: recoveryId,
+    });
+  });
+
+  it("keeps a mirror-only Revert PR selected without querying Convex for it", async () => {
+    const id = "conv_mirror_revert_1";
+    const transport = transportFor(id);
+    await transport.approveAndLock(id, seedRecord().planHash);
+    const revertId = transport.materializeRevert(id).changeSet.changeSetId;
+    expect(sandboxStore.has(revertId)).toBe(true);
+
+    expect(resolveConvexSelection(revertId, [id])).toEqual({
+      bundleChangeSetId: undefined,
+      mirrorChangeSetId: revertId,
+    });
+  });
+
+  it("falls back to the first Convex inbox item for a stale selection", () => {
+    expect(resolveConvexSelection("cs_missing", ["cs_convex_1"])).toEqual({
+      bundleChangeSetId: "cs_convex_1",
+      mirrorChangeSetId: undefined,
+    });
   });
 });

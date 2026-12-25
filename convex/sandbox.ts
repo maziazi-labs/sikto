@@ -17,10 +17,23 @@ import { DEMO_ORG_ID } from "./lib/auth";
 import {
   createDraftCore,
   finalizeDraftToOpenCore,
+  saveReadSnapshotCore,
   stageStepCore,
 } from "./lib/changeSetOps";
 
 export const SANDBOX_AGENT_ID = "agent_mastra";
+
+/**
+ * CAS read-set captured by the seeded scenario: the charge the refund step
+ * mutates. Without it, "Simulate Production Drift" would abort the merge to
+ * CONFLICT with zero conflict rows and nothing for the modal to show.
+ */
+const SANDBOX_CAS_SNAPSHOT = {
+  connector: "stripe",
+  resourceType: "charge",
+  resourceId: "ch_456",
+  watchedFields: ["charge.amount_refunded"],
+} as const;
 
 export const sandboxScenarioValidator = v.union(v.literal("double-billing"));
 
@@ -72,6 +85,18 @@ export const seedScenario = mutation({
       });
     }
 
+    const refundStep = scenario.steps.find(
+      (step) => step.connector === "stripe" && step.action === "refunds.create",
+    );
+    if (refundStep) {
+      await saveReadSnapshotCore(ctx, {
+        changeSetId,
+        ...SANDBOX_CAS_SNAPSHOT,
+        record: refundStep.before,
+        demoSessionId: args.demoSessionId,
+      });
+    }
+
     const opened = await finalizeDraftToOpenCore(ctx, {
       changeSetId,
       demoSessionId: args.demoSessionId,
@@ -79,7 +104,7 @@ export const seedScenario = mutation({
 
     return {
       changeSetId,
-      demoSessionId: args.demoSessionId,
+      demoSessionId: args.demoSessionId.trim(),
       scenario: args.scenario,
       status: opened.status,
       revision: opened.revision,

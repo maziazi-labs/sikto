@@ -523,6 +523,45 @@ const subscribeSandbox = (listener: () => void): (() => void) =>
 const getSandboxVersion = (): number => sandboxTransport.getVersion();
 const getServerSandboxVersion = (): number => 0;
 
+export interface ResolvedConvexSelection {
+  /** Change set id to fetch through `changeSets:getBundle`. */
+  bundleChangeSetId: string | undefined;
+  /** Change set id rendered from `sandboxStore` (wins over the Convex bundle). */
+  mirrorChangeSetId: string | undefined;
+}
+
+/**
+ * Pick the change set to show for a visitor.
+ *
+ * A selection that lives in `sandboxStore` (a fallback Revert/Recovery PR, or
+ * a mirrored Convex PR) must win even when it is not part of the Convex inbox
+ * list: those ids only exist locally. Otherwise the selection falls back to
+ * the first item of the visitor's Convex session. Mirror-only ids are never
+ * sent to `changeSets:getBundle`.
+ */
+export function resolveConvexSelection(
+  selectedChangeSetId: string | undefined,
+  convexChangeSetIds: readonly string[],
+): ResolvedConvexSelection {
+  if (selectedChangeSetId && sandboxStore.has(selectedChangeSetId)) {
+    return {
+      bundleChangeSetId: convexChangeSetIds.includes(selectedChangeSetId)
+        ? selectedChangeSetId
+        : undefined,
+      mirrorChangeSetId: selectedChangeSetId,
+    };
+  }
+  const changeSetId =
+    selectedChangeSetId && convexChangeSetIds.includes(selectedChangeSetId)
+      ? selectedChangeSetId
+      : convexChangeSetIds[0];
+  return {
+    bundleChangeSetId: changeSetId,
+    mirrorChangeSetId:
+      changeSetId && sandboxStore.has(changeSetId) ? changeSetId : undefined,
+  };
+}
+
 /**
  * Reactive Convex data + transport for one selected Business PR.
  *
@@ -556,27 +595,30 @@ export function useConvexSiktoData(
     | ConvexChangeSetDoc[]
     | undefined;
   const inboxItems = useMemo(() => (list ?? []).map(toInboxItem), [list]);
-  const effectiveChangeSetId =
-    selectedChangeSetId &&
-    inboxItems.some((item) => item.changeSetId === selectedChangeSetId)
-      ? selectedChangeSetId
-      : inboxItems[0]?.changeSetId;
-  const bundle = useQuery(
-    getBundleRef,
-    activeSessionId && effectiveChangeSetId
-      ? {
-          changeSetId: effectiveChangeSetId,
-          orgId: DEMO_ORG_ID,
-          demoSessionId: activeSessionId,
-        }
-      : "skip",
-  ) as ConvexBundleDoc | null | undefined;
-
+  const inboxIds = useMemo(
+    () => inboxItems.map((item) => item.changeSetId),
+    [inboxItems],
+  );
   const sandboxVersion = useSyncExternalStore(
     subscribeSandbox,
     getSandboxVersion,
     getServerSandboxVersion,
   );
+  const { bundleChangeSetId, mirrorChangeSetId } = useMemo(
+    () => resolveConvexSelection(selectedChangeSetId, inboxIds),
+    // `sandboxVersion` changes whenever the mirror store gains an entry.
+    [inboxIds, sandboxVersion, selectedChangeSetId],
+  );
+  const bundle = useQuery(
+    getBundleRef,
+    activeSessionId && bundleChangeSetId
+      ? {
+          changeSetId: bundleChangeSetId,
+          orgId: DEMO_ORG_ID,
+          demoSessionId: activeSessionId,
+        }
+      : "skip",
+  ) as ConvexBundleDoc | null | undefined;
 
   const transport = useMemo(
     () =>
@@ -595,10 +637,9 @@ export function useConvexSiktoData(
     [bundle, client, list, listArgs],
   );
 
-  const mirrorRecord =
-    effectiveChangeSetId && sandboxStore.has(effectiveChangeSetId)
-      ? sandboxTransport.getRecord(effectiveChangeSetId)
-      : undefined;
+  const mirrorRecord = mirrorChangeSetId
+    ? sandboxTransport.getRecord(mirrorChangeSetId)
+    : undefined;
 
   const items = useMemo(() => {
     if (!mirrorRecord) return inboxItems;
