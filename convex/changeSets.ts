@@ -1,12 +1,11 @@
 import { query, mutation } from "./_generated/server";
-import type { MutationCtx, QueryCtx } from "./_generated/server";
-import type { Doc, Id } from "./_generated/dataModel";
+import type { MutationCtx } from "./_generated/server";
+import type { Doc } from "./_generated/dataModel";
 import { v } from "convex/values";
 import { reversibilityTierValidator } from "./schema";
 import { stepSucceededElsewhereInChain } from "./recovery";
 import { recordAuditEvent } from "./lib/auditOps";
 import {
-  assertExternalSaasAllowed,
   assertActorCanAccessChangeSet,
   assertSandboxDemoControl,
   resolveActorContext,
@@ -14,11 +13,17 @@ import {
 } from "./lib/auth";
 import {
   assertCanOmit,
-  buildReadSnapshot,
-  computeChangeSetPlan,
+  authorizeChangeSet,
+  buildIdempotencyKey,
+  createDraftCore,
+  finalizeDraftToOpenCore,
+  loadChangeSetOrThrow,
+  loadSnapshots,
+  loadSteps,
   parseJsonField,
-  type PlanStepRecord,
-  type PreconditionSnapshotRecord,
+  planFor,
+  saveReadSnapshotCore,
+  stageStepCore,
 } from "./lib/changeSetOps";
 
 const approvalChannelValidator = v.union(
@@ -36,105 +41,6 @@ const targetEnvironmentValidator = v.union(
 );
 
 const EDIT_SIGNATURE_TTL_MS = 15 * 60 * 1000;
-
-function buildIdempotencyKey(
-  changeSetId: string,
-  stepKey: string,
-  revision: number,
-  attemptNonce: number
-): string {
-  return `sikto_${changeSetId}_${stepKey}_v${revision}_a${attemptNonce}`;
-}
-
-async function loadChangeSetOrThrow(
-  ctx: QueryCtx | MutationCtx,
-  changeSetId: Id<"changeSets">
-): Promise<Doc<"changeSets">> {
-  const changeSet = await ctx.db.get(changeSetId);
-  if (!changeSet) {
-    throw new Error(`Change set "${changeSetId}" was not found.`);
-  }
-  return changeSet;
-}
-
-async function authorizeChangeSet(
-  ctx: QueryCtx | MutationCtx,
-  changeSet: Doc<"changeSets">,
-  demoSessionId: string | undefined
-): Promise<ActorContext> {
-  const actor = await resolveActorContext(ctx, {
-    orgId: changeSet.orgId,
-    demoSessionId,
-  });
-  assertActorCanAccessChangeSet(actor, changeSet);
-  return actor;
-}
-
-async function loadSteps(
-  ctx: QueryCtx | MutationCtx,
-  changeSetId: Id<"changeSets">
-): Promise<Doc<"changeSetSteps">[]> {
-  return await ctx.db
-    .query("changeSetSteps")
-    .withIndex("by_changeSet_order", (q) =>
-      q.eq("changeSetId", changeSetId)
-    )
-    .collect();
-}
-
-async function loadSnapshots(
-  ctx: QueryCtx | MutationCtx,
-  changeSetId: Id<"changeSets">
-): Promise<Doc<"readSetSnapshots">[]> {
-  return await ctx.db
-    .query("readSetSnapshots")
-    .withIndex("by_changeSet", (q) => q.eq("changeSetId", changeSetId))
-    .collect();
-}
-
-function toPlanSteps(
-  steps: readonly Doc<"changeSetSteps">[]
-): PlanStepRecord[] {
-  return steps.map((step) => ({
-    stepKey: step.stepKey,
-    connector: step.connector,
-    manifestVersion: step.manifestVersion,
-    action: step.action,
-    reversibilityTier: step.reversibilityTier,
-    argsJson: step.argsJson,
-    dependsOnStepKeys: step.dependsOnStepKeys,
-    omitted: step.omitted,
-  }));
-}
-
-function toPreconditions(
-  snapshots: readonly Doc<"readSetSnapshots">[]
-): PreconditionSnapshotRecord[] {
-  return snapshots.map((snapshot) => ({
-    connector: snapshot.connector,
-    resourceType: snapshot.resourceType,
-    resourceId: snapshot.resourceId,
-    watchedFields: snapshot.watchedFields,
-    watchedValuesJson: snapshot.watchedValuesJson,
-    fieldHash: snapshot.fieldHash,
-  }));
-}
-
-function planFor(
-  changeSet: Doc<"changeSets">,
-  steps: readonly Doc<"changeSetSteps">[],
-  snapshots: readonly Doc<"readSetSnapshots">[],
-  revision: number
-) {
-  return computeChangeSetPlan({
-    orgId: changeSet.orgId,
-    changeSetId: changeSet._id,
-    revision,
-    targetEnvironment: changeSet.targetEnvironment,
-    steps: toPlanSteps(steps),
-    snapshots: toPreconditions(snapshots),
-  });
-}
 
 async function updateIdempotencyKeys(
   ctx: MutationCtx,
@@ -310,30 +216,7 @@ export const createDraft = mutation({
     demoSessionId: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
-    const actor = await resolveActorContext(ctx, {
-      orgId: args.orgId,
-      demoSessionId: args.demoSessionId,
-    });
-    assertExternalSaasAllowed(actor, false);
-
-    const sessionId =
-      actor.mode === "sandbox" && actor.demoSessionId
-        ? actor.demoSessionId
-        : args.sessionId;
-
-    return await ctx.db.insert("changeSets", {
-      orgId: actor.orgId,
-      kind: "NORMAL",
-      targetEnvironment: args.targetEnvironment,
-      title: args.title,
-      agentId: args.agentId,
-      sessionId,
-      status: "DRAFTING",
-      revision: 1,
-      planHash: args.planHash,
-      highestTier: args.highestTier,
-      createdAt: Date.now(),
-    });
+    return await createDraftCore(ctx, args);
   },
 });
 
@@ -355,56 +238,7 @@ export const stageStep = mutation({
     demoSessionId: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
-    const changeSet = await loadChangeSetOrThrow(ctx, args.changeSetId);
-    await authorizeChangeSet(ctx, changeSet, args.demoSessionId);
-    if (changeSet.status !== "DRAFTING") {
-      throw new Error(
-        `Steps can only be staged while the change set is DRAFTING (current: ${changeSet.status}).`
-      );
-    }
-    parseJsonField(args.argsJson, "argsJson");
-    if (args.beforeSnapshotJson !== undefined) {
-      parseJsonField(args.beforeSnapshotJson, "beforeSnapshotJson");
-    }
-    if (args.semanticDiffJson.trim().length === 0) {
-      throw new Error("semanticDiffJson is required.");
-    }
-
-    const steps = await loadSteps(ctx, args.changeSetId);
-    if (steps.some((step) => step.stepKey === args.stepKey)) {
-      throw new Error(
-        `Step "${args.stepKey}" is already staged in this change set.`
-      );
-    }
-
-    const nextOrderIndex =
-      args.orderIndex ??
-      steps.reduce((max, step) => Math.max(max, step.orderIndex), -1) + 1;
-    const attemptNonce = args.attemptNonce ?? 1;
-
-    return await ctx.db.insert("changeSetSteps", {
-      changeSetId: args.changeSetId,
-      stepKey: args.stepKey,
-      orderIndex: nextOrderIndex,
-      connector: args.connector,
-      manifestVersion: args.manifestVersion,
-      action: args.action,
-      reversibilityTier: args.reversibilityTier,
-      symbolicHandle: args.symbolicHandle,
-      argsJson: args.argsJson,
-      beforeSnapshotJson: args.beforeSnapshotJson,
-      semanticDiffJson: args.semanticDiffJson,
-      dependsOnStepKeys: args.dependsOnStepKeys,
-      omitted: false,
-      idempotencyKey: buildIdempotencyKey(
-        args.changeSetId,
-        args.stepKey,
-        changeSet.revision,
-        attemptNonce
-      ),
-      attemptNonce,
-      status: "STAGED",
-    });
+    return await stageStepCore(ctx, args);
   },
 });
 
@@ -420,44 +254,7 @@ export const saveReadSnapshot = mutation({
     demoSessionId: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
-    const changeSet = await loadChangeSetOrThrow(ctx, args.changeSetId);
-    await authorizeChangeSet(ctx, changeSet, args.demoSessionId);
-    if (changeSet.status !== "DRAFTING") {
-      throw new Error(
-        `Read snapshots can only be recorded while DRAFTING (current: ${changeSet.status}).`
-      );
-    }
-
-    const { watchedValuesJson, fieldHash } = buildReadSnapshot(
-      args.record,
-      args.watchedFields
-    );
-    const capturedAt = Date.now();
-
-    const existing = (await loadSnapshots(ctx, args.changeSetId)).find(
-      (snapshot) =>
-        snapshot.connector === args.connector &&
-        snapshot.resourceType === args.resourceType &&
-        snapshot.resourceId === args.resourceId
-    );
-
-    const snapshot = {
-      changeSetId: args.changeSetId,
-      connector: args.connector,
-      resourceType: args.resourceType,
-      resourceId: args.resourceId,
-      watchedFields: args.watchedFields,
-      watchedValuesJson,
-      fieldHash,
-      etagOrUpdatedAt: args.etagOrUpdatedAt,
-      capturedAt,
-    };
-
-    if (existing) {
-      await ctx.db.patch(existing._id, snapshot);
-      return existing._id;
-    }
-    return await ctx.db.insert("readSetSnapshots", snapshot);
+    return await saveReadSnapshotCore(ctx, args);
   },
 });
 
@@ -467,41 +264,7 @@ export const finalizeDraftToOpen = mutation({
     demoSessionId: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
-    const changeSet = await loadChangeSetOrThrow(ctx, args.changeSetId);
-    await authorizeChangeSet(ctx, changeSet, args.demoSessionId);
-    if (changeSet.status !== "DRAFTING") {
-      throw new Error(
-        `Only DRAFTING change sets can be finalized (current: ${changeSet.status}).`
-      );
-    }
-
-    const [steps, snapshots] = await Promise.all([
-      loadSteps(ctx, args.changeSetId),
-      loadSnapshots(ctx, args.changeSetId),
-    ]);
-    const plan = planFor(changeSet, steps, snapshots, changeSet.revision);
-    await ctx.db.patch(changeSet._id, {
-      status: "OPEN",
-      planHash: plan.planHash,
-      highestTier: plan.highestTier,
-    });
-    await recordAuditEvent(ctx, {
-      orgId: changeSet.orgId,
-      changeSetId: changeSet._id,
-      eventType: "STAGED",
-      payload: {
-        kind: changeSet.kind,
-        revision: changeSet.revision,
-        planHash: plan.planHash,
-        stepKeys: steps.map((step) => step.stepKey),
-      },
-    });
-    return {
-      changeSetId: changeSet._id,
-      status: "OPEN" as const,
-      revision: changeSet.revision,
-      planHash: plan.planHash,
-    };
+    return await finalizeDraftToOpenCore(ctx, args);
   },
 });
 
@@ -670,6 +433,144 @@ export const toggleOmitStep = mutation({
       revision,
       planHash: plan.planHash,
     };
+  },
+});
+
+/** Steps named by the 3-way conflict the CAS pre-flight stored. */
+function conflictingStepKeys(conflictJson: string | undefined): string[] {
+  if (conflictJson === undefined) return [];
+  const { entries = [] } = parseJsonField(conflictJson, "conflictJson") as {
+    entries?: Array<{ stepKey: string | null }>;
+  };
+  return entries.flatMap((entry) => entry.stepKey ?? []);
+}
+
+/** `stepKey` plus every active step that depends on it, in plan order. */
+function withActiveDependents(
+  steps: readonly Doc<"changeSetSteps">[],
+  stepKey: string
+): string[] {
+  const dropped = new Set([stepKey]);
+  for (let grew = true; grew; ) {
+    grew = false;
+    for (const step of steps) {
+      if (step.omitted || dropped.has(step.stepKey)) continue;
+      if (step.dependsOnStepKeys.some((key) => dropped.has(key))) {
+        dropped.add(step.stepKey);
+        grew = true;
+      }
+    }
+  }
+  return steps
+    .filter((step) => dropped.has(step.stepKey))
+    .map((step) => step.stepKey);
+}
+
+/**
+ * Reviewer resolution of a 3-way conflict.
+ *
+ *  - `DROP_STEP` omits the conflicting step and the steps that depend on it.
+ *    The PR returns to `OPEN` with a new `planHash`, so it needs a fresh
+ *    approval; any other drifted step conflicts again at the next merge.
+ *  - `RERUN_AGENT` rejects this PR: the plan was built on stale reads, so the
+ *    agent has to open a new one.
+ *
+ * Neither path lets the drifted plan through unchanged. Force Apply is not
+ * offered here.
+ */
+export const resolveConflict = mutation({
+  args: {
+    changeSetId: v.id("changeSets"),
+    resolution: v.union(v.literal("DROP_STEP"), v.literal("RERUN_AGENT")),
+    stepKey: v.optional(v.string()),
+    demoSessionId: v.optional(v.string()),
+  },
+  handler: async (ctx, args) => {
+    const changeSet = await loadChangeSetOrThrow(ctx, args.changeSetId);
+    const actor = await authorizeChangeSet(ctx, changeSet, args.demoSessionId);
+    if (changeSet.status !== "CONFLICT") {
+      throw new Error(
+        `Change set is not in CONFLICT (current: ${changeSet.status}).`
+      );
+    }
+
+    const finish = async (result: {
+      status: "OPEN" | "REJECTED";
+      revision: number;
+      planHash: string;
+      droppedStepKeys: string[];
+    }) => {
+      await recordAuditEvent(ctx, {
+        orgId: changeSet.orgId,
+        changeSetId: changeSet._id,
+        eventType: "CONFLICT_RESOLVED",
+        payload: {
+          resolution: args.resolution,
+          actorId: actor.actorId,
+          ...result,
+        },
+      });
+      return { changeSetId: changeSet._id, ...result };
+    };
+
+    if (args.resolution === "RERUN_AGENT") {
+      await ctx.db.patch(changeSet._id, { status: "REJECTED" });
+      return await finish({
+        status: "REJECTED",
+        revision: changeSet.revision,
+        planHash: changeSet.planHash,
+        droppedStepKeys: [],
+      });
+    }
+
+    const stepKey = args.stepKey;
+    if (
+      stepKey === undefined ||
+      !conflictingStepKeys(changeSet.conflictJson).includes(stepKey)
+    ) {
+      throw new Error(`Step "${stepKey ?? ""}" is not part of the conflict.`);
+    }
+
+    const steps = await loadSteps(ctx, args.changeSetId);
+    const droppedStepKeys = withActiveDependents(steps, stepKey);
+    const updatedSteps = steps.map((step) =>
+      droppedStepKeys.includes(step.stepKey) ? { ...step, omitted: true } : step
+    );
+    for (const step of steps) {
+      if (droppedStepKeys.includes(step.stepKey)) {
+        await ctx.db.patch(step._id, { omitted: true });
+      }
+    }
+
+    if (updatedSteps.every((step) => step.omitted)) {
+      await ctx.db.patch(changeSet._id, { status: "REJECTED" });
+      return await finish({
+        status: "REJECTED",
+        revision: changeSet.revision,
+        planHash: changeSet.planHash,
+        droppedStepKeys,
+      });
+    }
+
+    // The read-set snapshots stay: the CAS pre-flight skips those of omitted
+    // steps, and re-enabling a dropped step brings its check back.
+    const revision = changeSet.revision + 1;
+    const snapshots = await loadSnapshots(ctx, args.changeSetId);
+    const plan = planFor(changeSet, updatedSteps, snapshots, revision);
+    await updateIdempotencyKeys(ctx, updatedSteps, revision);
+    await ctx.db.patch(changeSet._id, {
+      status: "OPEN",
+      revision,
+      planHash: plan.planHash,
+      highestTier: plan.highestTier,
+      conflictJson: undefined,
+    });
+    return await finish({
+      status: "OPEN",
+      revision,
+      planHash: plan.planHash,
+      droppedStepKeys,
+    });
   },
 });
 

@@ -1,10 +1,10 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 import type { ReconcileDecision } from "@sikto/ui";
 
 import { runBillingAgent } from "../lib/agent-server";
 import { useConvexSiktoData } from "../lib/convex-transport";
-import { useSandboxSiktoData } from "../lib/use-sandbox";
+import { useDemoSessionId, useSandboxSiktoData } from "../lib/use-sandbox";
 import { HomeScreen, type HomeData, type RunAgentSummary } from "./home-screen";
 
 function summarizeRun(
@@ -125,9 +125,48 @@ function SandboxHome() {
 }
 
 function ConvexHome() {
+  const { demoSessionId, resetDemoSessionId } = useDemoSessionId();
   const [selectedId, setSelectedId] = useState<string | undefined>(undefined);
-  const data = useConvexSiktoData(selectedId);
+  const data = useConvexSiktoData(selectedId, demoSessionId || undefined);
   const record = data.record;
+  const seededRef = useRef<string | null>(null);
+  const [seedError, setSeedError] = useState<string | null>(null);
+
+  // First visit (or after "Reset sandbox"): seed the visitor's session with
+  // the double-billing scenario. The session is empty for a brand-new
+  // `demoSessionId`, so exactly one seed is issued per session. A failed seed
+  // is not retried automatically (no tight loop): the error stays visible
+  // until the visitor retries with "Reset sandbox".
+  useEffect(() => {
+    if (!demoSessionId) return;
+    if (data.loading) return;
+    if (data.items.length > 0) return;
+    if (seededRef.current === demoSessionId) return;
+    seededRef.current = demoSessionId;
+    setSeedError(null);
+    let cancelled = false;
+    void data.transport
+      .seedScenario(demoSessionId, "double-billing")
+      .then((changeSetId) => {
+        if (cancelled) return;
+        setSelectedId(changeSetId);
+      })
+      .catch((cause: unknown) => {
+        if (cancelled) return;
+        setSeedError(cause instanceof Error ? cause.message : String(cause));
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [data.loading, data.items.length, data.transport, demoSessionId]);
+
+  const resetSandbox = () => {
+    seededRef.current = null;
+    setSelectedId(undefined);
+    setSeedError(null);
+    resetDemoSessionId();
+  };
+
   const homeData = useMemo<HomeData>(
     () => ({
       items: data.items,
@@ -135,6 +174,8 @@ function ConvexHome() {
       editorSteps: data.editorSteps,
       simulatedDrift: data.simulatedDrift,
       simulatedFailureStepKey: data.simulatedFailureStepKey,
+      ...data.related,
+      ...(data.parentBundle ? { recoverySteps: data.parentBundle.steps } : {}),
       ...(record?.recoveryPr
         ? {
             recovery: {
@@ -159,66 +200,104 @@ function ConvexHome() {
   );
 
   const changeSetId = data.bundle?.changeSet.changeSetId;
+  // A Recovery PR is reconciled and reverted through the PR that failed.
+  const parentId = data.parentBundle?.changeSet.changeSetId ?? changeSetId;
+
+  const runAgent = async (): Promise<RunAgentSummary | void> => {
+    if (!demoSessionId) return;
+    const result = await runBillingAgent({
+      data: {
+        simulatedDrift: data.simulatedDrift,
+        simulatedFailureStepKey: data.simulatedFailureStepKey,
+        stageWithMastra: true,
+        demoSessionId,
+      },
+    });
+    if (!result.mastra?.changeSetId) return;
+    // The new Business PR arrives through the live Convex query; open it.
+    setSelectedId(result.mastra.changeSetId);
+    return summarizeRun(result);
+  };
 
   return (
-    <HomeScreen
-      transport={data.transport}
-      data={homeData}
-      actions={{
-        onSelect: setSelectedId,
-        onToggleDrift: async (enabled) => {
-          if (changeSetId) await data.transport.toggleDrift(changeSetId, enabled);
-        },
-        onToggleFailure: async (enabled) => {
-          if (changeSetId) {
-            await data.transport.toggleFailure(changeSetId, enabled ? "step_3" : null);
-          }
-        },
-        onMerge: async () => {
-          if (!changeSetId || !data.bundle) return;
-          let sentryEventId: string | undefined;
-          if (data.simulatedFailureStepKey) {
-            try {
-              const result = await runBillingAgent({
-                data: { simulatedFailureStepKey: data.simulatedFailureStepKey },
-              });
-              sentryEventId = result.sentryEventId;
-            } catch {
-              // Optional Sentry.
+    <>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="font-mono text-[11px] text-zinc-500">
+          Sandbox session: {demoSessionId || "…"}
+        </p>
+        <button
+          type="button"
+          onClick={resetSandbox}
+          className="rounded-md border border-zinc-300 bg-white px-3 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-50"
+        >
+          Reset sandbox
+        </button>
+      </div>
+      {seedError ? (
+        <p
+          role="alert"
+          className="rounded-lg border border-red-300 bg-red-50 px-3 py-2 text-xs text-red-800"
+        >
+          {seedError}
+        </p>
+      ) : null}
+      <HomeScreen
+        transport={data.transport}
+        data={homeData}
+        actions={{
+          onSelect: setSelectedId,
+          onToggleDrift: async (enabled) => {
+            if (changeSetId) await data.transport.toggleDrift(changeSetId, enabled);
+          },
+          onToggleFailure: async (enabled) => {
+            if (changeSetId) {
+              await data.transport.toggleFailure(changeSetId, enabled ? "step_3" : null);
             }
-          }
-          void sentryEventId;
-          await data.transport.approveAndLock(
-            changeSetId,
-            data.bundle.changeSet.planHash,
-            sentryEventId ? { sentryEventId } : {},
-          );
-        },
-        onRevert: () => {
-          if (!changeSetId) return;
-          const created = data.transport.materializeRevert(changeSetId);
-          setSelectedId(created.changeSet.changeSetId);
-        },
-        onRunAgent: async (): Promise<RunAgentSummary | void> => {
-          const result = await runBillingAgent({
-            data: {
-              simulatedDrift: data.simulatedDrift,
-              simulatedFailureStepKey: data.simulatedFailureStepKey,
-              stageWithMastra: true,
-            },
-          });
-          // The new Business PR arrives through the live Convex query; open it.
-          if (result.mastra?.changeSetId) setSelectedId(result.mastra.changeSetId);
-          return summarizeRun(result);
-        },
-        onReconcile: async (stepKey: string, decision: ReconcileDecision) => {
-          if (changeSetId) {
-            await data.transport.reconcileStep(changeSetId, stepKey, decision);
-          }
-        },
-        onOpenRecovery: setSelectedId,
-      }}
-    />
+          },
+          onMerge: async () => {
+            if (!changeSetId || !data.bundle) return;
+            let sentryEventId: string | undefined;
+            if (data.simulatedFailureStepKey) {
+              try {
+                const result = await runBillingAgent({
+                  data: {
+                    simulatedFailureStepKey: data.simulatedFailureStepKey,
+                    ...(demoSessionId ? { demoSessionId } : {}),
+                  },
+                });
+                sentryEventId = result.sentryEventId;
+              } catch {
+                // Optional Sentry.
+              }
+            }
+            void sentryEventId;
+            await data.transport.approveAndLock(
+              changeSetId,
+              data.bundle.changeSet.planHash,
+              sentryEventId ? { sentryEventId } : {},
+            );
+          },
+          onRevert: async () => {
+            if (parentId) setSelectedId(await data.transport.createRevertPr(parentId));
+          },
+          onRunAgent: runAgent,
+          onRerunAgent: async (stepKey) => {
+            if (!changeSetId) return;
+            // Open the fresh PR first: if the run fails, the old one is kept.
+            if (data.bundle?.changeSet.kind === "NORMAL" && !(await runAgent())) {
+              throw new Error("The agent opened no new PR; this one was kept.");
+            }
+            await data.transport.resolveConflict(changeSetId, stepKey, "RERUN_AGENT");
+          },
+          onReconcile: async (stepKey: string, decision: ReconcileDecision) => {
+            if (parentId) {
+              await data.transport.reconcileStep(parentId, stepKey, decision);
+            }
+          },
+          onOpenRecovery: setSelectedId,
+        }}
+      />
+    </>
   );
 }
 

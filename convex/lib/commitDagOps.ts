@@ -274,6 +274,27 @@ function findStepForSnapshot(
   );
 }
 
+/** True when `value` is, or contains as a whole value, the string `id`. */
+function containsId(value: unknown, id: string): boolean {
+  if (typeof value === "object" && value !== null) {
+    return Object.values(value).some((item) => containsId(item, id));
+  }
+  return value === id;
+}
+
+/** True when every step that names the snapshot's resource was omitted. */
+function belongsToOmittedSteps(
+  snapshot: PlanCapableSnapshot,
+  steps: readonly PlanCapableStep[],
+): boolean {
+  const users = steps.filter(
+    (step) =>
+      step.connector === snapshot.connector &&
+      containsId(parseJsonObject(step.argsJson), snapshot.resourceId),
+  );
+  return users.length > 0 && users.every((step) => step.omitted);
+}
+
 function plannedValueForField(
   field: string,
   stepArgs: Record<string, unknown> | undefined,
@@ -327,8 +348,12 @@ export function checkCasPreflight(
   input: CasPreflightInput,
 ): CasPreflightResult {
   const entries: ConflictEntry[] = [];
+  // Drift on a resource only omitted steps use cannot break this commit.
+  const snapshots = input.snapshots.filter(
+    (snapshot) => !belongsToOmittedSteps(snapshot, input.steps),
+  );
 
-  for (const snapshot of input.snapshots) {
+  for (const snapshot of snapshots) {
     const snapshotValues = parseJsonObject(snapshot.watchedValuesJson) ?? {};
     const matchingStep = findStepForSnapshot(snapshot, input.steps);
     const stepArgs = matchingStep
@@ -395,7 +420,9 @@ export function checkCasPreflight(
   }
 
   return {
-    drifted: input.simulatedDrift || entries.length > 0,
+    drifted:
+      entries.length > 0 ||
+      (input.simulatedDrift && input.snapshots.length === 0),
     entries,
     conflictJson: JSON.stringify({ entries }),
   };

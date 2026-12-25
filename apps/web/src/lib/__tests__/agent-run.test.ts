@@ -42,6 +42,7 @@ describe("runMastraBillingAgent (mock model, no OPENAI_API_KEY)", () => {
     });
     expect(calls.map((c) => c.fn)).toEqual([
       "createDraft",
+      "saveReadSnapshot",
       "stageStep",
       "stageStep",
       "stageStep",
@@ -58,6 +59,8 @@ describe("runMastraBillingAgent (mock model, no OPENAI_API_KEY)", () => {
     const draft = calls[0]?.args;
     expect(draft).toMatchObject({
       orgId: "demo-org",
+      // The drift and failure controls only accept the sandbox environment.
+      targetEnvironment: "sandbox",
       sessionId: "visitor-9",
       demoSessionId: "visitor-9",
       highestTier: "IRREVERSIBLE_OUTBOX",
@@ -72,6 +75,50 @@ describe("runMastraBillingAgent (mock model, no OPENAI_API_KEY)", () => {
       expect(typeof step.symbolicHandle).toBe("string");
       expect(() => JSON.parse(step.argsJson as string)).not.toThrow();
       expect(() => JSON.parse(step.semanticDiffJson as string)).not.toThrow();
+    }
+  });
+
+  it("records the charge read the refund depends on, so drift can conflict", async () => {
+    const { api, calls } = fakeApi();
+
+    await runMastraBillingAgent({}, {}, api);
+
+    const reads = calls.filter((c) => c.fn === "saveReadSnapshot").map((c) => c.args);
+    expect(reads).toHaveLength(1);
+    expect(reads[0]).toMatchObject({
+      connector: "stripe",
+      resourceType: "charge",
+      resourceId: "ch_456",
+      watchedFields: ["charge.amount_refunded"],
+      record: { charge: { id: "ch_456", amount_refunded: 0 } },
+    });
+  });
+
+  it("records the prior state of the steps a Revert PR has to restore", async () => {
+    const { api, calls } = fakeApi();
+
+    await runMastraBillingAgent({}, {}, api);
+
+    const before = calls
+      .filter((c) => c.fn === "stageStep")
+      .map((c) => JSON.parse((c.args.beforeSnapshotJson as string | undefined) ?? "null"));
+    expect(before[0]).toMatchObject({ id: "sub_acme_pro" });
+    expect(before[1]).toMatchObject({ id: "SUP-412", stateId: "state_in_progress" });
+  });
+
+  it("invents no prior state for a resource the simulator does not know", async () => {
+    const { api, calls } = fakeApi();
+    const base = (await runMastraBillingAgent({}, {})).changeSet;
+    const steps = base.steps.map((step) => ({
+      ...step,
+      args: { ...step.args, subscription: "sub_x", charge: "ch_x", id: "ID-x" },
+    }));
+
+    await pushChangeSetToConvex(api, { ...base, steps });
+
+    expect(calls.map((c) => c.fn)).not.toContain("saveReadSnapshot");
+    for (const call of calls.filter((c) => c.fn === "stageStep")) {
+      expect(call.args.beforeSnapshotJson).toBeUndefined();
     }
   });
 

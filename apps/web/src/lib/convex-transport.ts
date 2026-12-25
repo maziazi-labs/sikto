@@ -40,7 +40,6 @@ import type {
 import { sandboxStore, sandboxTransport } from "./sandbox-store";
 import type { SandboxChangeSet, SandboxStep } from "./sandbox-store";
 
-const DEMO_SESSION_ID = "demo-session";
 const DEMO_ORG_ID = "demo-org";
 
 interface ConvexChangeSetDoc {
@@ -167,6 +166,52 @@ const approveAndLockRef = makeFunctionReference<
   unknown
 >("commitDagState:approveAndLock");
 
+const seedScenarioRef = makeFunctionReference<
+  "mutation",
+  { demoSessionId: string; scenario: "double-billing" },
+  { changeSetId: string }
+>("sandbox:seedScenario");
+
+const resolveConflictRef = makeFunctionReference<
+  "mutation",
+  {
+    changeSetId: string;
+    resolution: "DROP_STEP" | "RERUN_AGENT";
+    stepKey?: string;
+    demoSessionId?: string;
+  },
+  unknown
+>("changeSets:resolveConflict");
+
+const reconcileStepRef = makeFunctionReference<
+  "mutation",
+  {
+    changeSetId: string;
+    stepKey: string;
+    action:
+      | "RUN_RECONCILE_CHECK"
+      | "CONFIRM_ALREADY_APPLIED"
+      | "CONFIRM_NOT_APPLIED_RETRY"
+      | "SKIP_STEP";
+    demoSessionId?: string;
+  },
+  unknown
+>("recovery:reconcileStep");
+
+const synthesizeRevertPrRef = makeFunctionReference<
+  "mutation",
+  { changeSetId: string; demoSessionId?: string },
+  { revertChangeSetId: string }
+>("recovery:synthesizeRevertPr");
+
+/** UI decision to `recovery:reconcileStep` action. */
+const RECONCILE_ACTION = {
+  RECONCILE_CHECK: "RUN_RECONCILE_CHECK",
+  CONFIRM_ALREADY_APPLIED: "CONFIRM_ALREADY_APPLIED",
+  CONFIRM_NOT_APPLIED: "CONFIRM_NOT_APPLIED_RETRY",
+  SKIP_STEP: "SKIP_STEP",
+} as const satisfies Record<ReconcileDecision, string>;
+
 function parseJson<T>(text: string | undefined, fallback: T): T {
   if (!text) return fallback;
   try {
@@ -216,8 +261,23 @@ function toDagStep(step: ConvexStepDoc): DagStep {
   };
 }
 
+/**
+ * Convex stores a step's diff as field entries or, for steps without them
+ * (Revert PRs), as `{ summary }`.
+ */
+function readStepDiff(step: ConvexStepDoc): SemanticDiffEntry[] {
+  const stored = parseJson<SemanticDiffEntry[] | { summary?: unknown } | null>(
+    step.semanticDiffJson,
+    null,
+  );
+  if (Array.isArray(stored)) return stored;
+  return typeof stored?.summary === "string"
+    ? [{ path: "summary", after: stored.summary }]
+    : [];
+}
+
 function toDiff(step: ConvexStepDoc): SemanticDiffEntry[] {
-  return parseJson<SemanticDiffEntry[]>(step.semanticDiffJson, []).map(
+  return readStepDiff(step).map(
     (entry) => ({ ...entry, path: `${step.stepKey}.${entry.path}` }),
   );
 }
@@ -225,6 +285,7 @@ function toDiff(step: ConvexStepDoc): SemanticDiffEntry[] {
 function toConflictRows(doc: ConvexChangeSetDoc): ConflictRow[] {
   const parsed = parseJson<{
     entries?: Array<{
+      stepKey?: string | null;
       field: string;
       snapshotValue?: unknown;
       productionValue?: unknown;
@@ -232,6 +293,7 @@ function toConflictRows(doc: ConvexChangeSetDoc): ConflictRow[] {
     }>;
   }>(doc.conflictJson, {});
   return (parsed.entries ?? []).map((entry) => ({
+    ...(entry.stepKey ? { stepKey: entry.stepKey } : {}),
     field: entry.field,
     snapshotAgentValue: String(entry.snapshotValue ?? "∅"),
     productionValue: String(entry.productionValue ?? "∅"),
@@ -267,15 +329,15 @@ function toSandboxStep(step: ConvexStepDoc): SandboxStep {
     args: parseJson<Record<string, unknown>>(step.argsJson, {}),
     before: {},
     after: {},
-    diff: parseJson<SemanticDiffEntry[]>(step.semanticDiffJson, []),
+    diff: readStepDiff(step),
     manifestVersion: step.manifestVersion,
     omitted: step.omitted,
   };
 }
 
 /**
- * Mirror a Convex bundle into the deterministic sandbox shape so commit,
- * recovery, and revert keep working before PR #27/#7 land on `main`.
+ * Mirror a Convex bundle into the deterministic sandbox shape. Only used when
+ * the deployment has no commit engine; see `ConvexTransport.approveAndLock`.
  */
 function toSandboxRecord(bundle: ConvexBundleDoc): SandboxChangeSet {
   const changeSet = bundle.changeSet;
@@ -340,6 +402,22 @@ export class ConvexTransport implements SiktoTransport {
       .map(toInboxItem);
   }
 
+  /**
+   * Seed this visitor's sandbox session with a scenario and return the new
+   * change set id. `sandbox:seedScenario` is the public Sandbox Mode entry
+   * point; every later edit/approve/commit goes through Convex mutations too.
+   */
+  async seedScenario(
+    demoSessionId: string,
+    scenario: "double-billing" = "double-billing",
+  ): Promise<string> {
+    const result = await this.runtime.invokeMutation(seedScenarioRef, {
+      demoSessionId,
+      scenario,
+    });
+    return (result as { changeSetId: string }).changeSetId;
+  }
+
   async getChangeSet(changeSetId: string): Promise<ChangeSetBundle> {
     const bundle = this.runtime.bundle;
     if (!bundle || bundle.changeSet._id !== changeSetId) {
@@ -395,12 +473,19 @@ export class ConvexTransport implements SiktoTransport {
     stepKey: string,
     resolution: ConflictResolution,
   ): Promise<void> {
-    if (resolution === "DROP_STEP") {
-      await this.updateStepArgs(changeSetId, stepKey, { omitted: true });
+    if (sandboxStore.has(changeSetId)) {
+      await sandboxTransport.resolveConflict(changeSetId, stepKey, resolution);
       return;
     }
-    this.ensureMirror(changeSetId);
-    await sandboxTransport.resolveConflict(changeSetId, stepKey, resolution);
+    if (resolution === "FORCE_APPLY") {
+      throw new Error("Force Apply is not available in Sandbox Mode.");
+    }
+    await this.runtime.invokeMutation(resolveConflictRef, {
+      changeSetId,
+      resolution,
+      ...(resolution === "DROP_STEP" ? { stepKey } : {}),
+      demoSessionId: this.listArgs.demoSessionId,
+    });
   }
 
   async reconcileStep(
@@ -408,10 +493,16 @@ export class ConvexTransport implements SiktoTransport {
     stepKey: string,
     decision: ReconcileDecision,
   ): Promise<void> {
-    // Recovery reconciliation ships with PR #7. Until then keep the demo
-    // interactive by delegating to the deterministic sandbox store.
-    this.ensureMirror(changeSetId);
-    await sandboxTransport.reconcileStep(changeSetId, stepKey, decision);
+    if (sandboxStore.has(changeSetId)) {
+      await sandboxTransport.reconcileStep(changeSetId, stepKey, decision);
+      return;
+    }
+    await this.runtime.invokeMutation(reconcileStepRef, {
+      changeSetId,
+      stepKey,
+      action: RECONCILE_ACTION[decision],
+      demoSessionId: this.listArgs.demoSessionId,
+    });
   }
 
   async approveAndLock(
@@ -427,8 +518,8 @@ export class ConvexTransport implements SiktoTransport {
         demoSessionId: this.listArgs.demoSessionId,
       });
     } catch (error) {
-      // PR #27 may not be deployed yet: run the deterministic commit locally
-      // so the inbox still shows the conflict/failure/revert flows.
+      // A deployment without the commit engine: run the deterministic commit
+      // locally so the inbox still shows the conflict/failure/revert flows.
       const message = error instanceof Error ? error.message : String(error);
       if (/not found|Could not find public function/i.test(message)) {
         this.ensureMirror(changeSetId);
@@ -467,6 +558,18 @@ export class ConvexTransport implements SiktoTransport {
     });
   }
 
+  /** Stage a Revert PR and return its change set id. */
+  async createRevertPr(changeSetId: string): Promise<string> {
+    if (sandboxStore.has(changeSetId)) {
+      return this.materializeRevert(changeSetId).changeSet.changeSetId;
+    }
+    const result = await this.runtime.invokeMutation(synthesizeRevertPrRef, {
+      changeSetId,
+      demoSessionId: this.listArgs.demoSessionId,
+    });
+    return (result as { revertChangeSetId: string }).revertChangeSetId;
+  }
+
   materializeRevert(changeSetId: string): ChangeSetBundle {
     this.ensureMirror(changeSetId);
     return sandboxTransport.materializeRevert(changeSetId);
@@ -479,10 +582,65 @@ export class ConvexTransport implements SiktoTransport {
   }
 }
 
+export interface RelatedPrs {
+  recovery?: {
+    changeSetId: string;
+    title: string;
+    failedStepKey: string;
+    /** Empty when no Sentry event was captured. */
+    sentryEventId: string;
+  };
+  revert?: { changeSetId: string; title: string; planHash: string };
+}
+
+/** The Recovery and Revert PRs Convex opened for `bundle`, newest first. */
+export function findRelatedPrs(
+  items: readonly PrInboxItem[],
+  bundle: ChangeSetBundle | undefined,
+): RelatedPrs {
+  if (!bundle) return {};
+  const child = (kind: PrInboxItem["kind"]) =>
+    items.find(
+      (item) =>
+        item.kind === kind &&
+        item.status !== "REJECTED" &&
+        item.parentChangeSetId === bundle.changeSet.changeSetId,
+    );
+  const recovery = child("RECOVERY");
+  const revert = child("REVERT");
+  const failed = bundle.steps.find(
+    (step) => step.status === "FAILED" || step.status === "AMBIGUOUS",
+  );
+  return {
+    ...(recovery && failed
+      ? {
+          recovery: {
+            changeSetId: recovery.changeSetId,
+            title: recovery.title,
+            failedStepKey: failed.stepKey,
+            sentryEventId: failed.sentryEventId ?? "",
+          },
+        }
+      : {}),
+    ...(revert
+      ? {
+          revert: {
+            changeSetId: revert.changeSetId,
+            title: revert.title,
+            planHash: revert.planHash,
+          },
+        }
+      : {}),
+  };
+}
+
 export interface ConvexSiktoData {
   transport: ConvexTransport;
   items: PrInboxItem[];
   bundle: ChangeSetBundle | undefined;
+  /** Convex parent of the selected Recovery PR: it holds the failed steps. */
+  parentBundle: ChangeSetBundle | undefined;
+  related: RelatedPrs;
   record: SandboxChangeSet | undefined;
   editorSteps: Array<{
     stepKey: string;
@@ -502,45 +660,120 @@ const subscribeSandbox = (listener: () => void): (() => void) =>
 const getSandboxVersion = (): number => sandboxTransport.getVersion();
 const getServerSandboxVersion = (): number => 0;
 
+export interface ResolvedConvexSelection {
+  /** Change set id to fetch through `changeSets:getBundle`. */
+  bundleChangeSetId: string | undefined;
+  /** Change set id rendered from `sandboxStore` (wins over the Convex bundle). */
+  mirrorChangeSetId: string | undefined;
+}
+
+/**
+ * Pick the change set to show for a visitor.
+ *
+ * A selection that lives in `sandboxStore` (a fallback Revert/Recovery PR, or
+ * a mirrored Convex PR) must win even when it is not part of the Convex inbox
+ * list: those ids only exist locally. Otherwise the selection falls back to
+ * the first item of the visitor's Convex session. Mirror-only ids are never
+ * sent to `changeSets:getBundle`.
+ */
+export function resolveConvexSelection(
+  selectedChangeSetId: string | undefined,
+  convexChangeSetIds: readonly string[],
+): ResolvedConvexSelection {
+  if (selectedChangeSetId && sandboxStore.has(selectedChangeSetId)) {
+    return {
+      bundleChangeSetId: convexChangeSetIds.includes(selectedChangeSetId)
+        ? selectedChangeSetId
+        : undefined,
+      mirrorChangeSetId: selectedChangeSetId,
+    };
+  }
+  const changeSetId =
+    selectedChangeSetId && convexChangeSetIds.includes(selectedChangeSetId)
+      ? selectedChangeSetId
+      : convexChangeSetIds[0];
+  return {
+    bundleChangeSetId: changeSetId,
+    mirrorChangeSetId:
+      changeSetId && sandboxStore.has(changeSetId) ? changeSetId : undefined,
+  };
+}
+
 /**
  * Reactive Convex data + transport for one selected Business PR.
  *
  * Both queries are `useQuery` subscriptions, so the returned items/bundle
  * change as the commit DAG executes. `selectedChangeSetId` may be empty while
- * the inbox is loading. Once a fallback commit/recovery/revert mirrors the
- * change set into `sandboxStore`, that mirror wins so the local state renders.
+ * the inbox is loading; the first change set of the visitor's session is then
+ * selected automatically. Both queries are skipped until the visitor's
+ * `demoSessionId` is known, so no request can ever leave the browser without
+ * the session that scopes it. Once a fallback commit/recovery/revert mirrors
+ * the change set into `sandboxStore`, that mirror wins so the local state
+ * renders.
  */
 export function useConvexSiktoData(
   selectedChangeSetId: string | undefined,
-  sessionId: string = DEMO_SESSION_ID,
+  sessionId: string | undefined,
 ): ConvexSiktoData {
   const client = useConvex();
+  const activeSessionId =
+    typeof sessionId === "string" && sessionId.trim().length > 0
+      ? sessionId
+      : undefined;
   const listArgs = useMemo<ListArgs>(
     () => ({
-      sessionId,
+      sessionId: activeSessionId ?? "",
       orgId: DEMO_ORG_ID,
-      demoSessionId: sessionId,
+      ...(activeSessionId ? { demoSessionId: activeSessionId } : {}),
     }),
-    [sessionId],
+    [activeSessionId],
   );
-  const list = useQuery(listBySessionRef, listArgs) as
+  const list = useQuery(listBySessionRef, activeSessionId ? listArgs : "skip") as
     | ConvexChangeSetDoc[]
     | undefined;
-  const bundle = useQuery(
-    getBundleRef,
-    selectedChangeSetId
-      ? {
-          changeSetId: selectedChangeSetId,
-          orgId: DEMO_ORG_ID,
-          demoSessionId: sessionId,
-        }
-      : "skip",
-  ) as ConvexBundleDoc | null | undefined;
-
+  const inboxItems = useMemo(() => (list ?? []).map(toInboxItem), [list]);
+  const inboxIds = useMemo(
+    () => inboxItems.map((item) => item.changeSetId),
+    [inboxItems],
+  );
   const sandboxVersion = useSyncExternalStore(
     subscribeSandbox,
     getSandboxVersion,
     getServerSandboxVersion,
+  );
+  const { bundleChangeSetId, mirrorChangeSetId } = useMemo(
+    () => resolveConvexSelection(selectedChangeSetId, inboxIds),
+    // `sandboxVersion` changes whenever the mirror store gains an entry.
+    [inboxIds, sandboxVersion, selectedChangeSetId],
+  );
+  const bundle = useQuery(
+    getBundleRef,
+    activeSessionId && bundleChangeSetId
+      ? {
+          changeSetId: bundleChangeSetId,
+          orgId: DEMO_ORG_ID,
+          demoSessionId: activeSessionId,
+        }
+      : "skip",
+  ) as ConvexBundleDoc | null | undefined;
+
+  const parentChangeSetId =
+    bundle?.changeSet.kind === "RECOVERY"
+      ? bundle.changeSet.parentChangeSetId
+      : undefined;
+  const parent = useQuery(
+    getBundleRef,
+    activeSessionId && parentChangeSetId
+      ? {
+          changeSetId: parentChangeSetId,
+          orgId: DEMO_ORG_ID,
+          demoSessionId: activeSessionId,
+        }
+      : "skip",
+  ) as ConvexBundleDoc | null | undefined;
+  const parentBundle = useMemo(
+    () => (parent ? toBundle(parent) : undefined),
+    [parent],
   );
 
   const transport = useMemo(
@@ -560,15 +793,13 @@ export function useConvexSiktoData(
     [bundle, client, list, listArgs],
   );
 
-  const mirrorRecord =
-    selectedChangeSetId && sandboxStore.has(selectedChangeSetId)
-      ? sandboxTransport.getRecord(selectedChangeSetId)
-      : undefined;
+  const mirrorRecord = mirrorChangeSetId
+    ? sandboxTransport.getRecord(mirrorChangeSetId)
+    : undefined;
 
   const items = useMemo(() => {
-    const convexItems = (list ?? []).map(toInboxItem);
-    if (!mirrorRecord) return convexItems;
-    const known = new Set(convexItems.map((item) => item.changeSetId));
+    if (!mirrorRecord) return inboxItems;
+    const known = new Set(inboxItems.map((item) => item.changeSetId));
     const relatedIds = new Set<string>([
       mirrorRecord.changeSetId,
       `${mirrorRecord.changeSetId}_recovery`,
@@ -579,8 +810,8 @@ export function useConvexSiktoData(
       .filter(
         (item) => relatedIds.has(item.changeSetId) && !known.has(item.changeSetId),
       );
-    return extras.length ? [...convexItems, ...extras] : convexItems;
-  }, [list, mirrorRecord, sandboxVersion]);
+    return extras.length ? [...inboxItems, ...extras] : inboxItems;
+  }, [inboxItems, mirrorRecord, sandboxVersion]);
 
   const mappedBundle = useMemo(
     () => (bundle ? toBundle(bundle) : undefined),
@@ -589,6 +820,11 @@ export function useConvexSiktoData(
   const resolvedBundle = mirrorRecord
     ? sandboxTransport.getSync(mirrorRecord.changeSetId)
     : mappedBundle;
+
+  const related = useMemo(
+    () => (mirrorRecord ? {} : findRelatedPrs(inboxItems, mappedBundle)),
+    [inboxItems, mappedBundle, mirrorRecord],
+  );
 
   const editorSteps = useMemo(() => {
     if (mirrorRecord) {
@@ -613,6 +849,8 @@ export function useConvexSiktoData(
     transport,
     items,
     bundle: resolvedBundle,
+    parentBundle: mirrorRecord ? undefined : parentBundle,
+    related,
     record: mirrorRecord,
     editorSteps,
     simulatedDrift:

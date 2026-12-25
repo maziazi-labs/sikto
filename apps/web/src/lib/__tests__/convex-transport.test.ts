@@ -1,6 +1,13 @@
+import { getFunctionName } from "convex/server";
 import { describe, expect, it } from "vitest";
+import type { ChangeSetBundle, PrInboxItem } from "@sikto/ui";
 
-import { ConvexTransport, type ConvexTransportRuntime } from "../convex-transport";
+import {
+  ConvexTransport,
+  findRelatedPrs,
+  resolveConvexSelection,
+  type ConvexTransportRuntime,
+} from "../convex-transport";
 import { sandboxStore, sandboxTransport } from "../sandbox-store";
 
 const SEED_ID = "cs_double_billing_demo";
@@ -117,5 +124,174 @@ describe("ConvexTransport sandbox fallback for missing PR #27/#7 mutations", () 
     const revert = transport.materializeRevert(id);
     expect(revert.changeSet.kind).toBe("REVERT");
     expect(sandboxStore.has(revert.changeSet.changeSetId)).toBe(true);
+  });
+});
+
+describe("resolveConvexSelection keeps mirror-only PRs selectable", () => {
+  it("keeps a mirror-only Recovery PR selected without querying Convex for it", async () => {
+    const id = "conv_mirror_recovery_1";
+    const transport = transportFor(id, { simulatedFailureStepKey: "step_3" });
+    await transport.approveAndLock(id, seedRecord().planHash);
+    const recoveryId = `${id}_recovery`;
+    expect(sandboxStore.has(recoveryId)).toBe(true);
+
+    expect(resolveConvexSelection(recoveryId, [id])).toEqual({
+      bundleChangeSetId: undefined,
+      mirrorChangeSetId: recoveryId,
+    });
+  });
+
+  it("keeps a mirror-only Revert PR selected without querying Convex for it", async () => {
+    const id = "conv_mirror_revert_1";
+    const transport = transportFor(id);
+    await transport.approveAndLock(id, seedRecord().planHash);
+    const revertId = transport.materializeRevert(id).changeSet.changeSetId;
+    expect(sandboxStore.has(revertId)).toBe(true);
+
+    expect(resolveConvexSelection(revertId, [id])).toEqual({
+      bundleChangeSetId: undefined,
+      mirrorChangeSetId: revertId,
+    });
+  });
+
+  it("falls back to the first Convex inbox item for a stale selection", () => {
+    expect(resolveConvexSelection("cs_missing", ["cs_convex_1"])).toEqual({
+      bundleChangeSetId: "cs_convex_1",
+      mirrorChangeSetId: undefined,
+    });
+  });
+});
+
+describe("ConvexTransport sends review actions to Convex", () => {
+  function recordingTransport(result: unknown = {}) {
+    const calls: Array<{ name: string; args: Record<string, unknown> }> = [];
+    const bundle = convexBundle("conv_live_1");
+    const transport = new ConvexTransport(
+      {
+        list: [bundle.changeSet],
+        bundle,
+        invokeMutation: async (ref, args) => {
+          calls.push({ name: getFunctionName(ref as never), args });
+          return result;
+        },
+      },
+      { sessionId: "visitor-1", orgId: "demo-org", demoSessionId: "visitor-1" },
+    );
+    return { transport, calls };
+  }
+
+  it("resolves a conflict with changeSets:resolveConflict", async () => {
+    const { transport, calls } = recordingTransport();
+    await transport.resolveConflict("conv_live_1", "step_3", "DROP_STEP");
+    await transport.resolveConflict("conv_live_1", "step_3", "RERUN_AGENT");
+    expect(calls).toEqual([
+      {
+        name: "changeSets:resolveConflict",
+        args: {
+          changeSetId: "conv_live_1",
+          resolution: "DROP_STEP",
+          stepKey: "step_3",
+          demoSessionId: "visitor-1",
+        },
+      },
+      {
+        name: "changeSets:resolveConflict",
+        args: {
+          changeSetId: "conv_live_1",
+          resolution: "RERUN_AGENT",
+          demoSessionId: "visitor-1",
+        },
+      },
+    ]);
+    await expect(
+      transport.resolveConflict("conv_live_1", "step_3", "FORCE_APPLY"),
+    ).rejects.toThrow(/not available in Sandbox Mode/);
+    expect(sandboxStore.has("conv_live_1")).toBe(false);
+  });
+
+  it.each([
+    ["RECONCILE_CHECK", "RUN_RECONCILE_CHECK"],
+    ["CONFIRM_ALREADY_APPLIED", "CONFIRM_ALREADY_APPLIED"],
+    ["CONFIRM_NOT_APPLIED", "CONFIRM_NOT_APPLIED_RETRY"],
+    ["SKIP_STEP", "SKIP_STEP"],
+  ] as const)("reconciles %s as %s", async (decision, action) => {
+    const { transport, calls } = recordingTransport();
+    await transport.reconcileStep("conv_live_1", "step_3", decision);
+    expect(calls).toEqual([
+      {
+        name: "recovery:reconcileStep",
+        args: {
+          changeSetId: "conv_live_1",
+          stepKey: "step_3",
+          action,
+          demoSessionId: "visitor-1",
+        },
+      },
+    ]);
+  });
+
+  it("creates a Revert PR with recovery:synthesizeRevertPr", async () => {
+    const { transport, calls } = recordingTransport({
+      revertChangeSetId: "conv_revert_1",
+    });
+    await expect(transport.createRevertPr("conv_live_1")).resolves.toBe("conv_revert_1");
+    expect(calls.map((call) => call.name)).toEqual(["recovery:synthesizeRevertPr"]);
+  });
+});
+
+describe("ConvexTransport.getChangeSet", () => {
+  it.each([
+    [{ summary: "Revert step_1" }, [{ path: "step_1.summary", after: "Revert step_1" }]],
+    [{}, []],
+    [null, []],
+  ])("renders a step diff stored as %j", async (stored, expected) => {
+    const bundle = convexBundle("conv_diff_1");
+    bundle.steps = [{ ...bundle.steps[0]!, semanticDiffJson: JSON.stringify(stored) }];
+    const transport = new ConvexTransport(missingCommitRuntime(bundle), {
+      sessionId: "visitor-1",
+    });
+    expect((await transport.getChangeSet("conv_diff_1")).diff).toEqual(expected);
+  });
+});
+
+describe("findRelatedPrs", () => {
+  const bundle = {
+    changeSet: { changeSetId: "cs_parent" },
+    steps: [
+      { stepKey: "step_1", status: "SUCCEEDED" },
+      { stepKey: "step_3", status: "FAILED", sentryEventId: "event-1" },
+    ],
+  } as ChangeSetBundle;
+  const item = (overrides: Partial<PrInboxItem>) =>
+    ({
+      changeSetId: "cs_child",
+      title: "Child",
+      status: "OPEN",
+      planHash: "hash",
+      parentChangeSetId: "cs_parent",
+      ...overrides,
+    }) as PrInboxItem;
+
+  it("links the live Recovery and Revert PRs of the selected change set", () => {
+    const related = findRelatedPrs(
+      [
+        item({ changeSetId: "cs_rejected", kind: "RECOVERY", status: "REJECTED" }),
+        item({ changeSetId: "cs_other", kind: "RECOVERY", parentChangeSetId: "cs_x" }),
+        item({ changeSetId: "cs_recovery", kind: "RECOVERY" }),
+        item({ changeSetId: "cs_revert", kind: "REVERT" }),
+      ],
+      bundle,
+    );
+    expect(related.recovery).toMatchObject({
+      changeSetId: "cs_recovery",
+      failedStepKey: "step_3",
+      sentryEventId: "event-1",
+    });
+    expect(related.revert?.changeSetId).toBe("cs_revert");
+  });
+
+  it("links nothing without children or without a selection", () => {
+    expect(findRelatedPrs([], bundle)).toEqual({});
+    expect(findRelatedPrs([item({ kind: "REVERT" })], undefined)).toEqual({});
   });
 });
