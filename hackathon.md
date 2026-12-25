@@ -10,9 +10,9 @@
 - **Partner stack:** convex, workos, mastra, sentry
 - **Convex features:** schema, tables, indexes, queries, mutations, actions, scheduled functions
 - **Auth:** WorkOS
-- **AI models:** openai/gpt-4o-mini (default for the live Billing Ops agent; mock model when keyless)
+- **AI models:** openai/gpt-4o-mini (default for the live Billing Ops agent; mock model when keyless), groq/openai/gpt-oss-120b (live run verified via `OPENAI_MODEL`)
 - **Started:** 2026-12-15T09:42:46Z
-- **Last updated:** 2026-12-25T02:24:35Z
+- **Last updated:** 2026-12-25T05:36:00Z
 
 ## Partner evidence
 - **Convex:** schema, tables, indexes, realtime queries and mutations for change sets, steps, CAS snapshots, approvals, and the audit ledger (`convex/schema.ts`, `convex/changeSets.ts`, `convex/lib/changeSetOps.ts`, `convex/lib/auth.ts`)
@@ -44,4 +44,7 @@ Implemented the commit engine in Convex: an atomic approve-and-lock mutation, a 
 Built the TanStack Start PR inbox end to end, with a sandbox store and a server-side billing agent that stages the Double-Billing Incident. Added Sentry instrumentation: server tracing bootstrap, request and function middleware, and Recovery PR error links (`apps/web/src/`, `apps/web/instrument.server.mjs`, `apps/web/vite.config.ts`). The Mastra adapter is not shipped yet, so Mastra is not listed as a partner.
 
 ### 2026-12-25 - c8687b2
-Added the Mastra adapter and the live Billing Ops demo agent. `withSikto(agent)` wraps every Mastra tool with the CoW staging proxy, gives each `generate()`/`stream()` its own session, and flushes only after a successful run. The "Run Billing Agent (Mastra)" server function runs the agent (deterministic mock model without `OPENAI_API_KEY`), writes the staged plan to Convex as one OPEN Business PR of four steps, and limits public runs to 10 per hour per client. The `@mastra/sentry` exporter is wired for AI Monitoring spans when `SENTRY_DSN` is set; live delivery to Sentry is not verified (`packages/adapters/mastra/src/`, `apps/web/src/lib/agent-server.ts`, `apps/web/src/lib/agent-run.ts`, `apps/web/src/lib/rate-limit.ts`). Convex features: mutations, realtime queries.
+Added the Mastra adapter and the live Billing Ops demo agent. `withSikto(agent)` wraps every Mastra tool with the CoW staging proxy, gives each `generate()`/`stream()` its own session, and flushes only after a successful run. The "Run Billing Agent (Mastra)" server function runs the agent (deterministic mock model without `OPENAI_API_KEY`), writes the staged plan to Convex as one OPEN Business PR of four steps, and limits public runs to 10 per hour per client. The `@mastra/sentry` exporter is wired for AI Monitoring spans when `SENTRY_DSN` is set (`packages/adapters/mastra/src/`, `apps/web/src/lib/agent-server.ts`, `apps/web/src/lib/agent-run.ts`, `apps/web/src/lib/rate-limit.ts`). Convex features: mutations, realtime queries.
+
+### 2026-12-25 - 17bdc7e
+Completed the recovery, revert, and audit-ledger path in Convex: failed steps spawn a Recovery PR, approved change sets can be reverted, and each PR carries a hash-chained audit ledger with `@sentry/node` capture of failed commit steps (`convex/recovery.ts`, `convex/lib/revertOps.ts`, `convex/lib/auditOps.ts`, `convex/lib/sentryCapture.ts`, `convex/audit.ts`, `convex/schema.ts`). Verified live end-to-end runs: the Billing Ops agent with `groq/openai/gpt-oss-120b` staged 4 steps and wrote an `OPEN` Business PR through the real Convex mutations, and Sentry AI Monitoring delivered agent, chat, and tool spans. Convex features: mutations, actions, scheduled functions.
