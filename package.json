@@ -23,5 +23,10 @@
   },
   "devDependencies": {
     "typescript": "^5.8.0"
+  },
+  "pnpm": {
+    "overrides": {
+      "@opentelemetry/api": "1.9.1"
+    }
   }
 }

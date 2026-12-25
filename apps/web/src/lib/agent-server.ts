@@ -2,16 +2,20 @@
  * Server functions behind the interactive sandbox.
  *
  * `runBillingAgent` is the one-click "Run Billing Agent (Mastra)" action. It
- * runs the deterministic `@sikto/registry` Double-Billing scenario on the
- * server (the Mastra adapter ships in a follow-up PR; the tool contract is the
- * same) and captures a simulated Step 3 dispatch failure in Sentry so the
- * Recovery PR can deep-link to the real event.
+ * runs the Mastra Billing Ops agent behind `withSikto`, so the agent's four
+ * writes are staged, not executed, and opens the plan in Convex as one
+ * Business PR. It also keeps the deterministic `@sikto/registry`
+ * Double-Billing scenario for the simulator flags, and captures a simulated
+ * Step 3 dispatch failure in Sentry so the Recovery PR can deep-link to the
+ * real event.
  *
- * With no `OPENAI_API_KEY` the deterministic simulator is the fallback, which
- * keeps `npx sikto demo`, local dev, and CI keyless.
+ * With no `OPENAI_API_KEY` the agent uses a deterministic mock model, which
+ * keeps `npx sikto demo`, local dev, and CI keyless. Runs are limited to 10
+ * per hour per client.
  */
 
 import { createServerFn } from "@tanstack/react-start";
+import { getRequestHeaders } from "@tanstack/react-start/server";
 import * as Sentry from "@sentry/tanstackstart-react";
 import {
   createDoubleBillingScenario,
@@ -19,9 +23,30 @@ import {
   type DoubleBillingSimulation,
 } from "@sikto/registry";
 
+import { runMastraBillingAgent, type MastraRunResult } from "./agent-run";
+import { clientKey, createRateLimiter } from "./rate-limit";
+
 export interface RunBillingAgentInput {
   simulatedDrift?: boolean;
   simulatedFailureStepKey?: string | null;
+  /** Visitor session that owns the Business PR in Convex Sandbox Mode. */
+  demoSessionId?: string;
+  /** Run the Mastra agent and open its PR. Off for the simulator-only flags. */
+  stageWithMastra?: boolean;
+}
+
+/** 10 runs per hour per client: the public demo can call a paid model. */
+const agentRateLimiter = createRateLimiter({ limit: 10 });
+
+export class RateLimitedError extends Error {
+  readonly retryAfterMs: number;
+  constructor(retryAfterMs: number) {
+    super(
+      `Rate limit reached: 10 agent runs per hour. Try again in ${Math.ceil(retryAfterMs / 60_000)} minute(s).`,
+    );
+    this.name = "RateLimitedError";
+    this.retryAfterMs = retryAfterMs;
+  }
 }
 
 export interface RunBillingAgentResult {
@@ -37,6 +62,15 @@ export interface RunBillingAgentResult {
   refundLiveId: string;
   duplicateEmails: number;
   sentEmails: DoubleBillingSimulation["sentEmails"];
+  /** Set when `stageWithMastra` ran the agent. */
+  mastra?: {
+    mode: MastraRunResult["mode"];
+    durationMs: number;
+    changeSetId?: string;
+    stepKeys: string[];
+    planHash: string;
+    pushSkippedReason?: string;
+  };
 }
 
 function normalizeInput(input: unknown): RunBillingAgentInput {
@@ -45,6 +79,10 @@ function normalizeInput(input: unknown): RunBillingAgentInput {
   }
   const value = input as RunBillingAgentInput;
   return {
+    stageWithMastra: Boolean(value.stageWithMastra),
+    ...(typeof value.demoSessionId === "string" && value.demoSessionId.length > 0
+      ? { demoSessionId: value.demoSessionId.slice(0, 128) }
+      : {}),
     simulatedDrift: Boolean(value.simulatedDrift),
     simulatedFailureStepKey:
       typeof value.simulatedFailureStepKey === "string" &&
@@ -84,6 +122,25 @@ export const runBillingAgent = createServerFn({ method: "POST" })
       simulatedFailureStepKey: data.simulatedFailureStepKey ?? null,
     });
 
+    let mastra: RunBillingAgentResult["mastra"];
+    if (data.stageWithMastra) {
+      const decision = agentRateLimiter.consume(
+        clientKey(new Headers(getRequestHeaders() as HeadersInit)),
+      );
+      if (!decision.allowed) throw new RateLimitedError(decision.retryAfterMs);
+      const run = await runMastraBillingAgent({
+        ...(data.demoSessionId ? { demoSessionId: data.demoSessionId } : {}),
+      });
+      mastra = {
+        mode: run.mode,
+        durationMs: run.durationMs,
+        stepKeys: run.changeSet.steps.map((step) => step.stepKey),
+        planHash: run.pushed?.planHash ?? run.changeSet.planHash,
+        ...(run.pushed ? { changeSetId: run.pushed.changeSetId } : {}),
+        ...(run.pushSkippedReason ? { pushSkippedReason: run.pushSkippedReason } : {}),
+      };
+    }
+
     let sentryEventId: string | undefined;
     let sentryTraceId: string | undefined;
     if (data.simulatedFailureStepKey) {
@@ -104,5 +161,6 @@ export const runBillingAgent = createServerFn({ method: "POST" })
       refundLiveId: DOUBLE_BILLING_REFUND_LIVE_ID,
       duplicateEmails: scenario.duplicateEmails,
       sentEmails: scenario.sentEmails,
+      ...(mastra ? { mastra } : {}),
     };
   });
