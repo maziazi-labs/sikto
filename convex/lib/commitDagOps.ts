@@ -274,6 +274,14 @@ function findStepForSnapshot(
   );
 }
 
+/** True when `value` is, or contains as a whole value, the string `id`. */
+function containsId(value: unknown, id: string): boolean {
+  if (typeof value === "object" && value !== null) {
+    return Object.values(value).some((item) => containsId(item, id));
+  }
+  return value === id;
+}
+
 /** True when every step that names the snapshot's resource was omitted. */
 function belongsToOmittedSteps(
   snapshot: PlanCapableSnapshot,
@@ -282,7 +290,7 @@ function belongsToOmittedSteps(
   const users = steps.filter(
     (step) =>
       step.connector === snapshot.connector &&
-      step.argsJson.includes(snapshot.resourceId),
+      containsId(parseJsonObject(step.argsJson), snapshot.resourceId),
   );
   return users.length > 0 && users.every((step) => step.omitted);
 }

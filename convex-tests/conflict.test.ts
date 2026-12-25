@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import * as changeSets from "../convex/changeSets.js";
+import { checkCasPreflight } from "../convex/lib/commitDagOps.js";
 import { handlerOf } from "./mockConvex.js";
 import {
   SIGNING_KEY,
@@ -157,5 +158,24 @@ describe("changeSets:resolveConflict", () => {
     });
 
     expect(resolved.status).toBe("REJECTED");
+  });
+});
+
+describe("checkCasPreflight with omitted steps", () => {
+  it("still checks a resource whose id is only a prefix of an omitted step's", async () => {
+    const { ctx, changeSetId } = await seedOpenChangeSet();
+    const steps = (ctx.tables.changeSetSteps as any[])
+      .filter((step) => step.changeSetId === changeSetId)
+      .map((step) => ({ ...step, omitted: step.stepKey === "step_3" }));
+    const [snapshot] = ctx.tables.readSetSnapshots as any[];
+    const preflight = (resourceId: string) =>
+      checkCasPreflight({
+        steps,
+        snapshots: [{ ...snapshot, resourceId }],
+        simulatedDrift: true,
+      }).drifted;
+
+    expect(preflight("ch_456")).toBe(false);
+    expect(preflight("ch_45")).toBe(true);
   });
 });

@@ -213,8 +213,9 @@ function ConvexHome() {
         demoSessionId,
       },
     });
+    if (!result.mastra?.changeSetId) return;
     // The new Business PR arrives through the live Convex query; open it.
-    if (result.mastra?.changeSetId) setSelectedId(result.mastra.changeSetId);
+    setSelectedId(result.mastra.changeSetId);
     return summarizeRun(result);
   };
 
@@ -283,7 +284,9 @@ function ConvexHome() {
           onRerunAgent: async (stepKey) => {
             if (!changeSetId) return;
             // Open the fresh PR first: if the run fails, the old one is kept.
-            if (data.bundle?.changeSet.kind === "NORMAL") await runAgent();
+            if (data.bundle?.changeSet.kind === "NORMAL" && !(await runAgent())) {
+              throw new Error("The agent opened no new PR; this one was kept.");
+            }
             await data.transport.resolveConflict(changeSetId, stepKey, "RERUN_AGENT");
           },
           onReconcile: async (stepKey: string, decision: ReconcileDecision) => {
