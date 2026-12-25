@@ -5,7 +5,18 @@ import type { ReconcileDecision } from "@sikto/ui";
 import { runBillingAgent } from "../lib/agent-server";
 import { useConvexSiktoData } from "../lib/convex-transport";
 import { useSandboxSiktoData } from "../lib/use-sandbox";
-import { HomeScreen, type HomeData } from "./home-screen";
+import { HomeScreen, type HomeData, type RunAgentSummary } from "./home-screen";
+
+function summarizeRun(
+  result: Awaited<ReturnType<typeof runBillingAgent>>,
+): RunAgentSummary | void {
+  if (!result.mastra) return;
+  return {
+    mode: result.mastra.mode,
+    durationMs: result.mastra.durationMs,
+    stepCount: result.mastra.stepKeys.length,
+  };
+}
 
 function SandboxHome() {
   const [selectedId, setSelectedId] = useState<string | undefined>(undefined);
@@ -92,13 +103,15 @@ function SandboxHome() {
           const created = data.transport.materializeRevert(changeSetId);
           setSelectedId(created.changeSet.changeSetId);
         },
-        onRunAgent: async () => {
-          await runBillingAgent({
+        onRunAgent: async (): Promise<RunAgentSummary | void> => {
+          const result = await runBillingAgent({
             data: {
               simulatedDrift: record?.simulatedDrift ?? false,
               simulatedFailureStepKey: record?.simulatedFailureStepKey ?? null,
+              stageWithMastra: true,
             },
           });
+          return summarizeRun(result);
         },
         onReconcile: async (stepKey: string, decision: ReconcileDecision) => {
           if (changeSetId) {
@@ -186,13 +199,17 @@ function ConvexHome() {
           const created = data.transport.materializeRevert(changeSetId);
           setSelectedId(created.changeSet.changeSetId);
         },
-        onRunAgent: async () => {
-          await runBillingAgent({
+        onRunAgent: async (): Promise<RunAgentSummary | void> => {
+          const result = await runBillingAgent({
             data: {
               simulatedDrift: data.simulatedDrift,
               simulatedFailureStepKey: data.simulatedFailureStepKey,
+              stageWithMastra: true,
             },
           });
+          // The new Business PR arrives through the live Convex query; open it.
+          if (result.mastra?.changeSetId) setSelectedId(result.mastra.changeSetId);
+          return summarizeRun(result);
         },
         onReconcile: async (stepKey: string, decision: ReconcileDecision) => {
           if (changeSetId) {

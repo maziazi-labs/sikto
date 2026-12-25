@@ -1,0 +1,208 @@
+/**
+ * One run of the Billing Ops demo agent, end to end: Mastra agent behind
+ * `withSikto`, then the staged change set written to Convex as a Business PR.
+ *
+ * Kept free of TanStack Start so it can be tested directly. The server
+ * function in `agent-server.ts` adds the request handling around it.
+ */
+
+import { ConvexHttpClient } from "convex/browser";
+import { makeFunctionReference } from "convex/server";
+import { runBillingAgentOnce, type BillingRunResult } from "@sikto/adapter-mastra";
+import type { StagedChangeSet, StagedReadSnapshot } from "@sikto/sdk";
+
+export const DEMO_ORG_ID = "demo-org";
+export const DEFAULT_DEMO_SESSION_ID = "demo-session";
+
+interface Mutation<Args, Result> {
+  (args: Args): Promise<Result>;
+}
+
+/** The three Convex mutations that turn a staged plan into an OPEN PR. */
+export interface ConvexStagingApi {
+  createDraft: Mutation<Record<string, unknown>, string>;
+  stageStep: Mutation<Record<string, unknown>, unknown>;
+  saveReadSnapshot: Mutation<Record<string, unknown>, unknown>;
+  finalizeDraftToOpen: Mutation<
+    Record<string, unknown>,
+    { changeSetId: string; status: "OPEN"; planHash: string }
+  >;
+}
+
+const createDraftRef = makeFunctionReference<"mutation">("changeSets:createDraft");
+const stageStepRef = makeFunctionReference<"mutation">("changeSets:stageStep");
+const saveReadSnapshotRef = makeFunctionReference<"mutation">(
+  "changeSets:saveReadSnapshot",
+);
+const finalizeRef = makeFunctionReference<"mutation">(
+  "changeSets:finalizeDraftToOpen",
+);
+
+/** Bind the staging mutations to a Convex deployment (Sandbox Mode only). */
+export function convexStagingApi(url: string): ConvexStagingApi {
+  const client = new ConvexHttpClient(url);
+  const call =
+    (ref: typeof createDraftRef) =>
+    (args: Record<string, unknown>) =>
+      client.mutation(ref, args as never) as Promise<never>;
+  return {
+    createDraft: call(createDraftRef),
+    stageStep: call(stageStepRef),
+    saveReadSnapshot: call(saveReadSnapshotRef),
+    finalizeDraftToOpen: call(finalizeRef),
+  };
+}
+
+/** `{ "a.b": 1 }` to `{ a: { b: 1 } }`: Convex re-reads watched fields by path. */
+function unflatten(values: Record<string, unknown>): Record<string, unknown> {
+  const root: Record<string, unknown> = {};
+  for (const [path, value] of Object.entries(values)) {
+    const keys = path.split(".");
+    let node = root;
+    keys.slice(0, -1).forEach((key) => {
+      const next = node[key];
+      node = (
+        typeof next === "object" && next !== null ? next : (node[key] = {})
+      ) as Record<string, unknown>;
+    });
+    node[keys[keys.length - 1] as string] = value;
+  }
+  return root;
+}
+
+function stepHandle(step: StagedChangeSet["steps"][number]): string {
+  return step.symbolicHandle ?? `staged://${step.connector}/step/${step.stepKey}`;
+}
+
+function snapshotArgs(
+  convexChangeSetId: string,
+  snapshot: StagedReadSnapshot,
+  demoSessionId: string,
+) {
+  return {
+    changeSetId: convexChangeSetId,
+    connector: snapshot.connector,
+    resourceType: snapshot.resourceType,
+    resourceId: snapshot.resourceId,
+    watchedFields: snapshot.watchedFields,
+    record: unflatten(snapshot.watchedValues),
+    ...(snapshot.etagOrUpdatedAt ? { etagOrUpdatedAt: snapshot.etagOrUpdatedAt } : {}),
+    demoSessionId,
+  };
+}
+
+export interface PushedChangeSet {
+  changeSetId: string;
+  planHash: string;
+  stepKeys: string[];
+}
+
+/**
+ * Write a flushed change set to Convex as one DRAFTING PR, then open it.
+ *
+ * Steps keep their key and order. Convex builds its own idempotency keys and
+ * plan hash, so the hash of the returned PR is the one to approve.
+ */
+export async function pushChangeSetToConvex(
+  api: ConvexStagingApi,
+  changeSet: StagedChangeSet,
+  demoSessionId: string = DEFAULT_DEMO_SESSION_ID,
+): Promise<PushedChangeSet> {
+  const changeSetId = await api.createDraft({
+    orgId: DEMO_ORG_ID,
+    targetEnvironment: changeSet.targetEnvironment,
+    title: changeSet.title,
+    agentId: changeSet.agentId,
+    sessionId: demoSessionId,
+    planHash: changeSet.planHash,
+    highestTier: changeSet.highestTier,
+    demoSessionId,
+  });
+  for (const snapshot of changeSet.readSetSnapshots) {
+    await api.saveReadSnapshot(snapshotArgs(changeSetId, snapshot, demoSessionId));
+  }
+  for (const step of changeSet.steps) {
+    await api.stageStep({
+      changeSetId,
+      stepKey: step.stepKey,
+      connector: step.connector,
+      manifestVersion: step.manifestVersion,
+      action: step.action,
+      reversibilityTier: step.reversibilityTier,
+      symbolicHandle: stepHandle(step),
+      argsJson: JSON.stringify(step.args),
+      ...(step.before !== undefined
+        ? { beforeSnapshotJson: JSON.stringify(step.before) }
+        : {}),
+      semanticDiffJson: JSON.stringify(step.diff),
+      dependsOnStepKeys: step.dependsOnStepKeys,
+      orderIndex: step.orderIndex,
+      demoSessionId,
+    });
+  }
+  const opened = await api.finalizeDraftToOpen({ changeSetId, demoSessionId });
+  return {
+    changeSetId: opened.changeSetId,
+    planHash: opened.planHash,
+    stepKeys: changeSet.steps.map((step) => step.stepKey),
+  };
+}
+
+export interface MastraRunInput {
+  demoSessionId?: string;
+}
+
+export interface MastraRunEnv {
+  OPENAI_API_KEY?: string | undefined;
+  OPENAI_MODEL?: string | undefined;
+  SENTRY_DSN?: string | undefined;
+  SENTRY_ENVIRONMENT?: string | undefined;
+  CONVEX_URL?: string | undefined;
+  VITE_CONVEX_URL?: string | undefined;
+}
+
+export interface MastraRunResult {
+  mode: BillingRunResult["mode"];
+  /** Wall-clock time of the whole run, including the Convex writes. */
+  durationMs: number;
+  changeSet: StagedChangeSet;
+  /** Set when the plan was written to Convex. */
+  pushed?: PushedChangeSet;
+  /** Why the plan was not written to Convex, when it was not. */
+  pushSkippedReason?: string;
+}
+
+/** Run the Mastra agent once and, if Convex is configured, open its PR there. */
+export async function runMastraBillingAgent(
+  input: MastraRunInput = {},
+  env: MastraRunEnv = process.env,
+  api?: ConvexStagingApi,
+): Promise<MastraRunResult> {
+  const startedAt = Date.now();
+  const demoSessionId = input.demoSessionId?.trim() || DEFAULT_DEMO_SESSION_ID;
+  const run = await runBillingAgentOnce({
+    openaiApiKey: env.OPENAI_API_KEY,
+    model: env.OPENAI_MODEL,
+    sentryDsn: env.SENTRY_DSN,
+    ...(env.SENTRY_ENVIRONMENT ? { environment: env.SENTRY_ENVIRONMENT } : {}),
+    run: { sessionId: demoSessionId },
+  });
+
+  const convexUrl = env.CONVEX_URL?.trim() || env.VITE_CONVEX_URL?.trim();
+  const staging = api ?? (convexUrl ? convexStagingApi(convexUrl) : undefined);
+  if (!staging) {
+    return {
+      mode: run.mode,
+      durationMs: Date.now() - startedAt,
+      changeSet: run.changeSet,
+      pushSkippedReason: "CONVEX_URL is not set; the plan was staged in memory only.",
+    };
+  }
+  const pushed = await pushChangeSetToConvex(staging, run.changeSet, demoSessionId);
+  return {
+    mode: run.mode,
+    durationMs: Date.now() - startedAt,
+    changeSet: run.changeSet,
+    pushed,
+  };
+}

@@ -56,13 +56,20 @@ export interface HomeData {
   revert?: RevertInfo;
 }
 
+/** What one agent run reports back for the status line. */
+export interface RunAgentSummary {
+  mode: "live" | "mock";
+  durationMs: number;
+  stepCount: number;
+}
+
 export interface HomeActions {
   onSelect: (changeSetId: string) => void;
   onToggleDrift: (enabled: boolean) => Promise<void> | void;
   onToggleFailure: (enabled: boolean) => Promise<void> | void;
   onMerge: () => Promise<void> | void;
   onRevert: () => Promise<void> | void;
-  onRunAgent: () => Promise<void> | void;
+  onRunAgent: () => Promise<RunAgentSummary | void> | RunAgentSummary | void;
   onReconcile?: (stepKey: string, decision: ReconcileDecision) => Promise<void> | void;
   onOpenRecovery?: (changeSetId: string) => void;
 }
@@ -156,9 +163,20 @@ export function HomeScreen({ transport, data, actions }: HomeScreenProps) {
             disabled={busy}
             onClick={() =>
               run(async () => {
-                await actions.onRunAgent();
-                setAgentTrace("Billing agent run completed · deterministic fallback");
-              }, "Billing agent run staged 4 steps.")
+                const summary = await actions.onRunAgent();
+                if (summary) {
+                  setAgentTrace(
+                    `Billing agent run completed · ${
+                      summary.mode === "live" ? "live model" : "deterministic mock model"
+                    } · ${summary.durationMs} ms`,
+                  );
+                  setMessage(
+                    `Billing agent staged ${summary.stepCount} steps as one Business PR.`,
+                  );
+                } else {
+                  setAgentTrace("Billing agent run completed");
+                }
+              })
             }
             className="rounded-lg bg-white px-4 py-2 text-sm font-semibold text-zinc-900 hover:bg-zinc-100 disabled:opacity-50"
           >

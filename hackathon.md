@@ -7,17 +7,18 @@
 - **Frontend:** not deployed
 - **Convex deployment:** not deployed
 - **Components:** none
-- **Partner stack:** convex, workos, sentry
+- **Partner stack:** convex, workos, mastra, sentry
 - **Convex features:** schema, tables, indexes, queries, mutations, actions, scheduled functions
 - **Auth:** WorkOS
-- **AI models:** none
+- **AI models:** openai/gpt-4o-mini (default for the live Billing Ops agent; mock model when keyless)
 - **Started:** 2026-12-15T09:42:46Z
-- **Last updated:** 2026-12-25T02:02:04Z
+- **Last updated:** 2026-12-25T02:24:35Z
 
 ## Partner evidence
 - **Convex:** schema, tables, indexes, realtime queries and mutations for change sets, steps, CAS snapshots, approvals, and the audit ledger (`convex/schema.ts`, `convex/changeSets.ts`, `convex/lib/changeSetOps.ts`, `convex/lib/auth.ts`)
 - **WorkOS:** AuthKit request middleware plus sign-in, callback, and sign-out routes in the web app, backed by a WorkOS JWT provider config in Convex (`apps/web/src/start.ts`, `apps/web/src/routes/api/auth/callback.ts`, `apps/web/src/routes/api/auth/sign-out.ts`, `convex/auth.config.ts`)
-- **Sentry:** server tracing bootstrap, global request and function middleware, and a Vite plugin that uploads sourcemaps when an auth token is set; DSN is optional so keyless runs stay a no-op (`apps/web/instrument.server.mjs`, `apps/web/src/start.ts`, `apps/web/vite.config.ts`, `apps/web/src/lib/sentry-links.ts`); in Convex, `@sentry/node` captures a failed commit step with `captureException` + `flush(2000)` and stores the event id on the step (`convex/lib/sentryCapture.ts`, `convex/commitDag.ts`). Capture sends events only when `SENTRY_DSN` is set on the Convex deployment; a simulated step 3 failure on a dev deployment delivered one real event to Sentry on 2026-12-25
+- **Mastra:** `withSikto(agent)` stages the tool calls of a Mastra agent, and the Billing Ops demo agent runs on `@mastra/core` (`packages/adapters/mastra/src/with-sikto.ts`, `packages/adapters/mastra/src/billing-agent.ts`)
+- **Sentry:** server tracing bootstrap, global request and function middleware, and a Vite plugin that uploads sourcemaps when an auth token is set; DSN is optional so keyless runs stay a no-op (`apps/web/instrument.server.mjs`, `apps/web/src/start.ts`, `apps/web/vite.config.ts`, `apps/web/src/lib/sentry-links.ts`, `packages/adapters/mastra/src/observability.ts`)
 
 ## Log
 
@@ -42,11 +43,5 @@ Implemented the commit engine in Convex: an atomic approve-and-lock mutation, a 
 ### 2026-12-18 - 8f48cda
 Built the TanStack Start PR inbox end to end, with a sandbox store and a server-side billing agent that stages the Double-Billing Incident. Added Sentry instrumentation: server tracing bootstrap, request and function middleware, and Recovery PR error links (`apps/web/src/`, `apps/web/instrument.server.mjs`, `apps/web/vite.config.ts`). The Mastra adapter is not shipped yet, so Mastra is not listed as a partner.
 
-### 2026-12-18 - 33c7a20
-Wrote the README, the "Add a SaaS connector in 15 minutes" guide in `CONTRIBUTING.md`, and this log. The README demo GIF slot is still commented out because no recording is checked in.
-
-### 2026-12-24 - 08b4f27
-Added failure handling and undo for commits. A failed step is captured with `@sentry/node` (`flush(2000)`) and its event id stored on the step, then a child Recovery PR is spawned that inherits the live ids of succeeded steps and never copies skipped dependents, so the outbox email cannot fire twice (`convex/lib/sentryCapture.ts`, `convex/commitDag.ts`, `convex/recovery.ts`). `reconcileStep` resolves `AMBIGUOUS`/`FAILED` steps and `synthesizeRevertPr` stages a Revert PR of Tier 1 inverses in reverse topological order with post-commit CAS preconditions (`convex/recovery.ts`, `convex/lib/revertOps.ts`). Every event is chained in a per-change-set hash-chained audit ledger with a `verifyAuditLedger` query (`convex/audit.ts`, `convex/lib/auditOps.ts`). Convex features: actions, scheduled functions, indexes.
-
-### 2026-12-25 - 1ccfa23
-Set the first release-please release to 0.1.0 (`release-please-config.json`). Nothing is deployed yet: the live app, Convex production deployment, Mastra adapter, and Entire trail are not in the repository.
+### 2026-12-25 - c8687b2
+Added the Mastra adapter and the live Billing Ops demo agent. `withSikto(agent)` wraps every Mastra tool with the CoW staging proxy, gives each `generate()`/`stream()` its own session, and flushes only after a successful run. The "Run Billing Agent (Mastra)" server function runs the agent (deterministic mock model without `OPENAI_API_KEY`), writes the staged plan to Convex as one OPEN Business PR of four steps, and limits public runs to 10 per hour per client. The `@mastra/sentry` exporter is wired for AI Monitoring spans when `SENTRY_DSN` is set; live delivery to Sentry is not verified (`packages/adapters/mastra/src/`, `apps/web/src/lib/agent-server.ts`, `apps/web/src/lib/agent-run.ts`, `apps/web/src/lib/rate-limit.ts`). Convex features: mutations, realtime queries.
