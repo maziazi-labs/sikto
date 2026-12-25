@@ -6,7 +6,7 @@ The pipeline in `.github/workflows/pipeline.yml` uses `maziazi-labs/ci-templates
 | Event | Result |
 |---|---|
 | Pull request from this repository | Preview `pr-<number>` (`wrangler preview`) |
-| Push to `main` | Production deployment, then a smoke test of `https://sikto-web.maziazi.workers.dev` |
+| Push to `main`, or a manual run of the workflow on `main` | Convex functions first (`convex deploy`), then the production web deployment and a smoke test of `https://sikto-web.maziazi.workers.dev` |
 | Pull request from a fork | No deployment; Cloudflare secrets are not exposed to forks |
 
 Deployment starts only after `ci gate` is green.
@@ -41,11 +41,18 @@ time by the `web-deploy` job.
 
 ## Convex
 
-Convex is not deployed by the web job. After merging a change under `convex/`:
+The `convex-deploy` job pushes `convex/` to production before the web job, using the repository secret
+`CONVEX_DEPLOY_KEY` (a production deploy key from the Convex dashboard, Settings, Deploy Keys):
 
 ```bash
-CONVEX_DEPLOY_KEY=<production deploy key> npx convex deploy
+pbpaste | gh secret set CONVEX_DEPLOY_KEY --repo maziazi-labs/sikto
 ```
+
+Without it the job succeeds with a warning and deploys nothing. Manual alternative:
+`CONVEX_DEPLOY_KEY=<key> npx convex deploy`.
+
+After setting the secrets, run the workflow once on `main` (Actions, Sikto CI/CD, Run workflow) instead of
+pushing an empty commit.
 
 ## Local checks
 

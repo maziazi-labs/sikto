@@ -89,13 +89,59 @@ jobs:
             echo "::warning::CLOUDFLARE_API_TOKEN or CLOUDFLARE_ACCOUNT_ID is not set; the web deployment is skipped (docs/public/deploy.md)"
           fi
 
+  # Production Convex functions deploy first, so the web app never ships against
+  # a backend that lacks the functions it calls. Without CONVEX_DEPLOY_KEY the
+  # job succeeds with a warning and deploys nothing.
+  convex-deploy:
+    name: convex deploy
+    needs: [ci-gate]
+    if: >-
+      always() && needs['ci-gate'].result == 'success' &&
+      (github.event_name == 'push' ||
+      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    concurrency:
+      group: convex-deploy-${{ github.repository }}
+      cancel-in-progress: false
+    permissions:
+      contents: read
+    steps:
+      - name: Check for the deploy key
+        id: key
+        env:
+          KEY: ${{ secrets.CONVEX_DEPLOY_KEY }}
+        run: |
+          if [ -n "$KEY" ]; then
+            echo "present=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "present=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::CONVEX_DEPLOY_KEY is not set; the Convex deployment is skipped (docs/public/deploy.md)"
+          fi
+      - uses: actions/checkout@v4
+        if: steps.key.outputs.present == 'true'
+      - uses: actions/setup-node@v4
+        if: steps.key.outputs.present == 'true'
+        with:
+          node-version: 22
+      - name: Install
+        if: steps.key.outputs.present == 'true'
+        run: corepack enable && pnpm install --frozen-lockfile
+      - name: Deploy Convex functions to production
+        if: steps.key.outputs.present == 'true'
+        env:
+          CONVEX_DEPLOY_KEY: ${{ secrets.CONVEX_DEPLOY_KEY }}
+        run: npx convex deploy
+
   web-deploy:
     name: web deploy
-    needs: [ci-gate, cloudflare-secrets]
+    needs: [ci-gate, cloudflare-secrets, convex-deploy]
     if: >-
       always() && needs['ci-gate'].result == 'success' &&
       needs['cloudflare-secrets'].outputs.present == 'true' &&
+      contains(fromJSON('["success","skipped"]'), needs['convex-deploy'].result) &&
       (github.event_name == 'push' ||
+      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||
       (github.event_name == 'pull_request' &&
       github.event.pull_request.head.repo.full_name == github.repository))
     uses: maziazi-labs/ci-templates/.github/workflows/cd-frontend.yml@v1.6.0
@@ -109,7 +155,7 @@ jobs:
         corepack enable &&
         pnpm install --frozen-lockfile &&
         VITE_CONVEX_URL=https://enchanted-dove-416.convex.cloud pnpm run build
-      health-url: ${{ github.event_name == 'push' && 'https://sikto-web.maziazi.workers.dev' || '' }}
+      health-url: ${{ github.event_name != 'pull_request' && 'https://sikto-web.maziazi.workers.dev' || '' }}
     secrets:
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
