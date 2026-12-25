@@ -174,6 +174,8 @@ function ConvexHome() {
       editorSteps: data.editorSteps,
       simulatedDrift: data.simulatedDrift,
       simulatedFailureStepKey: data.simulatedFailureStepKey,
+      ...data.related,
+      ...(data.parentBundle ? { recoverySteps: data.parentBundle.steps } : {}),
       ...(record?.recoveryPr
         ? {
             recovery: {
@@ -198,6 +200,23 @@ function ConvexHome() {
   );
 
   const changeSetId = data.bundle?.changeSet.changeSetId;
+  // A Recovery PR is reconciled and reverted through the PR that failed.
+  const parentId = data.parentBundle?.changeSet.changeSetId ?? changeSetId;
+
+  const runAgent = async (): Promise<RunAgentSummary | void> => {
+    if (!demoSessionId) return;
+    const result = await runBillingAgent({
+      data: {
+        simulatedDrift: data.simulatedDrift,
+        simulatedFailureStepKey: data.simulatedFailureStepKey,
+        stageWithMastra: true,
+        demoSessionId,
+      },
+    });
+    // The new Business PR arrives through the live Convex query; open it.
+    if (result.mastra?.changeSetId) setSelectedId(result.mastra.changeSetId);
+    return summarizeRun(result);
+  };
 
   return (
     <>
@@ -257,28 +276,19 @@ function ConvexHome() {
               sentryEventId ? { sentryEventId } : {},
             );
           },
-          onRevert: () => {
-            if (!changeSetId) return;
-            const created = data.transport.materializeRevert(changeSetId);
-            setSelectedId(created.changeSet.changeSetId);
+          onRevert: async () => {
+            if (parentId) setSelectedId(await data.transport.createRevertPr(parentId));
           },
-          onRunAgent: async (): Promise<RunAgentSummary | void> => {
-            if (!demoSessionId) return;
-            const result = await runBillingAgent({
-              data: {
-                simulatedDrift: data.simulatedDrift,
-                simulatedFailureStepKey: data.simulatedFailureStepKey,
-                stageWithMastra: true,
-                demoSessionId,
-              },
-            });
-            // The new Business PR arrives through the live Convex query; open it.
-            if (result.mastra?.changeSetId) setSelectedId(result.mastra.changeSetId);
-            return summarizeRun(result);
+          onRunAgent: runAgent,
+          onRerunAgent: async (stepKey) => {
+            if (!changeSetId) return;
+            // Open the fresh PR first: if the run fails, the old one is kept.
+            if (data.bundle?.changeSet.kind === "NORMAL") await runAgent();
+            await data.transport.resolveConflict(changeSetId, stepKey, "RERUN_AGENT");
           },
           onReconcile: async (stepKey: string, decision: ReconcileDecision) => {
-            if (changeSetId) {
-              await data.transport.reconcileStep(changeSetId, stepKey, decision);
+            if (parentId) {
+              await data.transport.reconcileStep(parentId, stepKey, decision);
             }
           },
           onOpenRecovery: setSelectedId,

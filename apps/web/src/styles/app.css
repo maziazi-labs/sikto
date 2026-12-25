@@ -1,5 +1,9 @@
 @import "tailwindcss" source("../");
-@source "../../../packages/ui/src";
+/* Relative to this file: four levels up is the repository root. */
+@source "../../../../packages/ui/src";
+
+/* The app is light only: do not let `@sikto/ui` follow the OS dark mode. */
+@custom-variant dark (&:where(.dark, .dark *));
 
 :root {
   color-scheme: light;

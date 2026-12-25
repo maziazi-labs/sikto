@@ -9,6 +9,7 @@
 import { ConvexHttpClient } from "convex/browser";
 import { makeFunctionReference } from "convex/server";
 import { runBillingAgentOnce, type BillingRunResult } from "@sikto/adapter-mastra";
+import { createDoubleBillingScenario } from "@sikto/registry";
 import type { StagedChangeSet, StagedReadSnapshot } from "@sikto/sdk";
 
 export const DEMO_ORG_ID = "demo-org";
@@ -91,6 +92,49 @@ function snapshotArgs(
   };
 }
 
+type StagedStep = StagedChangeSet["steps"][number];
+
+function targetId(args: Record<string, unknown>): unknown {
+  return args.subscription ?? args.charge ?? args.id;
+}
+
+/**
+ * The simulated production record a step changes, or `undefined` when the step
+ * targets anything else.
+ *
+ * The model may write without reading first. Then the PR would have no
+ * before-snapshot to revert to and no precondition to conflict on, so the
+ * sandbox reads the record from the same simulator that seeds the demo.
+ */
+function simulatedRecord(step: StagedStep): Record<string, unknown> | undefined {
+  const id = targetId(step.args);
+  if (id === undefined) return undefined;
+  return createDoubleBillingScenario().steps.find(
+    (known) =>
+      known.connector === step.connector &&
+      known.action === step.action &&
+      targetId(known.args) === id,
+  )?.before as Record<string, unknown> | undefined;
+}
+
+/** The charge reads the staged refunds depend on, one per charge. */
+function refundReads(steps: readonly StagedStep[]) {
+  return steps.flatMap((step) => {
+    const record =
+      step.action === "refunds.create" ? simulatedRecord(step) : undefined;
+    if (!record) return [];
+    return [
+      {
+        connector: step.connector,
+        resourceType: "charge",
+        resourceId: String(targetId(step.args)),
+        watchedFields: ["charge.amount_refunded"],
+        record,
+      },
+    ];
+  });
+}
+
 export interface PushedChangeSet {
   changeSetId: string;
   planHash: string;
@@ -99,6 +143,9 @@ export interface PushedChangeSet {
 
 /**
  * Write a flushed change set to Convex as one DRAFTING PR, then open it.
+ *
+ * The PR always lives in Sandbox Mode (`demo-org`), so it targets the `sandbox`
+ * environment: the drift and failure controls refuse anything else.
  *
  * Steps keep their key and order. Convex builds its own idempotency keys and
  * plan hash, so the hash of the returned PR is the one to approve.
@@ -110,7 +157,7 @@ export async function pushChangeSetToConvex(
 ): Promise<PushedChangeSet> {
   const changeSetId = await api.createDraft({
     orgId: DEMO_ORG_ID,
-    targetEnvironment: changeSet.targetEnvironment,
+    targetEnvironment: "sandbox",
     title: changeSet.title,
     agentId: changeSet.agentId,
     sessionId: demoSessionId,
@@ -118,10 +165,24 @@ export async function pushChangeSetToConvex(
     highestTier: changeSet.highestTier,
     demoSessionId,
   });
+  // The agent's own read wins when it captured the watched field.
+  const charges = refundReads(changeSet.steps).filter(
+    (read) =>
+      !changeSet.readSetSnapshots.some(
+        (own) =>
+          own.resourceId === read.resourceId &&
+          own.watchedValues["charge.amount_refunded"] !== undefined,
+      ),
+  );
   for (const snapshot of changeSet.readSetSnapshots) {
+    if (charges.some((read) => read.resourceId === snapshot.resourceId)) continue;
     await api.saveReadSnapshot(snapshotArgs(changeSetId, snapshot, demoSessionId));
   }
+  for (const read of charges) {
+    await api.saveReadSnapshot({ changeSetId, ...read, demoSessionId });
+  }
   for (const step of changeSet.steps) {
+    const before = step.before ?? simulatedRecord(step);
     await api.stageStep({
       changeSetId,
       stepKey: step.stepKey,
@@ -131,8 +192,8 @@ export async function pushChangeSetToConvex(
       reversibilityTier: step.reversibilityTier,
       symbolicHandle: stepHandle(step),
       argsJson: JSON.stringify(step.args),
-      ...(step.before !== undefined
-        ? { beforeSnapshotJson: JSON.stringify(step.before) }
+      ...(before !== undefined
+        ? { beforeSnapshotJson: JSON.stringify(before) }
         : {}),
       semanticDiffJson: JSON.stringify(step.diff),
       dependsOnStepKeys: step.dependsOnStepKeys,

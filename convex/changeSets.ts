@@ -436,6 +436,144 @@ export const toggleOmitStep = mutation({
   },
 });
 
+/** Steps named by the 3-way conflict the CAS pre-flight stored. */
+function conflictingStepKeys(conflictJson: string | undefined): string[] {
+  if (conflictJson === undefined) return [];
+  const { entries = [] } = parseJsonField(conflictJson, "conflictJson") as {
+    entries?: Array<{ stepKey: string | null }>;
+  };
+  return entries.flatMap((entry) => entry.stepKey ?? []);
+}
+
+/** `stepKey` plus every active step that depends on it, in plan order. */
+function withActiveDependents(
+  steps: readonly Doc<"changeSetSteps">[],
+  stepKey: string
+): string[] {
+  const dropped = new Set([stepKey]);
+  for (let grew = true; grew; ) {
+    grew = false;
+    for (const step of steps) {
+      if (step.omitted || dropped.has(step.stepKey)) continue;
+      if (step.dependsOnStepKeys.some((key) => dropped.has(key))) {
+        dropped.add(step.stepKey);
+        grew = true;
+      }
+    }
+  }
+  return steps
+    .filter((step) => dropped.has(step.stepKey))
+    .map((step) => step.stepKey);
+}
+
+/**
+ * Reviewer resolution of a 3-way conflict.
+ *
+ *  - `DROP_STEP` omits the conflicting step and the steps that depend on it.
+ *    The PR returns to `OPEN` with a new `planHash`, so it needs a fresh
+ *    approval; any other drifted step conflicts again at the next merge.
+ *  - `RERUN_AGENT` rejects this PR: the plan was built on stale reads, so the
+ *    agent has to open a new one.
+ *
+ * Neither path lets the drifted plan through unchanged. Force Apply is not
+ * offered here.
+ */
+export const resolveConflict = mutation({
+  args: {
+    changeSetId: v.id("changeSets"),
+    resolution: v.union(v.literal("DROP_STEP"), v.literal("RERUN_AGENT")),
+    stepKey: v.optional(v.string()),
+    demoSessionId: v.optional(v.string()),
+  },
+  handler: async (ctx, args) => {
+    const changeSet = await loadChangeSetOrThrow(ctx, args.changeSetId);
+    const actor = await authorizeChangeSet(ctx, changeSet, args.demoSessionId);
+    if (changeSet.status !== "CONFLICT") {
+      throw new Error(
+        `Change set is not in CONFLICT (current: ${changeSet.status}).`
+      );
+    }
+
+    const finish = async (result: {
+      status: "OPEN" | "REJECTED";
+      revision: number;
+      planHash: string;
+      droppedStepKeys: string[];
+    }) => {
+      await recordAuditEvent(ctx, {
+        orgId: changeSet.orgId,
+        changeSetId: changeSet._id,
+        eventType: "CONFLICT_RESOLVED",
+        payload: {
+          resolution: args.resolution,
+          actorId: actor.actorId,
+          ...result,
+        },
+      });
+      return { changeSetId: changeSet._id, ...result };
+    };
+
+    if (args.resolution === "RERUN_AGENT") {
+      await ctx.db.patch(changeSet._id, { status: "REJECTED" });
+      return await finish({
+        status: "REJECTED",
+        revision: changeSet.revision,
+        planHash: changeSet.planHash,
+        droppedStepKeys: [],
+      });
+    }
+
+    const stepKey = args.stepKey;
+    if (
+      stepKey === undefined ||
+      !conflictingStepKeys(changeSet.conflictJson).includes(stepKey)
+    ) {
+      throw new Error(`Step "${stepKey ?? ""}" is not part of the conflict.`);
+    }
+
+    const steps = await loadSteps(ctx, args.changeSetId);
+    const droppedStepKeys = withActiveDependents(steps, stepKey);
+    const updatedSteps = steps.map((step) =>
+      droppedStepKeys.includes(step.stepKey) ? { ...step, omitted: true } : step
+    );
+    for (const step of steps) {
+      if (droppedStepKeys.includes(step.stepKey)) {
+        await ctx.db.patch(step._id, { omitted: true });
+      }
+    }
+
+    if (updatedSteps.every((step) => step.omitted)) {
+      await ctx.db.patch(changeSet._id, { status: "REJECTED" });
+      return await finish({
+        status: "REJECTED",
+        revision: changeSet.revision,
+        planHash: changeSet.planHash,
+        droppedStepKeys,
+      });
+    }
+
+    // The read-set snapshots stay: the CAS pre-flight skips those of omitted
+    // steps, and re-enabling a dropped step brings its check back.
+    const revision = changeSet.revision + 1;
+    const snapshots = await loadSnapshots(ctx, args.changeSetId);
+    const plan = planFor(changeSet, updatedSteps, snapshots, revision);
+    await updateIdempotencyKeys(ctx, updatedSteps, revision);
+    await ctx.db.patch(changeSet._id, {
+      status: "OPEN",
+      revision,
+      planHash: plan.planHash,
+      highestTier: plan.highestTier,
+      conflictJson: undefined,
+    });
+    return await finish({
+      status: "OPEN",
+      revision,
+      planHash: plan.planHash,
+      droppedStepKeys,
+    });
+  },
+});
+
 export const toggleSimulatedDrift = mutation({
   args: {
     changeSetId: v.id("changeSets"),

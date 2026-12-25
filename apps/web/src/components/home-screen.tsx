@@ -15,6 +15,7 @@ import {
   TierBadge,
   type ChangeSetBundle,
   type ConflictResolution,
+  type DagStep,
   type PrInboxItem,
   type ReconcileDecision,
   type SiktoTransport,
@@ -53,6 +54,8 @@ export interface HomeData {
   simulatedDrift: boolean;
   simulatedFailureStepKey: string | null;
   recovery?: RecoveryInfo;
+  /** Steps to reconcile on a Recovery PR when another PR holds them. */
+  recoverySteps?: DagStep[];
   revert?: RevertInfo;
 }
 
@@ -70,6 +73,8 @@ export interface HomeActions {
   onMerge: () => Promise<void> | void;
   onRevert: () => Promise<void> | void;
   onRunAgent: () => Promise<RunAgentSummary | void> | RunAgentSummary | void;
+  /** Replace a conflicted PR with a fresh plan. Defaults to the transport. */
+  onRerunAgent?: (stepKey: string) => Promise<void> | void;
   onReconcile?: (stepKey: string, decision: ReconcileDecision) => Promise<void> | void;
   onOpenRecovery?: (changeSetId: string) => void;
 }
@@ -92,12 +97,12 @@ export function HomeScreen({ transport, data, actions }: HomeScreenProps) {
   const [message, setMessage] = useState<string | null>(null);
   const [agentTrace, setAgentTrace] = useState<string | null>(null);
 
-  const conflictRows = bundle?.conflicts ?? [];
+  const conflictRows =
+    bundle?.changeSet.status === "CONFLICT" ? (bundle.conflicts ?? []) : [];
+  const conflictStepKey = conflictRows[0]?.stepKey ?? "step_3";
   useEffect(() => {
-    if (conflictRows.length > 0) {
-      setConflictOpen(true);
-    }
-  }, [conflictRows.length]);
+    setConflictOpen(conflictRows.length > 0);
+  }, [bundle?.changeSet.changeSetId, conflictRows.length]);
 
   const editorStep = useMemo(() => {
     const preferred = data.editorSteps.find((step) => step.stepKey === "step_4");
@@ -299,7 +304,8 @@ export function HomeScreen({ transport, data, actions }: HomeScreenProps) {
                   >
                     Merge
                   </button>
-                  {bundle.changeSet.status === "MERGED" ? (
+                  {bundle.changeSet.status === "MERGED" &&
+                  bundle.changeSet.kind !== "REVERT" ? (
                     <button
                       type="button"
                       disabled={busy}
@@ -307,6 +313,15 @@ export function HomeScreen({ transport, data, actions }: HomeScreenProps) {
                       className="rounded-md border border-zinc-300 px-3 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-50 disabled:opacity-50"
                     >
                       Synthesize Revert PR
+                    </button>
+                  ) : null}
+                  {conflictRows.length > 0 ? (
+                    <button
+                      type="button"
+                      onClick={() => setConflictOpen(true)}
+                      className="rounded-md border border-red-300 px-3 py-1.5 text-xs font-medium text-red-700 hover:bg-red-50"
+                    >
+                      Resolve conflict
                     </button>
                   ) : null}
                   {data.revert ? (
@@ -334,7 +349,7 @@ export function HomeScreen({ transport, data, actions }: HomeScreenProps) {
                 <RecoveryPrBanner
                   changeSetId={bundle.changeSet.changeSetId}
                   parentChangeSetId={bundle.changeSet.parentChangeSetId}
-                  ambiguousSteps={bundle.steps
+                  ambiguousSteps={(data.recoverySteps ?? bundle.steps)
                     .filter(
                       (step) =>
                         step.status === "AMBIGUOUS" || step.status === "FAILED",
@@ -350,6 +365,7 @@ export function HomeScreen({ transport, data, actions }: HomeScreenProps) {
                         : {}),
                     }))}
                   onReconcile={actions.onReconcile}
+                  onResume={() => run(actions.onMerge, "Merge started.")}
                   onRevert={actions.onRevert}
                 />
               ) : null}
@@ -412,7 +428,7 @@ export function HomeScreen({ transport, data, actions }: HomeScreenProps) {
               <ThreeWayConflictModal
                 open={conflictOpen}
                 changeSetId={bundle.changeSet.changeSetId}
-                stepKey={conflictRows[0]?.field ? "step_3" : "step_3"}
+                stepKey={conflictStepKey}
                 connector="stripe"
                 resourceLabel="stripe.charge ch_456"
                 rows={conflictRows}
@@ -421,22 +437,25 @@ export function HomeScreen({ transport, data, actions }: HomeScreenProps) {
                   run(async () => {
                     await transport.resolveConflict?.(
                       bundle.changeSet.changeSetId,
-                      "step_3",
+                      conflictStepKey,
                       resolution,
                     );
                     setConflictOpen(false);
                   }, `Conflict resolved with ${resolution}.`)
                 }
                 onRerunAgent={() =>
-                  run(
-                    () =>
-                      transport.resolveConflict?.(
+                  run(async () => {
+                    if (actions.onRerunAgent) {
+                      await actions.onRerunAgent(conflictStepKey);
+                    } else {
+                      await transport.resolveConflict?.(
                         bundle.changeSet.changeSetId,
-                        "step_3",
+                        conflictStepKey,
                         "RERUN_AGENT",
-                      ),
-                    "Agent will re-plan with fresh state.",
-                  )
+                      );
+                    }
+                    setConflictOpen(false);
+                  }, "Agent re-planned with fresh state.")
                 }
                 onClose={() => setConflictOpen(false)}
               />

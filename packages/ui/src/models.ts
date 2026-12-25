@@ -70,6 +70,8 @@ export interface AuditLedgerEntry {
 
 /** One conflicting field in a 3-way business merge conflict. */
 export interface ConflictRow {
+  /** Step whose read drifted, when known. */
+  stepKey?: string;
   /** Field path, e.g. `amount_refunded`. */
   field: string;
   /** Value captured when the agent took its snapshot. */
