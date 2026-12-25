@@ -1,8 +1,8 @@
+import { cloudflare } from "@cloudflare/vite-plugin";
 import tailwindcss from "@tailwindcss/vite";
 import { sentryTanstackStart } from "@sentry/tanstackstart-react/vite";
 import { tanstackStart } from "@tanstack/react-start/plugin/vite";
 import viteReact from "@vitejs/plugin-react";
-import { nitro } from "nitro/vite";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { defineConfig } from "vite";
@@ -23,10 +23,10 @@ export default defineConfig({
     port: 3000,
   },
   plugins: [
+    // Cloudflare Workers: the plugin builds the SSR environment for the
+    // Workers runtime and writes the deploy config that `wrangler deploy` reads.
+    cloudflare({ viteEnvironment: { name: "ssr" } }),
     tanstackStart(),
-    // Node.js runtime preset: emits `.output/server/index.mjs` for Node hosts
-    // (Vercel Node, Railway, Fly) without tying the app to a vendor runtime.
-    nitro({ preset: "node-server" }),
     tailwindcss(),
     viteReact(),
     // Sourcemap upload is gated on the auth token so CI builds without Sentry

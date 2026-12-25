@@ -6,7 +6,6 @@ dist/
 build/
 .output/
 .vinxi/
-.vercel/
 *.tsbuildinfo
 
 # Local environment & secrets (never commit)
@@ -51,3 +50,7 @@ Thumbs.db
 !docs/public/**/*.md
 !packages/**/README.md
 !apps/**/README.md
+
+# Cloudflare Workers local state and secrets
+.dev.vars
+.wrangler/

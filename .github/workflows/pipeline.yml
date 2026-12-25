@@ -61,6 +61,62 @@ jobs:
         with:
           needs-json: ${{ toJSON(needs) }}
 
+  # The web app runs on Cloudflare Workers (static assets + SSR) through the
+  # organisation workflow. A same-repository pull request gets a preview, a push
+  # to main gets the production deployment. Fork pull requests never receive the
+  # Cloudflare secrets, so they skip it. The Convex backend is deployed
+  # separately with `npx convex deploy`; see docs/public/deploy.md.
+  # A repository without the Cloudflare secrets skips the deployment with a
+  # warning instead of failing the pipeline. Set both secrets to enable it.
+  cloudflare-secrets:
+    name: cloudflare secrets
+    needs: [ci-gate]
+    if: always() && needs['ci-gate'].result == 'success'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    outputs:
+      present: ${{ steps.check.outputs.present }}
+    steps:
+      - id: check
+        env:
+          TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          ACCOUNT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          if [ -n "$TOKEN" ] && [ -n "$ACCOUNT" ]; then
+            echo "present=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "present=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::CLOUDFLARE_API_TOKEN or CLOUDFLARE_ACCOUNT_ID is not set; the web deployment is skipped (docs/public/deploy.md)"
+          fi
+
+  web-deploy:
+    name: web deploy
+    needs: [ci-gate, cloudflare-secrets]
+    if: >-
+      always() && needs['ci-gate'].result == 'success' &&
+      needs['cloudflare-secrets'].outputs.present == 'true' &&
+      (github.event_name == 'push' ||
+      (github.event_name == 'pull_request' &&
+      github.event.pull_request.head.repo.full_name == github.repository))
+    uses: maziazi-labs/ci-templates/.github/workflows/cd-frontend.yml@v1.6.0
+    with:
+      mode: ${{ github.event_name == 'pull_request' && 'preview' || 'production' }}
+      use-self-hosted: ${{ !inputs.force-github-runner }}
+      working-directory: apps/web
+      container-image: mirror.gcr.io/library/node:22-bookworm-slim
+      # VITE_CONVEX_URL is a public client value inlined at build time.
+      build-command: >-
+        corepack enable &&
+        pnpm install --frozen-lockfile &&
+        VITE_CONVEX_URL=https://enchanted-dove-416.convex.cloud pnpm run build
+      health-url: ${{ github.event_name == 'push' && 'https://sikto-web.maziazi.workers.dev' || '' }}
+    secrets:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    permissions:
+      contents: read
+      deployments: write
+
   versioning:
     name: versioning
     if: always() && needs['ci-gate'].result == 'success' && github.event_name == 'push' && github.ref == 'refs/heads/main'

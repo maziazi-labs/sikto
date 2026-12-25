@@ -1,0 +1,14 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "sikto-web",
+  "main": "@tanstack/react-start/server-entry",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "observability": { "enabled": true },
+  // Public values only. Secrets (OPENAI_API_KEY, SENTRY_DSN, WORKOS_*) are set
+  // with `wrangler secret put`, never committed. `VITE_CONVEX_URL` is a build
+  // input; see the `web-deploy` job in `.github/workflows/pipeline.yml`.
+  "vars": {
+    "CONVEX_URL": "https://enchanted-dove-416.convex.cloud"
+  }
+}
