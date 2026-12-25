@@ -11,7 +11,7 @@ that only fires after a canonical `planHash` and an Ed25519 approval match.
 > **10-second pitch:** agents stage freely, you review once, drift blocks the merge,
 > and nothing irreversible executes without a signed approval.
 
-**Live URL:** <https://sikto-web.vercel.app>
+**Live URL:** <https://sikto-web.maziazi.workers.dev>
 
 ## Why
 

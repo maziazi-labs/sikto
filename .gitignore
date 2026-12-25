@@ -6,7 +6,6 @@ dist/
 build/
 .output/
 .vinxi/
-.vercel/
 *.tsbuildinfo
 
 # Local environment & secrets (never commit)

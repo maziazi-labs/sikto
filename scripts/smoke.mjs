@@ -1,9 +1,9 @@
 // Smoke check for the deployed web app.
-// Usage: SMOKE_URL=https://sikto-web.vercel.app pnpm smoke
+// Usage: SMOKE_URL=https://sikto-web.maziazi.workers.dev pnpm smoke
 // Exits non-zero when SMOKE_URL is invalid or any route is not 200.
 
 const paths = ["/", "/docs", "/audit"];
-const rawUrl = process.env.SMOKE_URL?.trim() || "https://sikto-web.vercel.app";
+const rawUrl = process.env.SMOKE_URL?.trim() || "https://sikto-web.maziazi.workers.dev";
 
 let baseUrl;
 try {
