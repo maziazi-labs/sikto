@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.3.0](https://github.com/maziazi-labs/sikto/compare/sikto-v0.2.0...sikto-v0.3.0) (2026-12-26)
+
+
+### Features
+
+* **convex:** add Hedra v3 client actions with bring-your-own key ([#66](https://github.com/maziazi-labs/sikto/issues/66)) ([f641bcf](https://github.com/maziazi-labs/sikto/commit/f641bcf9ecd44a461ccc8e7f5dffd8df72ae92de))
+* **convex:** execute approved Hedra steps with live status and Recovery PR ([#68](https://github.com/maziazi-labs/sikto/issues/68)) ([38bb64b](https://github.com/maziazi-labs/sikto/commit/38bb64b15b316db7e48e98c99394552475687bdf))
+* **registry:** add Hedra connector manifest and campaign scenario ([#64](https://github.com/maziazi-labs/sikto/issues/64)) ([111d1e0](https://github.com/maziazi-labs/sikto/commit/111d1e0fc7cc39ec699a0a495be905510351f26b))
+* **web:** add Hedra connect panel, mode badge, and Sentry key scrubbing ([#67](https://github.com/maziazi-labs/sikto/issues/67)) ([aced301](https://github.com/maziazi-labs/sikto/commit/aced30114fc302e8e41c033290fc9f78b946913b))
+
 ## [0.2.0](https://github.com/maziazi-labs/sikto/compare/sikto-v0.1.0...sikto-v0.2.0) (2026-12-26)
 
 
