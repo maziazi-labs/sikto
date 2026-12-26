@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { HomeApp } from "../components/home-app";
+import { StartScreen } from "../components/start-screen";
 
 interface IndexSearch {
   auth?: string;
@@ -16,18 +16,18 @@ function HomePage() {
   const { auth } = Route.useSearch();
 
   return (
-    <div className="space-y-6">
+    <div>
       {auth ? (
         <div
           role="alert"
-          className="rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-xs text-amber-900"
+          className="mx-auto mb-4 w-full max-w-6xl rounded-panel border border-role-production/50 bg-surface-raised px-4 py-3 text-xs text-role-production"
         >
           {auth === "unconfigured"
             ? "WorkOS AuthKit is not configured in this environment. Sandbox Mode remains available."
             : "WorkOS sign-in did not complete. Please try again or continue in Sandbox Mode."}
         </div>
       ) : null}
-      <HomeApp />
+      <StartScreen />
     </div>
   );
 }

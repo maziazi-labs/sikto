@@ -5,7 +5,8 @@ import type { ReconcileDecision } from "@sikto/ui";
 import { runBillingAgent } from "../lib/agent-server";
 import { useConvexSiktoData } from "../lib/convex-transport";
 import { useDemoSessionId, useSandboxSiktoData } from "../lib/use-sandbox";
-import { HomeScreen, type HomeData, type RunAgentSummary } from "./home-screen";
+import { type HomeData, type RunAgentSummary } from "./home-screen";
+import { ReviewScreen } from "./review-screen";
 
 function summarizeRun(
   result: Awaited<ReturnType<typeof runBillingAgent>>,
@@ -18,8 +19,8 @@ function summarizeRun(
   };
 }
 
-function SandboxHome() {
-  const [selectedId, setSelectedId] = useState<string | undefined>(undefined);
+function SandboxHome({ initialChangeSetId }: { initialChangeSetId?: string }) {
+  const [selectedId, setSelectedId] = useState<string | undefined>(initialChangeSetId);
   const data = useSandboxSiktoData(selectedId);
   const record = data.record;
 
@@ -66,7 +67,8 @@ function SandboxHome() {
   const changeSetId = data.bundle?.changeSet.changeSetId;
 
   return (
-    <HomeScreen
+    <ReviewScreen
+      onResetSandbox={() => setSelectedId(undefined)}
       transport={data.transport}
       data={homeData}
       actions={{
@@ -125,9 +127,9 @@ function SandboxHome() {
   );
 }
 
-function ConvexHome() {
+function ConvexHome({ initialChangeSetId }: { initialChangeSetId?: string }) {
   const { demoSessionId, resetDemoSessionId } = useDemoSessionId();
-  const [selectedId, setSelectedId] = useState<string | undefined>(undefined);
+  const [selectedId, setSelectedId] = useState<string | undefined>(initialChangeSetId);
   const data = useConvexSiktoData(selectedId, demoSessionId || undefined);
   const record = data.record;
   const seededRef = useRef<string | null>(null);
@@ -143,6 +145,10 @@ function ConvexHome() {
       mountedRef.current = false;
     };
   }, []);
+
+  useEffect(() => {
+    if (initialChangeSetId) setSelectedId(initialChangeSetId);
+  }, [initialChangeSetId]);
 
   // First visit (or after "Reset sandbox"): seed the visitor's session with
   // the double-billing scenario. The session is empty for a brand-new
@@ -261,18 +267,6 @@ function ConvexHome() {
 
   return (
     <>
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="font-mono text-[11px] text-zinc-500">
-          Sandbox session: {demoSessionId || "…"}
-        </p>
-        <button
-          type="button"
-          onClick={resetSandbox}
-          className="rounded-md border border-zinc-300 bg-white px-3 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-50"
-        >
-          Reset sandbox
-        </button>
-      </div>
       {seedError ? (
         <div
           role="alert"
@@ -288,7 +282,8 @@ function ConvexHome() {
           </button>
         </div>
       ) : null}
-      <HomeScreen
+      <ReviewScreen
+        onResetSandbox={resetSandbox}
         transport={data.transport}
         data={homeData}
         actions={{
@@ -348,7 +343,15 @@ function ConvexHome() {
   );
 }
 
-export function HomeApp() {
+export function HomeApp({
+  initialChangeSetId,
+}: {
+  initialChangeSetId?: string;
+} = {}) {
   const convexUrl = import.meta.env.VITE_CONVEX_URL as string | undefined;
-  return convexUrl ? <ConvexHome /> : <SandboxHome />;
+  return convexUrl ? (
+    <ConvexHome initialChangeSetId={initialChangeSetId} />
+  ) : (
+    <SandboxHome initialChangeSetId={initialChangeSetId} />
+  );
 }

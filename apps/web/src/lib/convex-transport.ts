@@ -14,7 +14,7 @@
 
 import { useConvex, useQuery } from "convex/react";
 import { makeFunctionReference } from "convex/server";
-import { useMemo, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 
 import type {
   AuditLedgerEntry,
@@ -225,7 +225,10 @@ function parseJson<T>(text: string | undefined, fallback: T): T {
   }
 }
 
-function toInboxItem(doc: ConvexChangeSetDoc): PrInboxItem {
+function toInboxItem(
+  doc: ConvexChangeSetDoc,
+  stepCount?: number,
+): PrInboxItem {
   return {
     changeSetId: doc._id,
     title: doc.title,
@@ -240,7 +243,7 @@ function toInboxItem(doc: ConvexChangeSetDoc): PrInboxItem {
       ? { estimatedCostUsd: doc.estimatedCostUsd }
       : {}),
     createdAt: doc.createdAt,
-    stepCount: undefined,
+    ...(stepCount !== undefined ? { stepCount } : {}),
     ...(doc.parentChangeSetId
       ? { parentChangeSetId: doc.parentChangeSetId }
       : {}),
@@ -407,6 +410,13 @@ function toSandboxRecord(bundle: ConvexBundleDoc): SandboxChangeSet {
 export interface ConvexTransportRuntime {
   list: ConvexChangeSetDoc[] | undefined;
   bundle: ConvexBundleDoc | null | undefined;
+  /** Step counts resolved for listed change sets (selected bundle wins). */
+  stepCounts?: Record<string, number>;
+  fetchStepCount?: (changeSetId: string) => Promise<number | undefined>;
+  invokeQuery?: <Args extends Record<string, unknown>>(
+    ref: Parameters<ReturnType<typeof useConvex>["query"]>[0],
+    args: Args,
+  ) => Promise<unknown>;
   invokeMutation: <Args extends Record<string, unknown>>(
     ref: Parameters<ReturnType<typeof useConvex>["mutation"]>[0],
     args: Args,
@@ -425,14 +435,31 @@ export class ConvexTransport implements SiktoTransport {
   ) {}
 
   async listChangeSets(filter: ChangeSetFilter = {}): Promise<PrInboxItem[]> {
-    return (this.runtime.list ?? [])
-      .filter(
-        (doc) =>
-          (!filter.status || filter.status.includes(doc.status)) &&
-          (!filter.kind || filter.kind.includes(doc.kind)) &&
-          (!filter.sessionId || filter.sessionId === doc.sessionId),
-      )
-      .map(toInboxItem);
+    const docs = (this.runtime.list ?? []).filter(
+      (doc) =>
+        (!filter.status || filter.status.includes(doc.status)) &&
+        (!filter.kind || filter.kind.includes(doc.kind)) &&
+        (!filter.sessionId || filter.sessionId === doc.sessionId),
+    );
+    const counts = { ...(this.runtime.stepCounts ?? {}) };
+    if (this.runtime.bundle) {
+      counts[this.runtime.bundle.changeSet._id] = this.runtime.bundle.steps.length;
+    }
+    const fetcher = this.runtime.fetchStepCount;
+    if (fetcher) {
+      await Promise.all(
+        docs.map(async (doc) => {
+          if (counts[doc._id] !== undefined) return;
+          try {
+            const count = await fetcher(doc._id);
+            if (count !== undefined) counts[doc._id] = count;
+          } catch {
+            // ponytail: a missing bundle must not blank the whole inbox.
+          }
+        }),
+      );
+    }
+    return docs.map((doc) => toInboxItem(doc, counts[doc._id]));
   }
 
   /**
@@ -775,7 +802,55 @@ export function useConvexSiktoData(
   const list = useQuery(listBySessionRef, activeSessionId ? listArgs : "skip") as
     | ConvexChangeSetDoc[]
     | undefined;
-  const inboxItems = useMemo(() => (list ?? []).map(toInboxItem), [list]);
+  // ponytail: listBySession returns docs without steps, so stepCount for the
+  // inbox is resolved by one getBundle query per listed id (memoized in
+  // state). Upgrade path: carry a stepCount field on the list query result.
+  const [stepCounts, setStepCounts] = useState<Record<string, number>>({});
+  const stepCountsRef = useRef(stepCounts);
+  stepCountsRef.current = stepCounts;
+  const fetchStepCount = useMemo(
+    () => async (changeSetId: string) => {
+      const cached = stepCountsRef.current[changeSetId];
+      if (cached !== undefined) return cached;
+      if (!activeSessionId) return undefined;
+      const bundleDoc = (await client.query(getBundleRef, {
+        changeSetId,
+        orgId: DEMO_ORG_ID,
+        demoSessionId: activeSessionId,
+      })) as ConvexBundleDoc | null;
+      if (!bundleDoc) return undefined;
+      const count = bundleDoc.steps.length;
+      setStepCounts((prev) =>
+        prev[changeSetId] === count ? prev : { ...prev, [changeSetId]: count },
+      );
+      return count;
+    },
+    [activeSessionId, client],
+  );
+  const listIdsKey = (list ?? []).map((doc) => doc._id).join(",");
+  useEffect(() => {
+    if (!list?.length || !activeSessionId) return;
+    let cancelled = false;
+    void Promise.all(
+      list.map(async (doc) => {
+        try {
+          await fetchStepCount(doc._id);
+        } catch {
+          // Inbox renders without a count until the bundle resolves.
+        }
+      }),
+    ).then(() => {
+      if (cancelled) return;
+    });
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [listIdsKey, activeSessionId, fetchStepCount]);
+  const inboxItems = useMemo(
+    () => (list ?? []).map((doc) => toInboxItem(doc, stepCounts[doc._id])),
+    [list, stepCounts],
+  );
   const inboxIds = useMemo(
     () => inboxItems.map((item) => item.changeSetId),
     [inboxItems],
@@ -826,6 +901,13 @@ export function useConvexSiktoData(
         {
           list,
           bundle,
+          stepCounts,
+          fetchStepCount,
+          invokeQuery: (ref, args) =>
+            client.query(
+              ref as Parameters<typeof client.query>[0],
+              args as never,
+            ),
           invokeMutation: (ref, args) =>
             client.mutation(
               ref as Parameters<typeof client.mutation>[0],
@@ -834,7 +916,7 @@ export function useConvexSiktoData(
         },
         listArgs,
       ),
-    [bundle, client, list, listArgs],
+    [bundle, client, fetchStepCount, list, listArgs, stepCounts],
   );
 
   const mirrorRecord = mirrorChangeSetId
@@ -857,10 +939,15 @@ export function useConvexSiktoData(
     return extras.length ? [...inboxItems, ...extras] : inboxItems;
   }, [inboxItems, mirrorRecord, sandboxVersion]);
 
-  const mappedBundle = useMemo(
-    () => (bundle ? toBundle(bundle) : undefined),
-    [bundle],
-  );
+  const mappedBundle = useMemo(() => {
+    if (!bundle) return undefined;
+    const base = toBundle(bundle);
+    const count = stepCounts[bundle.changeSet._id] ?? bundle.steps.length;
+    return {
+      ...base,
+      changeSet: { ...base.changeSet, stepCount: count },
+    };
+  }, [bundle, stepCounts]);
   const resolvedBundle = mirrorRecord
     ? sandboxTransport.getSync(mirrorRecord.changeSetId)
     : mappedBundle;

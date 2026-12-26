@@ -2,7 +2,7 @@
 // Usage: SMOKE_URL=https://sikto-web.maziazi.workers.dev pnpm smoke
 // Exits non-zero when SMOKE_URL is invalid or any route is not 200.
 
-const paths = ["/", "/docs", "/audit"];
+const paths = ["/", "/review", "/docs", "/audit"];
 const rawUrl = process.env.SMOKE_URL?.trim() || "https://sikto-web.maziazi.workers.dev";
 
 let baseUrl;
