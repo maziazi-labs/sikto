@@ -18,5 +18,9 @@ export const Route = createFileRoute("/review")({
 
 function ReviewPage() {
   const { changeSetId } = Route.useSearch();
-  return <HomeApp initialChangeSetId={changeSetId} />;
+  return (
+    <div className="mx-auto w-full max-w-6xl px-4 py-8 [&_aside]:min-w-0">
+      <HomeApp initialChangeSetId={changeSetId} />
+    </div>
+  );
 }
