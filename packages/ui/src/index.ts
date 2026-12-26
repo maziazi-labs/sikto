@@ -55,6 +55,13 @@ export type {
 export { AuditLedgerView } from "./components/AuditLedgerView";
 export type { AuditLedgerViewProps } from "./components/AuditLedgerView";
 
+export { HedraConnectPanel } from "./components/HedraConnectPanel";
+export type {
+  HedraConnectEstimate,
+  HedraConnectMode,
+  HedraConnectPanelProps,
+} from "./components/HedraConnectPanel";
+
 export {
   SiktoTransportProvider,
   useOptionalSiktoTransport,

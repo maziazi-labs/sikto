@@ -7,6 +7,7 @@
  * initialize the SDK as a no-op instead of failing the build.
  */
 import * as Sentry from "@sentry/tanstackstart-react";
+import { createSentryBeforeSend } from "./src/lib/sentry-scrub.ts";
 
 Sentry.init({
   dsn: process.env.SENTRY_DSN,
@@ -15,4 +16,6 @@ Sentry.init({
   // Capture 100% of the demo traces; lower this in production.
   tracesSampleRate: 1.0,
   sendDefaultPii: false,
+  // Strip any visitor-provided Hedra key and any Authorization header.
+  beforeSend: createSentryBeforeSend(),
 });

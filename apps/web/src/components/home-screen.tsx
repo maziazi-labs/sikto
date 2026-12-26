@@ -1,9 +1,11 @@
 import { useEffect, useMemo, useState } from "react";
 import { useQuery } from "convex/react";
 import { makeFunctionReference } from "convex/server";
+import { HEDRA_FIXTURE_PRICE_SOURCE } from "@sikto/registry";
 
 import {
   CommitDagLiveView,
+  HedraConnectPanel,
   InlineStepEditor,
   KindBadge,
   PlanHashChip,
@@ -24,6 +26,13 @@ import {
 } from "@sikto/ui";
 
 import { useSiktoAuth } from "../lib/auth-client";
+import {
+  createHedraEstimateInvoker,
+  describeHedraPlanCost,
+  HEDRA_VALIDATION_INPUT,
+  HEDRA_VALIDATION_MODEL,
+  useHedraKey,
+} from "../lib/hedra-key";
 import { canForceApply } from "../lib/rbac";
 import { buildSentryIssueUrl } from "../lib/sentry-links";
 import { useDemoSessionId } from "../lib/use-sandbox";
@@ -103,6 +112,26 @@ export function HomeScreen({ transport, data, actions }: HomeScreenProps) {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [agentTrace, setAgentTrace] = useState<string | null>(null);
+  const convexUrl = import.meta.env.VITE_CONVEX_URL as string | undefined;
+  const invokeHedraEstimate = useMemo(
+    () => (convexUrl ? createHedraEstimateInvoker(convexUrl) : undefined),
+    [convexUrl],
+  );
+  const hedra = useHedraKey(invokeHedraEstimate);
+  const simulatedHedraEstimate = useMemo(() => {
+    const quote = HEDRA_FIXTURE_PRICE_SOURCE.estimate({
+      action: "hedra.models.estimate",
+      media: "image",
+      model: HEDRA_VALIDATION_MODEL,
+      quality: HEDRA_VALIDATION_INPUT.quality,
+      count: 1,
+    });
+    return {
+      model: HEDRA_VALIDATION_MODEL,
+      cost: quote.totalCostUsd,
+      currency: "USD",
+    };
+  }, []);
 
   const conflictRows =
     bundle?.changeSet.status === "CONFLICT" ? (bundle.conflicts ?? []) : [];
@@ -141,6 +170,16 @@ export function HomeScreen({ transport, data, actions }: HomeScreenProps) {
     bundle.changeSet.status !== "MERGED" &&
     bundle.changeSet.status !== "COMMITTING";
   const sentryEventId = data.recovery?.sentryEventId;
+  const planCostDisplay = describeHedraPlanCost({
+    mode: hedra.mode,
+    ...(bundle?.changeSet.estimatedCostUsd !== undefined
+      ? { planCostUsd: bundle.changeSet.estimatedCostUsd }
+      : {}),
+    probeEstimate: hedra.estimate,
+    // The bundle cost is registry fixture/sandbox data until per-step live
+    // Hedra estimates are wired; never label it live.
+    planCostIsLive: false,
+  });
 
   async function run(action: () => Promise<void> | void, success?: string) {
     setBusy(true);
@@ -214,6 +253,16 @@ export function HomeScreen({ transport, data, actions }: HomeScreenProps) {
           {message}
         </p>
       ) : null}
+
+      <HedraConnectPanel
+        mode={hedra.mode}
+        estimate={hedra.estimate}
+        simulatedEstimate={simulatedHedraEstimate}
+        busy={hedra.busy}
+        error={hedra.error}
+        onConnect={hedra.connect}
+        onDisconnect={hedra.disconnect}
+      />
 
       {productionUrl && import.meta.env.VITE_CONVEX_URL ? (
         <ProductionDriftBanner demoSessionId={demoSessionId} />
@@ -401,12 +450,42 @@ export function HomeScreen({ transport, data, actions }: HomeScreenProps) {
                 </section>
               ) : null}
 
+              <div className="flex flex-wrap items-center gap-2 text-xs text-zinc-600">
+                <span
+                  className={
+                    planCostDisplay.priceSource === "live"
+                      ? "rounded-full bg-emerald-500/10 px-2 py-0.5 font-medium text-emerald-700 ring-1 ring-inset ring-emerald-500/25"
+                      : "rounded-full bg-amber-500/10 px-2 py-0.5 font-medium text-amber-700 ring-1 ring-inset ring-amber-500/25"
+                  }
+                  data-hedra-price-source={planCostDisplay.priceSource}
+                >
+                  {planCostDisplay.priceLabel}
+                </span>
+                <span>
+                  {planCostDisplay.priceSource === "live"
+                    ? "Cost shown with estimates from hedra:estimate using your key."
+                    : "Fixture prices only — not Hedra's real prices."}
+                </span>
+                {planCostDisplay.connectionCheckEstimate ? (
+                  <span
+                    className="font-medium text-emerald-700"
+                    data-hedra-connection-check="true"
+                  >
+                    {planCostDisplay.connectionCheckEstimate} (key check only,
+                    not the plan cost)
+                  </span>
+                ) : null}
+              </div>
+
               <SemanticDiffViewer
                 diff={bundle.diff}
-                {...(bundle.changeSet.estimatedCostUsd !== undefined
-                  ? { estimatedCostUsd: bundle.changeSet.estimatedCostUsd }
+                {...(planCostDisplay.estimatedCostUsd !== undefined
+                  ? { estimatedCostUsd: planCostDisplay.estimatedCostUsd }
                   : {})}
-                costNote={data.simulatedDrift ? "production drift detected" : undefined}
+                costNote={[
+                  planCostDisplay.costNote,
+                  ...(data.simulatedDrift ? ["production drift detected"] : []),
+                ].join(" · ")}
               />
 
               {editorStep ? (
