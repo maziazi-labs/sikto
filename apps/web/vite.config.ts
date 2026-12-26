@@ -23,8 +23,13 @@ export default defineConfig({
     port: 3000,
   },
   plugins: [
-    // Cloudflare Workers: the plugin builds the SSR environment for the
-    // Workers runtime and writes the deploy config that `wrangler deploy` reads.
+    // Host: Cloudflare Workers. The shared org workflow
+    // maziazi-labs/ci-templates/cd-frontend.yml@v1.6.0 deploys here and gives
+    // same-repository pull requests a preview plus production a post-deploy
+    // smoke test, so no separate Node host is needed. The plugin builds the SSR
+    // environment for the Workers runtime and writes the deploy config that
+    // `wrangler deploy` reads (apps/web/wrangler.jsonc), replacing the Nitro
+    // `node-server` preset.
     cloudflare({ viteEnvironment: { name: "ssr" } }),
     tanstackStart(),
     tailwindcss(),
