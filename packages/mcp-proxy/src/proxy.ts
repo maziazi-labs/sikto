@@ -27,8 +27,11 @@ import {
   type Tool,
 } from "@modelcontextprotocol/sdk/types.js";
 
+import { hedraManifest, type ConnectorManifest } from "@sikto/registry";
 import {
   createSiktoSession,
+  DEFAULT_MANIFESTS,
+  resolveSiktoTool,
   SIKTO_REQUEST_REVIEW_TOOL_NAME,
   type ImplicitReadRequest,
   type SiktoSessionOptions,
@@ -40,6 +43,12 @@ export const SIKTO_PROXY_SERVER_INFO = {
   name: "sikto-mcp-proxy",
   version: "0.0.0",
 } as const;
+
+/** Manifests used by the stdio proxy by default, including Hedra. */
+export const DEFAULT_PROXY_MANIFESTS: readonly ConnectorManifest[] = [
+  ...DEFAULT_MANIFESTS,
+  hedraManifest,
+];
 
 /** Synthetic tool injected into the upstream `tools/list`. */
 export const SIKTO_REQUEST_REVIEW_TOOL: Tool = {
@@ -85,6 +94,12 @@ export interface SiktoMcpProxyOptions extends SiktoSessionOptions {
   onError?: (error: unknown) => void;
   /** Enable best-effort implicit pre-write reads (default true). */
   implicitReads?: boolean;
+  /**
+   * Block unbound tools instead of staging them through the fail-safe default.
+   * `true` always blocks, `false` never blocks, and omitted blocks once a
+   * Hedra upstream tool is detected (the Hedra MCP proxy policy).
+   */
+  blockUnboundTools?: boolean;
 }
 
 export interface SiktoProxyHandle {
@@ -212,10 +227,57 @@ export function createSiktoProxyServer(
       clearTimeout(handle as ReturnType<typeof setTimeout>);
     });
 
+  const manifests = options.manifests ?? DEFAULT_PROXY_MANIFESTS;
   const session = createSiktoSession({
     ...options,
+    manifests,
     onFlush: options.onFlush,
   });
+
+  /** Tool names the Hedra MCP server is expected to expose. */
+  const isHedraTool = (toolName: string): boolean =>
+    Object.prototype.hasOwnProperty.call(
+      hedraManifest.mcpToolBindings,
+      toolName,
+    ) || /^hedra[._-]/i.test(toolName);
+
+  /** An unbound tool whose own name is a `READ` action in a manifest. */
+  const isManifestReadAction = (toolName: string): boolean =>
+    manifests.some((manifest) => {
+      if (
+        Object.prototype.hasOwnProperty.call(
+          manifest.mcpToolBindings,
+          toolName,
+        )
+      ) {
+        return false;
+      }
+      return manifest.actions[toolName]?.mode === "READ";
+    });
+
+  let hedraUpstreamDetected =
+    options.manifests?.some((manifest) => manifest.connector === "hedra") ===
+    true;
+
+  const detectHedraUpstream = async (): Promise<boolean> => {
+    if (hedraUpstreamDetected) return true;
+    try {
+      const listed = await upstream.listTools();
+      if (listed.tools.some((tool) => isHedraTool(tool.name))) {
+        hedraUpstreamDetected = true;
+      }
+    } catch {
+      // Discovery failure leaves the policy on the prefix/binding detection.
+    }
+    return hedraUpstreamDetected;
+  };
+
+  const shouldBlockUnboundTools = async (): Promise<boolean> => {
+    if (options.blockUnboundTools !== undefined) {
+      return options.blockUnboundTools;
+    }
+    return detectHedraUpstream();
+  };
 
   const implicitReadsEnabled = options.implicitReads !== false;
   const implicitRead = implicitReadsEnabled
@@ -263,6 +325,9 @@ export function createSiktoProxyServer(
 
   server.setRequestHandler(ListToolsRequestSchema, async (request) => {
     const upstreamList = await upstream.listTools(request.params);
+    if (upstreamList.tools.some((tool) => isHedraTool(tool.name))) {
+      hedraUpstreamDetected = true;
+    }
     const tools = upstreamList.tools.filter(
       (tool) => tool.name !== SIKTO_REQUEST_REVIEW_TOOL_NAME,
     );
@@ -306,7 +371,34 @@ export function createSiktoProxyServer(
       }
     }
 
+    if (isHedraTool(toolName)) {
+      hedraUpstreamDetected = true;
+    }
+
     try {
+      const resolved = resolveSiktoTool(toolName, rawArgs, session.manifests);
+      if (resolved.failSafe) {
+        if (isManifestReadAction(toolName)) {
+          // The manifest marks this unbound tool's action as READ: pass it
+          // through without staging it.
+          return (await upstream.callTool({
+            name: toolName,
+            arguments: rawArgs,
+          })) as CallToolResult;
+        }
+        if (await shouldBlockUnboundTools()) {
+          return {
+            isError: true,
+            content: [
+              {
+                type: "text",
+                text: `Tool "${toolName}" is not bound by a connector manifest and is blocked by this proxy. Only manifest-bound actions and manifest READ tools may run.`,
+              },
+            ],
+          };
+        }
+      }
+
       const outcome = await session.callTool(toolName, rawArgs, {
         invoke: async (name, args) =>
           upstream.callTool({ name, arguments: args }),
