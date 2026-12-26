@@ -1,5 +1,22 @@
 # Changelog
 
+## [0.5.0](https://github.com/maziazi-labs/sikto/compare/sikto-v0.4.0...sikto-v0.5.0) (2026-12-26)
+
+
+### Features
+
+* **convex:** add simulated Hedra wallet conflict and safe recovery ([#89](https://github.com/maziazi-labs/sikto/issues/89)) ([ac74872](https://github.com/maziazi-labs/sikto/commit/ac748720b40c523f69cb23cc3e8c965012bd8928))
+* **ui:** add design tokens, self-hosted fonts, focus ring and base controls ([#91](https://github.com/maziazi-labs/sikto/issues/91)) ([baf1d79](https://github.com/maziazi-labs/sikto/commit/baf1d797b8f24d67c0e1e31d26feea6a6ad81802))
+* **ui:** make the conflict dialog explain itself ([#95](https://github.com/maziazi-labs/sikto/issues/95)) ([19c6cba](https://github.com/maziazi-labs/sikto/commit/19c6cbae99850b267ce454710d0fda22efe76453))
+* **web:** bring Production, Audit and Docs onto the design system ([#96](https://github.com/maziazi-labs/sikto/issues/96)) ([10cbd1a](https://github.com/maziazi-labs/sikto/commit/10cbd1a723bc0d8f46361b12c68fa56a6583dbc5))
+* **web:** split home page into Start and Review ([#97](https://github.com/maziazi-labs/sikto/issues/97)) ([3522f0d](https://github.com/maziazi-labs/sikto/commit/3522f0d13c714e8a046e01401d956c88f843cedd))
+
+
+### Bug Fixes
+
+* **convex:** refuse to approve a recovery before its failed step is settled ([#88](https://github.com/maziazi-labs/sikto/issues/88)) ([a596269](https://github.com/maziazi-labs/sikto/commit/a5962696c1dc3dbeaf5013219384d8b0aeb6f94e))
+* **web:** fix phone overflow, false empty inbox and missing favicon ([#87](https://github.com/maziazi-labs/sikto/issues/87)) ([706ec0d](https://github.com/maziazi-labs/sikto/commit/706ec0dda2583cf1f427494daac8b4cb1f61258e))
+
 ## [0.4.0](https://github.com/maziazi-labs/sikto/compare/sikto-v0.3.0...sikto-v0.4.0) (2026-12-26)
 
 
