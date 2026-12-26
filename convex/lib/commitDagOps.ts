@@ -474,6 +474,13 @@ export function checkCasPreflight(
       production.resourceType,
       production.resourceId,
     );
+    // Drift on a resource only used by omitted steps cannot block this commit.
+    const users = input.steps.filter(
+      (step) =>
+        step.connector === production.connector &&
+        containsId(parseJsonObject(step.argsJson), production.resourceId),
+    );
+    if (users.length > 0 && users.every((step) => step.omitted)) continue;
     const snapshot = snapshots.find(
       (candidate) =>
         resourceKey(
@@ -484,19 +491,9 @@ export function checkCasPreflight(
     );
     const matchingStep = snapshot
       ? findStepForSnapshot(snapshot, input.steps)
-      : input.steps.find(
-          (step) =>
-            step.connector === production.connector &&
-            !step.omitted &&
-            step.argsJson.includes(production.resourceId),
-        ) ??
-        input.steps.find(
-          (step) =>
-            step.connector === production.connector && !step.omitted,
-        );
-    const stepArgs = matchingStep
-      ? parseJsonObject(matchingStep.argsJson)
-      : undefined;
+      : users.find((step) => !step.omitted);
+    if (!matchingStep) continue;
+    const stepArgs = parseJsonObject(matchingStep.argsJson);
 
     for (const [field, value] of Object.entries(fields)) {
       if (reportedFields.has(`${key}\u0000${field}`)) continue;

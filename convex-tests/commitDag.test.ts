@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
+import * as changeSets from "../convex/changeSets.js";
 import * as sandboxProduction from "../convex/sandboxProduction.js";
 import {
   checkCasPreflight,
@@ -400,6 +401,7 @@ describe("real cross-tab production drift", () => {
   const seedProduction = handlerOf(sandboxProduction.seed);
   const updateField = handlerOf(sandboxProduction.updateField);
   const getForSession = handlerOf(sandboxProduction.getForSession);
+  const resolveConflict = handlerOf(changeSets.resolveConflict);
 
   it("returns CONFLICT from approveAndLock after sandboxProduction changes, with no dispatch", async () => {
     const { ctx, changeSetId, planHash } = await seedOpenChangeSet();
@@ -474,5 +476,38 @@ describe("real cross-tab production drift", () => {
     })) as Array<{ fields: Record<string, unknown> }>;
     expect(visitorB.flatMap((r) => Object.values(r.fields))).not.toContain("starter");
     expect(visitorARows.flatMap((r) => Object.values(r.fields))).toContain("starter");
+  });
+
+  it("clears the conflict after DROP_STEP so approveAndLock no longer blocks on that resource", async () => {
+    const { ctx, changeSetId, planHash } = await seedOpenChangeSet();
+    await seedProduction(ctx, { demoSessionId: "visitor-a" });
+    await updateField(ctx, {
+      demoSessionId: "visitor-a",
+      connector: "stripe",
+      resourceType: "charge",
+      resourceId: "ch_456",
+      field: "charge.amount_refunded",
+      value: 9900,
+    });
+    expect((await approve(ctx, changeSetId, planHash)).lock.status).toBe(
+      "CONFLICT",
+    );
+
+    await resolveConflict(ctx, {
+      changeSetId,
+      stepKey: "step_3",
+      resolution: "DROP_STEP",
+      demoSessionId: "visitor-a",
+    });
+    const afterDrop = row(ctx, "changeSets", (r) => r._id === changeSetId);
+    const { lock, scheduled } = await approve(
+      ctx,
+      changeSetId,
+      String(afterDrop?.planHash),
+    );
+    expect(lock.status).toBe("COMMITTING");
+    expect(scheduled.map((call: { name: string }) => call.name)).toContain(
+      "commitDag:execute",
+    );
   });
 });
