@@ -14,6 +14,7 @@ import {
   type ReversibilityTier,
   type StepStatus,
 } from "@sikto/core";
+import { evaluateAction, hedraManifest } from "@sikto/registry";
 
 import type {
   PlanStepRecord,
@@ -22,6 +23,31 @@ import type {
 
 /** Delay of the stuck-commit watchdog scheduled by `approveAndLock`. */
 export const STUCK_COMMIT_WATCHDOG_MS = 90_000;
+
+/** Simulated Hedra API wallet row in `sandboxProduction`. */
+export const HEDRA_WALLET_CONNECTOR = "hedra";
+export const HEDRA_WALLET_RESOURCE_TYPE = "wallet";
+export const HEDRA_WALLET_RESOURCE_ID = "hedra_wallet";
+export const HEDRA_WALLET_FIELD = "wallet.balanceUsd";
+/** Covers the default Hedra campaign (5 fast videos + 1 voice-over = $10.30). */
+export const HEDRA_WALLET_STARTING_BALANCE_USD = 20;
+
+export function isSimulatedHedraWallet(
+  connector: string,
+  resourceType: string,
+): boolean {
+  return (
+    connector === HEDRA_WALLET_CONNECTOR &&
+    resourceType === HEDRA_WALLET_RESOURCE_TYPE
+  );
+}
+
+/** Nested record shape used by read-set snapshots of the Hedra wallet. */
+export function hedraWalletSnapshotRecord(balanceUsd: number): {
+  wallet: { balanceUsd: number };
+} {
+  return { wallet: { balanceUsd } };
+}
 
 /**
  * Canonical idempotency key:
@@ -273,6 +299,27 @@ export function hashWatchedValues(
   );
 }
 
+/** Estimated total cost of the Hedra steps that are not left out. */
+export function estimatedActivePlanCostUsd(
+  steps: readonly PlanCapableStep[],
+): number {
+  let total = 0;
+  for (const step of steps) {
+    if (step.omitted || step.connector !== HEDRA_WALLET_CONNECTOR) continue;
+    if (!Object.prototype.hasOwnProperty.call(hedraManifest.actions, step.action)) {
+      continue;
+    }
+    const args = parseJsonObject(step.argsJson) ?? {};
+    const evaluation = evaluateAction({
+      manifest: hedraManifest,
+      action: step.action,
+      args,
+    });
+    total += evaluation.blastRadius.estimatedCostUsd ?? 0;
+  }
+  return Math.round(total * 100) / 100;
+}
+
 function findStepForSnapshot(
   snapshot: PlanCapableSnapshot,
   steps: readonly PlanCapableStep[],
@@ -362,6 +409,7 @@ export function checkCasPreflight(
 ): CasPreflightResult {
   const entries: ConflictEntry[] = [];
   const reportedFields = new Set<string>();
+  const activePlanCostUsd = estimatedActivePlanCostUsd(input.steps);
   const resourceKey = (connector: string, resourceType: string, resourceId: string) =>
     `${connector}\u0000${resourceType}\u0000${resourceId}`;
   const productionByResource = new Map(
@@ -381,6 +429,10 @@ export function checkCasPreflight(
     const stepArgs = matchingStep
       ? parseJsonObject(matchingStep.argsJson)
       : undefined;
+    const walletSnapshot = isSimulatedHedraWallet(
+      snapshot.connector,
+      snapshot.resourceType,
+    );
     const production = productionByResource.get(
       resourceKey(
         snapshot.connector,
@@ -422,6 +474,10 @@ export function checkCasPreflight(
       currentFieldHash !== expectedHash ||
       Boolean(
         production &&
+          // The wallet snapshot is the source of truth for the wallet: its
+          // value is rebased when a wallet conflict is resolved, while the
+          // production baseline stays at seeding for the production page.
+          !walletSnapshot &&
           JSON.stringify(production.fieldsJson) !==
             JSON.stringify(production.baselineJson ?? production.fieldsJson),
       );
@@ -439,7 +495,11 @@ export function checkCasPreflight(
       field,
       snapshotValue: before,
       productionValue: after,
-      plannedValue: plannedValueForField(field, stepArgs),
+      plannedValue:
+        snapshot.connector === HEDRA_WALLET_CONNECTOR &&
+        field === HEDRA_WALLET_FIELD
+          ? activePlanCostUsd
+          : plannedValueForField(field, stepArgs),
       status: "CONFLICT",
       resolution: "RE_RUN_AGENT",
     });
@@ -466,6 +526,13 @@ export function checkCasPreflight(
   // (e.g. subscription plan or invoice state); report those too so any edit in
   // the production tab turns the PR into a 3-way conflict.
   for (const production of input.productionRecords ?? []) {
+    // The simulated Hedra wallet is checked only against the wallet read-set
+    // snapshot captured by a keyless Hedra pull request. A run with the
+    // visitor's own key has no wallet snapshot, and another scenario's wallet
+    // edit must never block it.
+    if (isSimulatedHedraWallet(production.connector, production.resourceType)) {
+      continue;
+    }
     const baseline =
       parseJsonObject(production.baselineJson ?? production.fieldsJson) ?? {};
     const fields = parseJsonObject(production.fieldsJson) ?? {};

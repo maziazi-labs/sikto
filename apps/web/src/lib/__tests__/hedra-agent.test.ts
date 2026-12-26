@@ -8,6 +8,7 @@ import {
   HEDRA_CHAT_MODEL,
   HEDRA_LIVE_LABEL,
   HEDRA_SCRIPTED_LABEL,
+  HEDRA_SIMULATED_WALLET,
   resolveHedraToolAction,
   runHedraAgent,
 } from "../hedra-agent";
@@ -476,6 +477,34 @@ describe("runHedraAgent (no key, deterministic scripted agent)", () => {
     }
     expect(calls.filter((call) => call.fn === "stageStep")).toHaveLength(3);
     expect(calls[0]?.args.title).toContain("Scripted agent");
+  });
+
+  it("saves the simulated wallet read snapshot without a key", async () => {
+    const { api, calls } = fakeApi();
+
+    await runHedraAgent(
+      {
+        demoSessionId: "visitor-9",
+        brief: "Launch a Hedra promo campaign",
+      },
+      { api },
+    );
+
+    const snapshots = calls.filter(
+      (call) => call.fn === "saveReadSnapshot",
+    );
+    expect(snapshots).toHaveLength(1);
+    expect(snapshots[0]?.args).toMatchObject({
+      changeSetId: "cs_hedra_1",
+      connector: HEDRA_SIMULATED_WALLET.connector,
+      resourceType: HEDRA_SIMULATED_WALLET.resourceType,
+      resourceId: HEDRA_SIMULATED_WALLET.resourceId,
+      watchedFields: [...HEDRA_SIMULATED_WALLET.watchedFields],
+      record: {
+        wallet: { balanceUsd: HEDRA_SIMULATED_WALLET.balanceUsd },
+      },
+      demoSessionId: "visitor-9",
+    });
   });
 
   it("returns the planned steps in memory when Convex is not configured", async () => {

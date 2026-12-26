@@ -16,6 +16,7 @@ import {
   assertCanOmit,
   authorizeChangeSet,
   buildIdempotencyKey,
+  buildReadSnapshot,
   createDraftCore,
   finalizeDraftToOpenCore,
   loadChangeSetOrThrow,
@@ -27,9 +28,15 @@ import {
   stageStepCore,
 } from "./lib/changeSetOps";
 import {
+  HEDRA_WALLET_FIELD,
+  hedraWalletSnapshotRecord,
+  isSimulatedHedraWallet,
+} from "./lib/commitDagOps";
+import {
   assertSandboxChangeSetLimit,
   assertSandboxStepLimit,
 } from "./sandboxCleanup";
+import { loadHedraWalletBalance } from "./sandboxProduction";
 
 const approvalChannelValidator = v.union(
   v.literal("web_ui"),
@@ -460,6 +467,15 @@ function conflictingStepKeys(conflictJson: string | undefined): string[] {
   return entries.flatMap((entry) => entry.stepKey ?? []);
 }
 
+/** Fields named by the 3-way conflict the CAS pre-flight stored. */
+function conflictingFields(conflictJson: string | undefined): string[] {
+  if (conflictJson === undefined) return [];
+  const { entries = [] } = parseJsonField(conflictJson, "conflictJson") as {
+    entries?: Array<{ field?: string }>;
+  };
+  return entries.flatMap((entry) => entry.field ?? []);
+}
+
 /** `stepKey` plus every active step that depends on it, in plan order. */
 function withActiveDependents(
   steps: readonly Doc<"changeSetSteps">[],
@@ -479,6 +495,46 @@ function withActiveDependents(
   return steps
     .filter((step) => dropped.has(step.stepKey))
     .map((step) => step.stepKey);
+}
+
+/**
+ * Accept the current simulated Hedra wallet balance for the remaining steps:
+ * after the conflicting step is left out, the same production edit must not
+ * block the PR again.
+ */
+async function rebaseSimulatedWalletSnapshots(
+  ctx: MutationCtx,
+  changeSet: Doc<"changeSets">,
+  snapshots: readonly Doc<"readSetSnapshots">[]
+): Promise<Doc<"readSetSnapshots">[]> {
+  const walletSnapshots = snapshots.filter(
+    (snapshot) =>
+      isSimulatedHedraWallet(snapshot.connector, snapshot.resourceType) &&
+      snapshot.watchedFields.includes(HEDRA_WALLET_FIELD)
+  );
+  if (walletSnapshots.length === 0) return [...snapshots];
+
+  const balanceUsd = await loadHedraWalletBalance(ctx, changeSet.sessionId);
+  const { watchedValuesJson, fieldHash } = buildReadSnapshot(
+    hedraWalletSnapshotRecord(balanceUsd),
+    [HEDRA_WALLET_FIELD]
+  );
+  const rebased = new Map<string, Doc<"readSetSnapshots">>();
+  const capturedAt = Date.now();
+  for (const snapshot of walletSnapshots) {
+    await ctx.db.patch(snapshot._id, {
+      watchedValuesJson,
+      fieldHash,
+      capturedAt,
+    });
+    rebased.set(snapshot._id, {
+      ...snapshot,
+      watchedValuesJson,
+      fieldHash,
+      capturedAt,
+    });
+  }
+  return snapshots.map((snapshot) => rebased.get(snapshot._id) ?? snapshot);
 }
 
 /**
@@ -570,7 +626,15 @@ export const resolveConflict = mutation({
     // The read-set snapshots stay: the CAS pre-flight skips those of omitted
     // steps, and re-enabling a dropped step brings its check back.
     const revision = changeSet.revision + 1;
-    const snapshots = await loadSnapshots(ctx, args.changeSetId);
+    const snapshots = conflictingFields(changeSet.conflictJson).includes(
+      HEDRA_WALLET_FIELD
+    )
+      ? await rebaseSimulatedWalletSnapshots(
+          ctx,
+          changeSet,
+          await loadSnapshots(ctx, args.changeSetId)
+        )
+      : await loadSnapshots(ctx, args.changeSetId);
     const plan = planFor(changeSet, updatedSteps, snapshots, revision);
     await updateIdempotencyKeys(ctx, updatedSteps, revision);
     await ctx.db.patch(changeSet._id, {
