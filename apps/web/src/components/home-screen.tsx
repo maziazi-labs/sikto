@@ -5,7 +5,6 @@ import { HEDRA_FIXTURE_PRICE_SOURCE } from "@sikto/registry";
 
 import {
   CommitDagLiveView,
-  formatUsd,
   HedraConnectPanel,
   InlineStepEditor,
   KindBadge,
@@ -29,6 +28,7 @@ import {
 import { useSiktoAuth } from "../lib/auth-client";
 import {
   createHedraEstimateInvoker,
+  describeHedraPlanCost,
   HEDRA_VALIDATION_INPUT,
   HEDRA_VALIDATION_MODEL,
   useHedraKey,
@@ -170,6 +170,16 @@ export function HomeScreen({ transport, data, actions }: HomeScreenProps) {
     bundle.changeSet.status !== "MERGED" &&
     bundle.changeSet.status !== "COMMITTING";
   const sentryEventId = data.recovery?.sentryEventId;
+  const planCostDisplay = describeHedraPlanCost({
+    mode: hedra.mode,
+    ...(bundle?.changeSet.estimatedCostUsd !== undefined
+      ? { planCostUsd: bundle.changeSet.estimatedCostUsd }
+      : {}),
+    probeEstimate: hedra.estimate,
+    // The bundle cost is registry fixture/sandbox data until per-step live
+    // Hedra estimates are wired; never label it live.
+    planCostIsLive: false,
+  });
 
   async function run(action: () => Promise<void> | void, success?: string) {
     setBusy(true);
@@ -443,34 +453,37 @@ export function HomeScreen({ transport, data, actions }: HomeScreenProps) {
               <div className="flex flex-wrap items-center gap-2 text-xs text-zinc-600">
                 <span
                   className={
-                    hedra.mode === "live"
+                    planCostDisplay.priceSource === "live"
                       ? "rounded-full bg-emerald-500/10 px-2 py-0.5 font-medium text-emerald-700 ring-1 ring-inset ring-emerald-500/25"
                       : "rounded-full bg-amber-500/10 px-2 py-0.5 font-medium text-amber-700 ring-1 ring-inset ring-amber-500/25"
                   }
-                  data-hedra-price-source={hedra.mode}
+                  data-hedra-price-source={planCostDisplay.priceSource}
                 >
-                  {hedra.mode === "live"
-                    ? "Live Hedra estimate"
-                    : "simulated price"}
+                  {planCostDisplay.priceLabel}
                 </span>
                 <span>
-                  {hedra.mode === "live"
-                    ? `Cost shown with estimates from hedra:estimate using your key${hedra.estimate ? ` (${formatUsd(hedra.estimate.cost)} ${hedra.estimate.currency})` : ""}.`
+                  {planCostDisplay.priceSource === "live"
+                    ? "Cost shown with estimates from hedra:estimate using your key."
                     : "Fixture prices only — not Hedra's real prices."}
                 </span>
+                {planCostDisplay.connectionCheckEstimate ? (
+                  <span
+                    className="font-medium text-emerald-700"
+                    data-hedra-connection-check="true"
+                  >
+                    {planCostDisplay.connectionCheckEstimate} (key check only,
+                    not the plan cost)
+                  </span>
+                ) : null}
               </div>
 
               <SemanticDiffViewer
                 diff={bundle.diff}
-                {...(bundle.changeSet.estimatedCostUsd !== undefined
-                  ? { estimatedCostUsd: bundle.changeSet.estimatedCostUsd }
+                {...(planCostDisplay.estimatedCostUsd !== undefined
+                  ? { estimatedCostUsd: planCostDisplay.estimatedCostUsd }
                   : {})}
                 costNote={[
-                  hedra.mode === "live"
-                    ? hedra.estimate
-                      ? `live Hedra estimate ${formatUsd(hedra.estimate.cost)} ${hedra.estimate.currency}`
-                      : "live Hedra estimate"
-                    : "simulated price",
+                  planCostDisplay.costNote,
                   ...(data.simulatedDrift ? ["production drift detected"] : []),
                 ].join(" · ")}
               />

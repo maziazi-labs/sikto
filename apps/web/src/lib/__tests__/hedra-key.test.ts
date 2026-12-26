@@ -6,6 +6,7 @@ import {
   clearHedraKey,
   connectHedraKey,
   createHedraEstimateInvoker,
+  describeHedraPlanCost,
   HEDRA_KEY_STORAGE_KEY,
   HEDRA_VALIDATION_INPUT,
   HEDRA_VALIDATION_MODEL,
@@ -236,6 +237,65 @@ describe("Hedra key validation through hedra:estimate", () => {
   });
 });
 
+describe("plan cost labelling", () => {
+  it("keeps a fixture plan cost labelled simulated in Live mode", () => {
+    const display = describeHedraPlanCost({
+      mode: "live",
+      planCostUsd: 3.17,
+      probeEstimate: { model: "gpt-image-2", cost: 0.02, currency: "USD" },
+      planCostIsLive: false,
+    });
+
+    expect(display.estimatedCostUsd).toBe(3.17);
+    expect(display.priceSource).toBe("simulated");
+    expect(display.priceLabel).toBe("simulated price");
+    expect(display.costNote).toBe("simulated price");
+    expect(display.costNote).not.toContain("live");
+    expect(display.connectionCheckEstimate).toBe(
+      "Connection check estimate: $0.02 USD (gpt-image-2)",
+    );
+  });
+
+  it("only labels the diff live when the plan cost itself came from live estimates", () => {
+    const display = describeHedraPlanCost({
+      mode: "live",
+      planCostUsd: 4.3,
+      probeEstimate: { model: "gpt-image-2", cost: 0.02, currency: "USD" },
+      planCostIsLive: true,
+    });
+
+    expect(display.estimatedCostUsd).toBe(4.3);
+    expect(display.priceSource).toBe("live");
+    expect(display.costNote).toBe("live Hedra estimate");
+    expect(display.connectionCheckEstimate).toContain(
+      "Connection check estimate",
+    );
+  });
+
+  it("never shows a connection check in Simulated mode", () => {
+    const display = describeHedraPlanCost({
+      mode: "simulated",
+      planCostUsd: 3.17,
+      probeEstimate: { model: "gpt-image-2", cost: 0.02, currency: "USD" },
+    });
+
+    expect(display.priceSource).toBe("simulated");
+    expect(display.connectionCheckEstimate).toBeNull();
+  });
+
+  it("wires the plan cost helper into the semantic diff", async () => {
+    const home = await readFile(
+      new URL("../../components/home-screen.tsx", import.meta.url),
+      "utf8",
+    );
+    expect(home).toContain("describeHedraPlanCost");
+    expect(home).toContain("planCostIsLive: false");
+    expect(home).not.toContain(
+      "live Hedra estimate ${formatUsd(hedra.estimate.cost)",
+    );
+  });
+});
+
 describe("Sentry beforeSend scrubbing", () => {
   it("removes hedraApiKey and Authorization headers from an event", () => {
     const event = {
@@ -312,6 +372,8 @@ describe("Sentry beforeSend scrubbing", () => {
     expect(isSensitiveSentryField("api_key")).toBe(true);
     expect(isSensitiveSentryField("token")).toBe(true);
     expect(isSensitiveSentryField("password")).toBe(true);
+    expect(isSensitiveSentryField("cookie")).toBe(true);
+    expect(isSensitiveSentryField("cookies")).toBe(true);
     expect(isSensitiveSentryField("Content-Type")).toBe(false);
     expect(isSensitiveSentryField("model")).toBe(false);
     expect(isSensitiveSentryField("monkey")).toBe(false);

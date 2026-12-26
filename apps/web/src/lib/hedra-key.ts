@@ -185,6 +185,7 @@ export async function validateHedraKey(
     !estimate ||
     typeof estimate.model !== "string" ||
     typeof estimate.cost !== "number" ||
+    !Number.isFinite(estimate.cost) ||
     typeof estimate.currency !== "string"
   ) {
     return {
@@ -249,19 +250,20 @@ export function useHedraKey(
       setEstimate(null);
       return;
     }
-    setApiKey(stored);
+    // Never claim Live mode from storage alone: the badge switches only after
+    // this validation with `hedra:estimate` succeeds.
+    setApiKey(null);
+    setEstimate(null);
     if (!invokeEstimate) return;
     void validateHedraKey(stored, invokeEstimate).then((result) => {
       if (cancelled) return;
       if (result.ok) {
+        setApiKey(stored);
         setEstimate(result.estimate);
         return;
       }
       setError(result.message);
-      if (result.error === "invalid_key") {
-        clearHedraKey();
-        setApiKey(null);
-      }
+      if (result.error === "invalid_key") clearHedraKey();
     });
     return () => {
       cancelled = true;
@@ -307,5 +309,49 @@ export function useHedraKey(
     error,
     connect,
     disconnect,
+  };
+}
+
+export type HedraPlanPriceSource = "live" | "simulated";
+
+export interface HedraPlanCostDisplay {
+  /** Cost to pass to the semantic diff's Est. cost badge. */
+  estimatedCostUsd?: number;
+  /** Only `live` when the plan cost itself came from live Hedra estimates. */
+  priceSource: HedraPlanPriceSource;
+  priceLabel: string;
+  /** Text appended to the Est. cost badge. */
+  costNote: string;
+  /** Key-check probe result, always shown separately from the plan cost. */
+  connectionCheckEstimate: string | null;
+}
+
+/**
+ * Decide how the semantic diff labels its cost.
+ *
+ * A fixture/sandbox plan cost is never labelled live: even with a connected
+ * key, `planCostIsLive` stays false until `hedra:estimate` has priced the
+ * plan's own Hedra steps. The key-validation probe is surfaced separately as
+ * a connection check so it cannot be mistaken for the plan cost.
+ */
+export function describeHedraPlanCost(input: {
+  mode: HedraKeyMode;
+  planCostUsd?: number;
+  probeEstimate?: HedraEstimateSummary | null;
+  planCostIsLive?: boolean;
+}): HedraPlanCostDisplay {
+  const planIsLive = input.mode === "live" && input.planCostIsLive === true;
+  const probe = input.probeEstimate ?? null;
+  return {
+    ...(input.planCostUsd !== undefined
+      ? { estimatedCostUsd: input.planCostUsd }
+      : {}),
+    priceSource: planIsLive ? "live" : "simulated",
+    priceLabel: planIsLive ? "Live Hedra estimate" : "simulated price",
+    costNote: planIsLive ? "live Hedra estimate" : "simulated price",
+    connectionCheckEstimate:
+      input.mode === "live" && probe
+        ? `Connection check estimate: $${probe.cost.toFixed(2)} ${probe.currency} (${probe.model})`
+        : null,
   };
 }

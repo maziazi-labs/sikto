@@ -17,6 +17,7 @@ const SENSITIVE_FIELD_TOKENS = new Set([
   "credential",
   "credentials",
   "cookie",
+  "cookies",
 ]);
 
 function fieldTokens(name: string): string[] {
