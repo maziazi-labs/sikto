@@ -85,6 +85,7 @@ async function runWatchdogCommit() {
 async function runFailedThenAmbiguousChain() {
   const base = await runFailedCommit();
   const c1Id = String(base.result.recoveryChangeSetId);
+  await reconcile(base.ctx, base.changeSetId, "RUN_RECONCILE_CHECK");
   const c1 = row(base.ctx, "changeSets", (r) => r._id === c1Id);
   const { lock } = await approve(base.ctx, c1Id, String(c1?.planHash));
   await base.ctx.db.patch(String(stepRow(base.ctx, c1Id, "step_3")?._id), {
@@ -103,6 +104,7 @@ async function runFailedThenAmbiguousChain() {
 async function runFailedTwiceChain() {
   const base = await runFailedCommit();
   const c1Id = String(base.result.recoveryChangeSetId);
+  await reconcile(base.ctx, base.changeSetId, "RUN_RECONCILE_CHECK");
   await base.ctx.db.patch(c1Id, { simulatedFailureStepKey: "step_3" });
   const c1 = row(base.ctx, "changeSets", (r) => r._id === c1Id);
   const { lock } = await approve(base.ctx, c1Id, String(c1?.planHash));
@@ -224,8 +226,9 @@ describe("failed step → Sentry capture + Recovery PR", () => {
   });
 
   it("the Recovery PR is approvable and re-runs only step_3, never an email", async () => {
-    const { ctx, harness, result } = await runFailedCommit();
+    const { ctx, changeSetId, harness, result } = await runFailedCommit();
     const childId = String(result.recoveryChangeSetId);
+    await reconcile(ctx, changeSetId, "RUN_RECONCILE_CHECK");
     const child = row(ctx, "changeSets", (r) => r._id === childId);
 
     const { lock } = await approve(ctx, childId, String(child?.planHash));
@@ -391,6 +394,7 @@ describe("reconcileStep", () => {
   it("a merged Recovery PR resolves the parent step, so it cannot be retried into a double refund", async () => {
     const { ctx, changeSetId, harness, result } = await runFailedCommit();
     const childId = String(result.recoveryChangeSetId);
+    await reconcile(ctx, changeSetId, "RUN_RECONCILE_CHECK");
     const child = row(ctx, "changeSets", (r) => r._id === childId);
     const { lock } = await approve(ctx, childId, String(child?.planHash));
     await executeAction(harness.ctx, {
@@ -420,6 +424,7 @@ describe("reconcileStep", () => {
   it("routes a retry to the deepest live Recovery PR instead of branching in parallel", async () => {
     const { ctx, changeSetId, harness, result } = await runFailedCommit();
     const firstId = String(result.recoveryChangeSetId);
+    await reconcile(ctx, changeSetId, "RUN_RECONCILE_CHECK");
     // The first Recovery PR fails again and spawns its own.
     await ctx.db.patch(firstId, { simulatedFailureStepKey: "step_3" });
     const first = row(ctx, "changeSets", (r) => r._id === firstId);
