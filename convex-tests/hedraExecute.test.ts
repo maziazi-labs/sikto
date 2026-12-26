@@ -36,6 +36,7 @@ interface SeededStep {
   action: string;
   dependsOnStepKeys: string[];
   args: Record<string, unknown>;
+  connector?: string;
 }
 
 const HEDRA_STEPS: SeededStep[] = [
@@ -97,7 +98,7 @@ async function seedHedraChangeSet(steps: SeededStep[] = HEDRA_STEPS) {
       changeSetId,
       demoSessionId: "visitor-a",
       stepKey: step.stepKey,
-      connector: "hedra",
+      connector: step.connector ?? "hedra",
       manifestVersion: "1.0.0",
       action: step.action,
       reversibilityTier: "IRREVERSIBLE_OUTBOX",
@@ -313,6 +314,138 @@ describe("Hedra commit DAG execution (live mode)", () => {
     // No row ever stores the key.
     expect(JSON.stringify(ctx.tables)).not.toContain(API_KEY);
     expect(JSON.stringify(ctx.tables)).not.toContain("secret_value_123");
+  });
+
+  it("skips a dependent non-Hedra step on Hedra failure and carries it into the Recovery PR", async () => {
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.endsWith("/models/veo-3")) {
+        return jsonResponse(402, {
+          error: {
+            code: "INSUFFICIENT_BALANCE",
+            message: "Add funds to your API wallet.",
+          },
+        });
+      }
+      throw new Error(`Unexpected Hedra request: ${url}`);
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const mixedSteps: SeededStep[] = [
+      {
+        stepKey: "step_1",
+        action: "hedra.video.generate",
+        dependsOnStepKeys: [],
+        args: { model: "veo-3", prompt: "Promo video" },
+      },
+      {
+        stepKey: "step_2",
+        connector: "notion",
+        action: "notion.pages.create",
+        dependsOnStepKeys: ["step_1"],
+        args: { title: "Promo video recap" },
+      },
+    ];
+    const { ctx, changeSetId, planHash } = await seedHedraChangeSet(mixedSteps);
+    await approve(ctx, changeSetId, planHash);
+    const harness = createActionHarness(ctx);
+
+    const result = await executeApproved(harness.ctx, {
+      changeSetId,
+      planHash,
+      apiKey: API_KEY,
+    });
+
+    expect(result.status).toBe("PARTIAL_FAILED");
+    expect(stepRow(ctx, changeSetId, "step_1")?.status).toBe("FAILED");
+    const step2 = stepRow(ctx, changeSetId, "step_2");
+    expect(step2?.status).toBe("SKIPPED");
+    expect(step2?.dispatchedAt).toBeUndefined();
+    expect(step2?.productionResourceId).toBeUndefined();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+
+    const child = childOf(ctx, changeSetId);
+    expect(childStepKeys(ctx, child?._id)).toEqual(["step_1", "step_2"]);
+  });
+
+  it("simulates non-Hedra steps in a mixed DAG and merges after Hedra succeeds", async () => {
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      if ((init?.method ?? "GET") === "POST") {
+        return jsonResponse(202, {
+          job_id: "job_mixed_1",
+          model: "veo-3",
+          status: "IN_QUEUE",
+          status_url: "/v3/jobs/job_mixed_1/status",
+          result_url: "/v3/jobs/job_mixed_1",
+        });
+      }
+      if (url.endsWith("/jobs/job_mixed_1")) {
+        return jsonResponse(200, {
+          job_id: "job_mixed_1",
+          model: "veo-3",
+          status: "COMPLETED",
+          outputs: [
+            {
+              status: "COMPLETED",
+              asset_id: "asset_mixed_1",
+              url: "https://cdn.hedra.example/mixed.mp4",
+              content_type: "video/mp4",
+            },
+          ],
+        });
+      }
+      throw new Error(`Unexpected Hedra request: ${url}`);
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const mixedSteps: SeededStep[] = [
+      {
+        stepKey: "step_1",
+        action: "hedra.video.generate",
+        dependsOnStepKeys: [],
+        args: { model: "veo-3", prompt: "Promo video" },
+      },
+      {
+        stepKey: "step_2",
+        connector: "notion",
+        action: "notion.pages.create",
+        dependsOnStepKeys: ["step_1"],
+        args: { title: "Promo video recap" },
+      },
+    ];
+    const { ctx, changeSetId, planHash } = await seedHedraChangeSet(mixedSteps);
+    await approve(ctx, changeSetId, planHash);
+    const harness = createActionHarness(ctx);
+
+    const result = await executeApproved(harness.ctx, {
+      changeSetId,
+      planHash,
+      apiKey: API_KEY,
+    });
+
+    expect(result.status).toBe("MERGED");
+    expect(row(ctx, "changeSets", (r) => r._id === changeSetId)?.status).toBe(
+      "MERGED",
+    );
+    expect(stepRow(ctx, changeSetId, "step_1")?.status).toBe("SUCCEEDED");
+    const step2 = stepRow(ctx, changeSetId, "step_2");
+    expect(step2?.status).toBe("SUCCEEDED");
+    expect(String(step2?.productionResourceId)).toMatch(/^no_live_[0-9a-f]{8}$/);
+    expect(JSON.parse(String(step2?.productionOutputJson))).toMatchObject({
+      connector: "notion",
+      action: "notion.pages.create",
+      stepKey: "step_2",
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it("redacts the full key and both of its id and secret segments", () => {
+    const text = `failed with ${API_KEY} (id key_id, secret secret_value_123)`;
+    const redacted = hedra.redactHedraKey(text, API_KEY);
+    expect(redacted).toBe("failed with [redacted] (id [redacted], secret [redacted])");
+    expect(redacted).not.toContain("key_id");
+    expect(redacted).not.toContain("secret_value_123");
   });
 
   it("deferExecution skips the simulated executor but still schedules the watchdog", async () => {

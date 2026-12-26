@@ -29,6 +29,7 @@ import { computeChangeSetPlan } from "./lib/changeSetOps";
 import {
   buildIdempotencyKey,
   orderSteps,
+  simulateStepDispatch,
   substituteStagedValues,
   toPlanStepRecords,
   toPreconditionRecords,
@@ -186,14 +187,20 @@ function parseObject(json: string): Record<string, unknown> | undefined {
   }
 }
 
-/** Remove the visitor's key (and its secret segment) from any error text. */
+/** Remove the visitor's key and its id/secret segments from any error text. */
 export function redactHedraKey(text: string, apiKey: string): string {
   let output = text;
   const key = apiKey.trim();
-  if (key.length > 0) output = output.split(key).join("[redacted]");
-  const secretIndex = key.indexOf(":");
-  const secret = secretIndex >= 0 ? key.slice(secretIndex + 1) : "";
-  if (secret.length >= 4) output = output.split(secret).join("[redacted]");
+  if (key.length === 0) return output;
+  output = output.split(key).join("[redacted]");
+  const segments = key
+    .split(":")
+    .map((segment) => segment.trim())
+    .filter((segment) => segment.length >= 3)
+    .sort((a, b) => b.length - a.length);
+  for (const segment of segments) {
+    output = output.split(segment).join("[redacted]");
+  }
   return output;
 }
 
@@ -442,11 +449,14 @@ export const executeApproved = action({
         stepResults.push({ stepKey: step.stepKey, status: "SKIPPED" });
         continue;
       }
-      if (step.connector !== "hedra") {
-        // Non-Hedra steps belong to the commit DAG executor; reflect their
-        // current state so dependency ordering stays accurate.
-        statusByKey.set(step.stepKey, step.status);
-        stepResults.push({ stepKey: step.stepKey, status: step.status });
+      if (failed) {
+        await ctx.runMutation(markSkippedRef, {
+          changeSetId: args.changeSetId,
+          executionRunId,
+          stepKey: step.stepKey,
+        });
+        statusByKey.set(step.stepKey, "SKIPPED");
+        stepResults.push({ stepKey: step.stepKey, status: "SKIPPED" });
         continue;
       }
 
@@ -464,17 +474,11 @@ export const executeApproved = action({
         continue;
       }
 
-      await ctx.runMutation(markDispatchingRef, {
-        changeSetId: args.changeSetId,
-        executionRunId,
-        stepKey: step.stepKey,
-      });
-
       const rawArgs = parseObject(step.argsJson);
       if (!rawArgs) {
         await recordFailure(
           step,
-          `Hedra step ${step.stepKey} has invalid argsJson.`,
+          `Step ${step.stepKey} has invalid argsJson.`,
           undefined,
           "INVALID_ARGS",
         );
@@ -482,10 +486,6 @@ export const executeApproved = action({
       }
       const resolvedUnknown = substituteStagedValues(rawArgs, binding as StepBinding);
       const resolvedArgs = isRecord(resolvedUnknown) ? resolvedUnknown : rawArgs;
-      const modelArg =
-        typeof resolvedArgs.model === "string" ? resolvedArgs.model.trim() : "";
-      const model = modelArg || defaultModelForAction(step.action) || "";
-      const input = buildSubmitInput(resolvedArgs);
       const idempotencyKey =
         step.pinnedIdempotencyKey ??
         buildIdempotencyKey(
@@ -494,6 +494,48 @@ export const executeApproved = action({
           changeSet.revision,
           step.attemptNonce,
         );
+
+      await ctx.runMutation(markDispatchingRef, {
+        changeSetId: args.changeSetId,
+        executionRunId,
+        stepKey: step.stepKey,
+      });
+
+      if (step.connector !== "hedra") {
+        // Non-Hedra steps keep the commit DAG's deterministic simulator, so a
+        // mixed DAG still reaches MERGED without racing the scheduled executor.
+        const outcome = simulateStepDispatch({
+          stepKey: step.stepKey,
+          connector: step.connector,
+          action: step.action,
+          symbolicHandle: step.symbolicHandle,
+          idempotencyKey,
+          resolvedArgs,
+        });
+        binding.stepIds[step.stepKey] = outcome.productionResourceId;
+        if (step.symbolicHandle) {
+          binding.handles[step.symbolicHandle] = outcome.productionResourceId;
+        }
+        await ctx.runMutation(markSucceededRef, {
+          changeSetId: args.changeSetId,
+          executionRunId,
+          stepKey: step.stepKey,
+          idempotencyKey,
+          productionResourceId: outcome.productionResourceId,
+          productionOutputJson: outcome.productionOutputJson,
+        });
+        statusByKey.set(step.stepKey, "SUCCEEDED");
+        stepResults.push({
+          stepKey: step.stepKey,
+          status: "SUCCEEDED",
+        });
+        continue;
+      }
+
+      const modelArg =
+        typeof resolvedArgs.model === "string" ? resolvedArgs.model.trim() : "";
+      const model = modelArg || defaultModelForAction(step.action) || "";
+      const input = buildSubmitInput(resolvedArgs);
 
       const submit = await client.submitJob(model, input, idempotencyKey);
       if (!submit.ok) {
