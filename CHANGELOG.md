@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.4.0](https://github.com/maziazi-labs/sikto/compare/sikto-v0.3.0...sikto-v0.4.0) (2026-12-26)
+
+
+### Features
+
+* **agent:** add Hedra LLM agent that stages every tool call into one PR ([#70](https://github.com/maziazi-labs/sikto/issues/70)) ([f77f388](https://github.com/maziazi-labs/sikto/commit/f77f388571e6504314d6eecc42fec17c270bda90))
+* **mcp-proxy:** proxy the Hedra MCP server with manifest-bound staging ([#69](https://github.com/maziazi-labs/sikto/issues/69)) ([5583430](https://github.com/maziazi-labs/sikto/commit/55834306533aa3ae5ed632112b846d5bd333c687))
+
 ## [0.3.0](https://github.com/maziazi-labs/sikto/compare/sikto-v0.2.0...sikto-v0.3.0) (2026-12-26)
 
 
