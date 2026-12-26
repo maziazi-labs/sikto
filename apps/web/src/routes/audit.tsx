@@ -48,7 +48,11 @@ const getBundleRef = makeFunctionReference<
   AuditBundle | null
 >("changeSets:getBundle");
 
-/** The open pull request to audit; otherwise the newest one in the session. */
+/**
+ * The open pull request to audit; otherwise the newest one in the session.
+ * Assumes `changeSets:listBySession` returns newest first (`order("desc")`),
+ * so `list[0]` is the newest when no change set is OPEN.
+ */
 function pickAuditChangeSet(
   list: SessionChangeSet[] | undefined,
 ): SessionChangeSet | undefined {
@@ -143,7 +147,7 @@ function AuditFromConvex({ demoSessionId }: { demoSessionId: string }) {
         {approvedByLine(bundle.approvals)}
       </p>
 
-      <section className="grid gap-3 sm:grid-cols-3">
+      <section className="grid gap-3 sm:grid-cols-2">
         <div className="rounded-panel border border-line-hairline bg-surface-raised p-4">
           <p className="text-support uppercase tracking-wide text-ink-muted">
             Hash links
@@ -166,22 +170,6 @@ function AuditFromConvex({ demoSessionId }: { demoSessionId: string }) {
           </p>
           <p className="mt-1 text-support font-semibold text-ink-primary">
             {entries.length}
-          </p>
-        </div>
-        <div className="rounded-panel border border-line-hairline bg-surface-raised p-4">
-          <p className="text-support uppercase tracking-wide text-ink-muted">
-            Verdict
-          </p>
-          <p
-            className={`mt-1 text-support font-semibold ${
-              verified ? "text-ink-primary" : "text-role-permanent"
-            }`}
-          >
-            {entries.length === 0
-              ? "No entries yet"
-              : verified
-                ? "Hash links verified"
-                : "Verification failed"}
           </p>
         </div>
       </section>
