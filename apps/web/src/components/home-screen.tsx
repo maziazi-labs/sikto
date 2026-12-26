@@ -1,9 +1,12 @@
 import { useEffect, useMemo, useState } from "react";
 import { useQuery } from "convex/react";
 import { makeFunctionReference } from "convex/server";
+import { HEDRA_FIXTURE_PRICE_SOURCE } from "@sikto/registry";
 
 import {
   CommitDagLiveView,
+  formatUsd,
+  HedraConnectPanel,
   InlineStepEditor,
   KindBadge,
   PlanHashChip,
@@ -24,6 +27,12 @@ import {
 } from "@sikto/ui";
 
 import { useSiktoAuth } from "../lib/auth-client";
+import {
+  createHedraEstimateInvoker,
+  HEDRA_VALIDATION_INPUT,
+  HEDRA_VALIDATION_MODEL,
+  useHedraKey,
+} from "../lib/hedra-key";
 import { canForceApply } from "../lib/rbac";
 import { buildSentryIssueUrl } from "../lib/sentry-links";
 import { useDemoSessionId } from "../lib/use-sandbox";
@@ -103,6 +112,26 @@ export function HomeScreen({ transport, data, actions }: HomeScreenProps) {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [agentTrace, setAgentTrace] = useState<string | null>(null);
+  const convexUrl = import.meta.env.VITE_CONVEX_URL as string | undefined;
+  const invokeHedraEstimate = useMemo(
+    () => (convexUrl ? createHedraEstimateInvoker(convexUrl) : undefined),
+    [convexUrl],
+  );
+  const hedra = useHedraKey(invokeHedraEstimate);
+  const simulatedHedraEstimate = useMemo(() => {
+    const quote = HEDRA_FIXTURE_PRICE_SOURCE.estimate({
+      action: "hedra.models.estimate",
+      media: "image",
+      model: HEDRA_VALIDATION_MODEL,
+      quality: HEDRA_VALIDATION_INPUT.quality,
+      count: 1,
+    });
+    return {
+      model: HEDRA_VALIDATION_MODEL,
+      cost: quote.totalCostUsd,
+      currency: "USD",
+    };
+  }, []);
 
   const conflictRows =
     bundle?.changeSet.status === "CONFLICT" ? (bundle.conflicts ?? []) : [];
@@ -214,6 +243,16 @@ export function HomeScreen({ transport, data, actions }: HomeScreenProps) {
           {message}
         </p>
       ) : null}
+
+      <HedraConnectPanel
+        mode={hedra.mode}
+        estimate={hedra.estimate}
+        simulatedEstimate={simulatedHedraEstimate}
+        busy={hedra.busy}
+        error={hedra.error}
+        onConnect={hedra.connect}
+        onDisconnect={hedra.disconnect}
+      />
 
       {productionUrl && import.meta.env.VITE_CONVEX_URL ? (
         <ProductionDriftBanner demoSessionId={demoSessionId} />
@@ -401,12 +440,39 @@ export function HomeScreen({ transport, data, actions }: HomeScreenProps) {
                 </section>
               ) : null}
 
+              <div className="flex flex-wrap items-center gap-2 text-xs text-zinc-600">
+                <span
+                  className={
+                    hedra.mode === "live"
+                      ? "rounded-full bg-emerald-500/10 px-2 py-0.5 font-medium text-emerald-700 ring-1 ring-inset ring-emerald-500/25"
+                      : "rounded-full bg-amber-500/10 px-2 py-0.5 font-medium text-amber-700 ring-1 ring-inset ring-amber-500/25"
+                  }
+                  data-hedra-price-source={hedra.mode}
+                >
+                  {hedra.mode === "live"
+                    ? "Live Hedra estimate"
+                    : "simulated price"}
+                </span>
+                <span>
+                  {hedra.mode === "live"
+                    ? `Cost shown with estimates from hedra:estimate using your key${hedra.estimate ? ` (${formatUsd(hedra.estimate.cost)} ${hedra.estimate.currency})` : ""}.`
+                    : "Fixture prices only — not Hedra's real prices."}
+                </span>
+              </div>
+
               <SemanticDiffViewer
                 diff={bundle.diff}
                 {...(bundle.changeSet.estimatedCostUsd !== undefined
                   ? { estimatedCostUsd: bundle.changeSet.estimatedCostUsd }
                   : {})}
-                costNote={data.simulatedDrift ? "production drift detected" : undefined}
+                costNote={[
+                  hedra.mode === "live"
+                    ? hedra.estimate
+                      ? `live Hedra estimate ${formatUsd(hedra.estimate.cost)} ${hedra.estimate.currency}`
+                      : "live Hedra estimate"
+                    : "simulated price",
+                  ...(data.simulatedDrift ? ["production drift detected"] : []),
+                ].join(" · ")}
               />
 
               {editorStep ? (
