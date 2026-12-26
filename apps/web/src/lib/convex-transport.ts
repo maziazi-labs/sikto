@@ -282,6 +282,29 @@ function toDiff(step: ConvexStepDoc): SemanticDiffEntry[] {
   );
 }
 
+/**
+ * Recompute a step's stored diff after an inline edit. Convex stores the diff
+ * alongside the step, so an edit that only updates `argsJson` would leave the
+ * semantic diff viewer showing the pre-edit values.
+ */
+function withEditedArgsInDiff(
+  semanticDiffJson: string,
+  args: Record<string, unknown>,
+): string | undefined {
+  const stored = parseJson<SemanticDiffEntry[] | { summary?: unknown } | null>(
+    semanticDiffJson,
+    null,
+  );
+  if (!Array.isArray(stored)) return undefined;
+  let changed = false;
+  const entries = stored.map((entry) => {
+    if (!Object.prototype.hasOwnProperty.call(args, entry.path)) return entry;
+    changed = true;
+    return { ...entry, after: args[entry.path] };
+  });
+  return changed ? JSON.stringify(entries) : undefined;
+}
+
 function toConflictRows(doc: ConvexChangeSetDoc): ConflictRow[] {
   const parsed = parseJson<{
     entries?: Array<{
@@ -446,10 +469,21 @@ export class ConvexTransport implements SiktoTransport {
       });
       return result as StepRevision;
     }
+    const step = this.runtime.bundle?.steps.find(
+      (candidate) => candidate.stepKey === stepKey,
+    );
+    const args = {
+      ...(step ? parseJson<Record<string, unknown>>(step.argsJson, {}) : {}),
+      ...(patch.args ?? {}),
+    };
+    const semanticDiffJson = step
+      ? withEditedArgsInDiff(step.semanticDiffJson, args)
+      : undefined;
     const result = await this.runtime.invokeMutation(editStepInlineRef, {
       changeSetId,
       stepKey,
-      argsJson: JSON.stringify(patch.args ?? {}),
+      argsJson: JSON.stringify(args),
+      ...(semanticDiffJson ? { semanticDiffJson } : {}),
       channel: "web_ui",
       demoSessionId: this.listArgs.demoSessionId,
     });

@@ -180,6 +180,38 @@ describe("ConvexTransport sends review actions to Convex", () => {
     return { transport, calls };
   }
 
+  it("sends the recomputed semantic diff when a step is edited inline", async () => {
+    const { transport, calls } = recordingTransport({
+      revision: 2,
+      planHash: "new-hash",
+    });
+    await transport.updateStepArgs("conv_live_1", "step_4", {
+      args: { body: "Updated body" },
+    });
+    expect(calls).toEqual([
+      {
+        name: "changeSets:editStepInline",
+        args: {
+          changeSetId: "conv_live_1",
+          stepKey: "step_4",
+          argsJson: JSON.stringify({
+            to: "maya@acme.co",
+            subject: "Refund confirmation — $99.00",
+            body: "Updated body",
+          }),
+          semanticDiffJson: expect.any(String),
+          channel: "web_ui",
+          demoSessionId: "visitor-1",
+        },
+      },
+    ]);
+    expect(JSON.parse(String(calls[0]!.args.semanticDiffJson))).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ path: "body", after: "Updated body" }),
+      ]),
+    );
+  });
+
   it("resolves a conflict with changeSets:resolveConflict", async () => {
     const { transport, calls } = recordingTransport();
     await transport.resolveConflict("conv_live_1", "step_3", "DROP_STEP");
