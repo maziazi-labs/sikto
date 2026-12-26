@@ -1,12 +1,15 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
+import * as changeSets from "../convex/changeSets.js";
+import * as sandboxProduction from "../convex/sandboxProduction.js";
 import {
-  buildIdempotencyKey,
   checkCasPreflight,
+  buildIdempotencyKey,
   orderSteps,
   simulateStepDispatch,
   substituteStagedValues,
 } from "../convex/lib/commitDagOps.js";
+import { handlerOf } from "./mockConvex.js";
 import {
   DAG_STEPS,
   REFUND_HANDLE,
@@ -390,6 +393,121 @@ describe("reapStuckCommit watchdog", () => {
     expect(childSteps[0]?.idempotencyKey).toBe(`sikto_${changeSetId}_step_3_v1_a1`);
     expect(childSteps[0]?.pinnedIdempotencyKey).toBe(
       `sikto_${changeSetId}_step_3_v1_a1`,
+    );
+  });
+});
+
+describe("real cross-tab production drift", () => {
+  const seedProduction = handlerOf(sandboxProduction.seed);
+  const updateField = handlerOf(sandboxProduction.updateField);
+  const getForSession = handlerOf(sandboxProduction.getForSession);
+  const resolveConflict = handlerOf(changeSets.resolveConflict);
+
+  it("returns CONFLICT from approveAndLock after sandboxProduction changes, with no dispatch", async () => {
+    const { ctx, changeSetId, planHash } = await seedOpenChangeSet();
+    await seedProduction(ctx, { demoSessionId: "visitor-a" });
+    await updateField(ctx, {
+      demoSessionId: "visitor-a",
+      connector: "stripe",
+      resourceType: "charge",
+      resourceId: "ch_456",
+      field: "charge.amount_refunded",
+      value: 9900,
+    });
+
+    const { lock, scheduled } = await approve(ctx, changeSetId, planHash);
+    expect(lock).toMatchObject({
+      changeSetId,
+      status: "CONFLICT",
+    });
+    expect(scheduled).toEqual([]);
+    expect(row(ctx, "changeSets", (r) => r._id === changeSetId)).toMatchObject({
+      status: "CONFLICT",
+      executionRunId: undefined,
+    });
+    expect(ctx.tables.approvalEvents ?? []).toHaveLength(0);
+    expect(stepRow(ctx, changeSetId, "step_3")?.status).toBe("STAGED");
+    const conflicts = JSON.parse(
+      String(row(ctx, "changeSets", (r) => r._id === changeSetId)?.conflictJson),
+    );
+    expect(conflicts.entries).toContainEqual(
+      expect.objectContaining({
+        stepKey: "step_3",
+        field: "charge.amount_refunded",
+        snapshotValue: 0,
+        productionValue: 9900,
+      }),
+    );
+  });
+
+  it("conflicts on a non-watched production field (subscription plan) and isolates sessions", async () => {
+    const { ctx, changeSetId, planHash } = await seedOpenChangeSet();
+    await seedProduction(ctx, { demoSessionId: "visitor-a" });
+    await seedProduction(ctx, { demoSessionId: "visitor-b" });
+    await updateField(ctx, {
+      demoSessionId: "visitor-a",
+      connector: "stripe",
+      resourceType: "subscription",
+      resourceId: "sub_acme_pro",
+      field: "subscription.plan",
+      value: "starter",
+    });
+
+    const { lock, scheduled } = await approve(ctx, changeSetId, planHash);
+    expect(lock.status).toBe("CONFLICT");
+    expect(scheduled).toEqual([]);
+    const conflicts = JSON.parse(
+      String(row(ctx, "changeSets", (r) => r._id === changeSetId)?.conflictJson),
+    );
+    expect(conflicts.entries).toContainEqual(
+      expect.objectContaining({
+        stepKey: "step_1",
+        field: "subscription.plan",
+        snapshotValue: "pro",
+        productionValue: "starter",
+      }),
+    );
+
+    const visitorB = (await getForSession(ctx, {
+      demoSessionId: "visitor-b",
+    })) as Array<{ fields: Record<string, unknown> }>;
+    const visitorARows = (await getForSession(ctx, {
+      demoSessionId: "visitor-a",
+    })) as Array<{ fields: Record<string, unknown> }>;
+    expect(visitorB.flatMap((r) => Object.values(r.fields))).not.toContain("starter");
+    expect(visitorARows.flatMap((r) => Object.values(r.fields))).toContain("starter");
+  });
+
+  it("clears the conflict after DROP_STEP so approveAndLock no longer blocks on that resource", async () => {
+    const { ctx, changeSetId, planHash } = await seedOpenChangeSet();
+    await seedProduction(ctx, { demoSessionId: "visitor-a" });
+    await updateField(ctx, {
+      demoSessionId: "visitor-a",
+      connector: "stripe",
+      resourceType: "charge",
+      resourceId: "ch_456",
+      field: "charge.amount_refunded",
+      value: 9900,
+    });
+    expect((await approve(ctx, changeSetId, planHash)).lock.status).toBe(
+      "CONFLICT",
+    );
+
+    await resolveConflict(ctx, {
+      changeSetId,
+      stepKey: "step_3",
+      resolution: "DROP_STEP",
+      demoSessionId: "visitor-a",
+    });
+    const afterDrop = row(ctx, "changeSets", (r) => r._id === changeSetId);
+    const { lock, scheduled } = await approve(
+      ctx,
+      changeSetId,
+      String(afterDrop?.planHash),
+    );
+    expect(lock.status).toBe("COMMITTING");
+    expect(scheduled.map((call: { name: string }) => call.name)).toContain(
+      "commitDag:execute",
     );
   });
 });

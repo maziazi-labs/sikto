@@ -208,10 +208,22 @@ export interface CasPreflightResult {
   readonly conflictJson: string;
 }
 
+export interface ProductionRecordLike {
+  readonly connector: string;
+  readonly resourceType: string;
+  readonly resourceId: string;
+  /** Current flat `field.path -> value` pairs from `sandboxProduction`. */
+  readonly fieldsJson: string;
+  /** Values at seeding; changing any of them is real cross-tab drift. */
+  readonly baselineJson?: string;
+}
+
 export interface CasPreflightInput {
   readonly snapshots: readonly PlanCapableSnapshot[];
   readonly steps: readonly (PlanCapableStep & { readonly stepKey: string })[];
-  readonly simulatedDrift: boolean;
+  /** Simulated drift is kept only as a deterministic test hook. */
+  readonly simulatedDrift?: boolean;
+  readonly productionRecords?: readonly ProductionRecordLike[];
 }
 
 function parseJsonObject(json: string): Record<string, unknown> | undefined {
@@ -339,15 +351,25 @@ function driftedProductionValue(
 /**
  * CAS pre-flight check executed *before* any connector mutation.
  *
- * In Sandbox Mode the live read is simulated: with `simulatedDrift` the
- * watched fields are changed as if another operator touched production. In
- * Workspace Mode a live connector read would produce the same `fieldHash`
- * comparison, and any mismatch also aborts to a 3-way conflict.
+ * Sandbox Mode compares read-set snapshots against the visitor's live
+ * `sandboxProduction` records (edited in a second tab), and also reports any
+ * production field changed from its baseline. `simulatedDrift` remains a
+ * deterministic test hook. In Workspace Mode a live connector read would
+ * produce the same `fieldHash` comparison, aborting to a 3-way conflict.
  */
 export function checkCasPreflight(
   input: CasPreflightInput,
 ): CasPreflightResult {
   const entries: ConflictEntry[] = [];
+  const reportedFields = new Set<string>();
+  const resourceKey = (connector: string, resourceType: string, resourceId: string) =>
+    `${connector}\u0000${resourceType}\u0000${resourceId}`;
+  const productionByResource = new Map(
+    (input.productionRecords ?? []).map((record) => [
+      resourceKey(record.connector, record.resourceType, record.resourceId),
+      record,
+    ]),
+  );
   // Drift on a resource only omitted steps use cannot break this commit.
   const snapshots = input.snapshots.filter(
     (snapshot) => !belongsToOmittedSteps(snapshot, input.steps),
@@ -358,6 +380,16 @@ export function checkCasPreflight(
     const matchingStep = findStepForSnapshot(snapshot, input.steps);
     const stepArgs = matchingStep
       ? parseJsonObject(matchingStep.argsJson)
+      : undefined;
+    const production = productionByResource.get(
+      resourceKey(
+        snapshot.connector,
+        snapshot.resourceType,
+        snapshot.resourceId,
+      ),
+    );
+    const liveFields = production
+      ? parseJsonObject(production.fieldsJson)
       : undefined;
 
     const productionValues: Record<string, unknown> = { ...snapshotValues };
@@ -370,6 +402,13 @@ export function checkCasPreflight(
         );
       }
     }
+    if (liveFields) {
+      for (const field of snapshot.watchedFields) {
+        if (Object.prototype.hasOwnProperty.call(liveFields, field)) {
+          productionValues[field] = liveFields[field];
+        }
+      }
+    }
 
     const currentFieldHash = hashWatchedValues(
       productionValues,
@@ -379,8 +418,31 @@ export function checkCasPreflight(
       snapshot.fieldHash ||
       hashWatchedValues(snapshotValues, snapshot.watchedFields);
     const drifted =
-      input.simulatedDrift || currentFieldHash !== expectedHash;
+      input.simulatedDrift === true ||
+      currentFieldHash !== expectedHash ||
+      Boolean(
+        production &&
+          JSON.stringify(production.fieldsJson) !==
+            JSON.stringify(production.baselineJson ?? production.fieldsJson),
+      );
     if (!drifted) continue;
+
+    const entryFor = (
+      field: string,
+      before: unknown,
+      after: unknown,
+    ): ConflictEntry => ({
+      stepKey: matchingStep?.stepKey ?? null,
+      connector: snapshot.connector,
+      resourceType: snapshot.resourceType,
+      resourceId: snapshot.resourceId,
+      field,
+      snapshotValue: before,
+      productionValue: after,
+      plannedValue: plannedValueForField(field, stepArgs),
+      status: "CONFLICT",
+      resolution: "RE_RUN_AGENT",
+    });
 
     let pushed = false;
     for (const field of snapshot.watchedFields) {
@@ -388,41 +450,73 @@ export function checkCasPreflight(
       const after = productionValues[field];
       if (JSON.stringify(before) === JSON.stringify(after)) continue;
       pushed = true;
+      reportedFields.add(
+        `${resourceKey(snapshot.connector, snapshot.resourceType, snapshot.resourceId)}\u0000${field}`,
+      );
+      entries.push(entryFor(field, before, after));
+    }
+    if (!pushed) {
+      for (const field of snapshot.watchedFields) {
+        entries.push(entryFor(field, snapshotValues[field], "(hash mismatch)"));
+      }
+    }
+  }
+
+  // A production record may change fields that are not in a read-set snapshot
+  // (e.g. subscription plan or invoice state); report those too so any edit in
+  // the production tab turns the PR into a 3-way conflict.
+  for (const production of input.productionRecords ?? []) {
+    const baseline =
+      parseJsonObject(production.baselineJson ?? production.fieldsJson) ?? {};
+    const fields = parseJsonObject(production.fieldsJson) ?? {};
+    const key = resourceKey(
+      production.connector,
+      production.resourceType,
+      production.resourceId,
+    );
+    // Drift on a resource only used by omitted steps cannot block this commit.
+    const users = input.steps.filter(
+      (step) =>
+        step.connector === production.connector &&
+        containsId(parseJsonObject(step.argsJson), production.resourceId),
+    );
+    if (users.length > 0 && users.every((step) => step.omitted)) continue;
+    const snapshot = snapshots.find(
+      (candidate) =>
+        resourceKey(
+          candidate.connector,
+          candidate.resourceType,
+          candidate.resourceId,
+        ) === key,
+    );
+    const matchingStep = snapshot
+      ? findStepForSnapshot(snapshot, input.steps)
+      : users.find((step) => !step.omitted);
+    if (!matchingStep) continue;
+    const stepArgs = parseJsonObject(matchingStep.argsJson);
+
+    for (const [field, value] of Object.entries(fields)) {
+      if (reportedFields.has(`${key}\u0000${field}`)) continue;
+      if (JSON.stringify(baseline[field]) === JSON.stringify(value)) continue;
       entries.push({
         stepKey: matchingStep?.stepKey ?? null,
-        connector: snapshot.connector,
-        resourceType: snapshot.resourceType,
-        resourceId: snapshot.resourceId,
+        connector: production.connector,
+        resourceType: production.resourceType,
+        resourceId: production.resourceId,
         field,
-        snapshotValue: before,
-        productionValue: after,
+        snapshotValue: baseline[field],
+        productionValue: value,
         plannedValue: plannedValueForField(field, stepArgs),
         status: "CONFLICT",
         resolution: "RE_RUN_AGENT",
       });
-    }
-    if (!pushed) {
-      for (const field of snapshot.watchedFields) {
-        entries.push({
-          stepKey: matchingStep?.stepKey ?? null,
-          connector: snapshot.connector,
-          resourceType: snapshot.resourceType,
-          resourceId: snapshot.resourceId,
-          field,
-          snapshotValue: snapshotValues[field],
-          productionValue: "(hash mismatch)",
-          plannedValue: plannedValueForField(field, stepArgs),
-          status: "CONFLICT",
-          resolution: "RE_RUN_AGENT",
-        });
-      }
     }
   }
 
   return {
     drifted:
       entries.length > 0 ||
-      (input.simulatedDrift && input.snapshots.length === 0),
+      (input.simulatedDrift === true && input.snapshots.length === 0),
     entries,
     conflictJson: JSON.stringify({ entries }),
   };
