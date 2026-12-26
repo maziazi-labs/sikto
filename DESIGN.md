@@ -1,6 +1,6 @@
 # DESIGN.md: Sikto
 
-Status: final, approved by the maintainer on 26 December 2026. Source: `design/app.figcraft`. This page uses token names only; values live in `design/tokens.json`.
+Status: final, approved by the maintainer on 26 December 2026. Source: `design/app.figcraft`. Token values: `design/tokens.json`. Data sources: `design/DATA_MAP.md`.
 
 ## 1. Direction
 
@@ -27,7 +27,7 @@ Colour appears as solid slabs or plain coloured text, always with a word. Simula
 ## 3. Screens and components
 
 - **Start** `/`: headline, slabs edge to edge, one line on what happens without Sikto, one primary button, a piece of Review, two cases.
-- **Review** `/review`: the order of a GitHub pull request. Title and state, tabs for Changes and Plan details, step list on the left, selected step on the right, merge box fixed at the bottom. The first step that cannot be undone is selected first. Each step title shows once.
+- **Review** `/review`: the order of a GitHub pull request. Title and state, tabs for Changes and Plan details, step list on the left, selected step on the right, merge box fixed at the bottom. The first step that cannot be undone is selected first. Each step title shows once. Only email and Hedra steps have Edit.
 - **Guide**: a four-step strip above the title that a visitor can hide.
 - **Demo controls** and the **pull request list**: small panels, closed by default. The Hedra key sits in Demo controls; Hedra is a normal pull request.
 - **Conflict**: a dialog below the header with the three slabs and one choice under each.
