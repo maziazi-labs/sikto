@@ -6,9 +6,9 @@ export interface ScenarioPickerProps {
   onOpenBilling: () => void;
 }
 
-const primaryFoo =
+const primaryButtonClass =
   "inline-flex min-h-11 items-center justify-center gap-2 rounded-control bg-ink-primary px-4 py-2 text-body font-medium text-ink-on-slab";
-const secondaryFoo =
+const secondaryButtonClass =
   "inline-flex min-h-11 items-center justify-center gap-2 rounded-control border border-line-control bg-surface-raised px-4 py-2 text-body font-medium text-ink-primary";
 
 export function ScenarioPicker({ busy, onOpenHedra, onOpenBilling }: ScenarioPickerProps) {
@@ -36,7 +36,7 @@ export function ScenarioPicker({ busy, onOpenHedra, onOpenBilling }: ScenarioPic
           <span className="text-base text-ink-primary">$3.32</span>
           <span>3 paid jobs</span>
         </span>
-        <span className={`${primaryFoo} mt-auto w-full sm:w-auto`}>
+        <span className={`${primaryButtonClass} mt-auto w-full sm:w-auto`}>
           {busy === "hedra" ? "Opening…" : "Open the Hedra campaign"}
         </span>
       </button>
@@ -59,7 +59,7 @@ export function ScenarioPicker({ busy, onOpenHedra, onOpenBilling }: ScenarioPic
           <span className="text-base text-ink-primary">$99</span>
           <span>4 steps, 1 refund</span>
         </span>
-        <span className={`${secondaryFoo} mt-auto w-full sm:w-auto`}>
+        <span className={`${secondaryButtonClass} mt-auto w-full sm:w-auto`}>
           {busy === "billing" ? "Opening…" : "Open the billing incident"}
         </span>
       </button>

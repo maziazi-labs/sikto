@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { HEDRA_FIXTURE_PRICE_SOURCE } from "@sikto/registry";
 
 import {
   CommitDagLiveView,
@@ -23,11 +22,9 @@ import {
 
 import { useSiktoAuth } from "../lib/auth-client";
 import {
-  createHedraEstimateInvoker,
   describeHedraPlanCost,
-  HEDRA_VALIDATION_INPUT,
-  HEDRA_VALIDATION_MODEL,
-  useHedraKey,
+  type HedraEstimateSummary,
+  type UseHedraKeyResult,
 } from "../lib/hedra-key";
 import { canForceApply } from "../lib/rbac";
 import { buildSentryIssueUrl } from "../lib/sentry-links";
@@ -93,8 +90,8 @@ export interface HomeScreenProps {
   data: HomeData;
   actions: HomeActions;
   /** Shared Hedra key state; ReviewScreen passes one instance to DemoControls. */
-  hedra?: ReturnType<typeof useHedraKey>;
-  simulatedHedraEstimate?: { model: string; cost: number; currency: string };
+  hedra: UseHedraKeyResult;
+  simulatedHedraEstimate: HedraEstimateSummary;
   demoControls?: ReactNode;
 }
 
@@ -102,34 +99,19 @@ function errorMessage(cause: unknown): string {
   return cause instanceof Error ? cause.message : String(cause);
 }
 
-export function HomeScreen({ transport, data, actions, hedra: hedraProp, simulatedHedraEstimate: simulatedProp, demoControls }: HomeScreenProps) {
+export function HomeScreen({
+  transport,
+  data,
+  actions,
+  hedra,
+  simulatedHedraEstimate,
+  demoControls,
+}: HomeScreenProps) {
   const { bundle } = data;
   const { role } = useSiktoAuth();
   const [conflictOpen, setConflictOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
-  const convexUrl = import.meta.env.VITE_CONVEX_URL as string | undefined;
-  const invokeHedraEstimate = useMemo(
-    () => (convexUrl ? createHedraEstimateInvoker(convexUrl) : undefined),
-    [convexUrl],
-  );
-  const ownHedra = useHedraKey(invokeHedraEstimate);
-  const hedra = hedraProp ?? ownHedra;
-  const simulatedHedraEstimate = useMemo(() => {
-    if (simulatedProp) return simulatedProp;
-    const quote = HEDRA_FIXTURE_PRICE_SOURCE.estimate({
-      action: "hedra.models.estimate",
-      media: "image",
-      model: HEDRA_VALIDATION_MODEL,
-      quality: HEDRA_VALIDATION_INPUT.quality,
-      count: 1,
-    });
-    return {
-      model: HEDRA_VALIDATION_MODEL,
-      cost: quote.totalCostUsd,
-      currency: "USD",
-    };
-  }, [simulatedProp]);
 
   useEffect(() => {
     try {
@@ -242,17 +224,6 @@ export function HomeScreen({ transport, data, actions, hedra: hedraProp, simulat
                 </div>
 
                 <div className="mt-4 flex flex-wrap gap-2">
-                  {bundle.changeSet.status === "MERGED" &&
-                  bundle.changeSet.kind !== "REVERT" ? (
-                    <button
-                      type="button"
-                      disabled={busy}
-                      onClick={() => void run(actions.onRevert, "Revert PR staged.")}
-                      className="rounded-md border border-zinc-300 px-3 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-50 disabled:opacity-50"
-                    >
-                      Synthesize Revert PR
-                    </button>
-                  ) : null}
                   {conflictRows.length > 0 ? (
                     <button
                       type="button"

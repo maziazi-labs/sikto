@@ -1,6 +1,6 @@
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
-import { ConvexReactClient } from "convex/react";
+import { useConvex } from "convex/react";
 
 import { runHedraAgent } from "../lib/agent-server";
 import { ConvexTransport } from "../lib/convex-transport";
@@ -27,12 +27,21 @@ const SLABS = [
 ] as const;
 
 export function StartScreen() {
-  const navigate = useNavigate();
   const convexUrl = import.meta.env.VITE_CONVEX_URL as string | undefined;
-  const convex = useMemo(
-    () => (convexUrl ? new ConvexReactClient(convexUrl) : null),
-    [convexUrl],
-  );
+  return convexUrl ? <ConvexStartScreen /> : <StartScreenContent convex={null} />;
+}
+
+function ConvexStartScreen() {
+  const convex = useConvex();
+  return <StartScreenContent convex={convex} />;
+}
+
+function StartScreenContent({
+  convex,
+}: {
+  convex: ReturnType<typeof useConvex> | null;
+}) {
+  const navigate = useNavigate();
   const { demoSessionId } = useDemoSessionId();
   const [busy, setBusy] = useState<"hedra" | "billing" | null>(null);
   const [error, setError] = useState<string | null>(null);

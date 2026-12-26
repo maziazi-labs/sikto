@@ -830,21 +830,11 @@ export function useConvexSiktoData(
   const listIdsKey = (list ?? []).map((doc) => doc._id).join(",");
   useEffect(() => {
     if (!list?.length || !activeSessionId) return;
-    let cancelled = false;
-    void Promise.all(
-      list.map(async (doc) => {
-        try {
-          await fetchStepCount(doc._id);
-        } catch {
-          // Inbox renders without a count until the bundle resolves.
-        }
-      }),
-    ).then(() => {
-      if (cancelled) return;
-    });
-    return () => {
-      cancelled = true;
-    };
+    for (const doc of list) {
+      void fetchStepCount(doc._id).catch(() => {
+        // Inbox renders without a count until the bundle resolves.
+      });
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [listIdsKey, activeSessionId, fetchStepCount]);
   const inboxItems = useMemo(
