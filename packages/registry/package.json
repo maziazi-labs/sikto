@@ -11,6 +11,7 @@
     "./linear": "./src/connectors/linear.ts",
     "./github": "./src/connectors/github.ts",
     "./email": "./src/connectors/email.ts",
+    "./hedra": "./src/connectors/hedra.ts",
     "./package.json": "./package.json"
   },
   "scripts": {

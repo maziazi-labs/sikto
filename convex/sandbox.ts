@@ -10,7 +10,10 @@
  */
 
 import { v } from "convex/values";
-import { createDoubleBillingScenario } from "@sikto/registry";
+import {
+  createDoubleBillingScenario,
+  createHedraCampaignScenario,
+} from "@sikto/registry";
 
 import { mutation } from "./_generated/server";
 import { DEMO_ORG_ID } from "./lib/auth";
@@ -39,12 +42,22 @@ const SANDBOX_CAS_SNAPSHOT = {
   watchedFields: ["charge.amount_refunded"],
 } as const;
 
-export const sandboxScenarioValidator = v.union(v.literal("double-billing"));
+export const sandboxScenarioValidator = v.union(
+  v.literal("double-billing"),
+  v.literal("hedra-campaign"),
+);
 
-function scenarioFor(scenario: "double-billing") {
+export type SandboxScenario = "double-billing" | "hedra-campaign";
+
+function scenarioFor(scenario: SandboxScenario) {
   switch (scenario) {
     case "double-billing":
       return createDoubleBillingScenario({
+        orgId: DEMO_ORG_ID,
+        targetEnvironment: "sandbox",
+      });
+    case "hedra-campaign":
+      return createHedraCampaignScenario({
         orgId: DEMO_ORG_ID,
         targetEnvironment: "sandbox",
       });
