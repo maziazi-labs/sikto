@@ -1,17 +1,17 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 
 import {
-  CommitDagLiveView,
-  InlineStepEditor,
   KindBadge,
   PlanHashChip,
-  PointOfNoReturnBarrier,
   RecoveryPrBanner,
   RevisionChip,
-  SemanticDiffViewer,
   StatusBadge,
+  StepRail,
   ThreeWayConflictModal,
   TierBadge,
+  createStepPriceEstimator,
+  formatUsd,
+  summarizePlanCost,
   type ChangeSetBundle,
   type ConflictResolution,
   type DagStep,
@@ -19,6 +19,7 @@ import {
   type ReconcileDecision,
   type SiktoTransport,
 } from "@sikto/ui";
+import { HEDRA_FIXTURE_PRICE_SOURCE } from "@sikto/registry";
 
 import { useSiktoAuth } from "../lib/auth-client";
 import {
@@ -128,28 +129,16 @@ export function HomeScreen({
     setConflictOpen(conflictRows.length > 0);
   }, [bundle?.changeSet.changeSetId, conflictRows.length]);
 
-  const editorStep = useMemo(() => {
-    const preferred = data.editorSteps.find((step) => step.stepKey === "step_4");
-    return preferred ?? data.editorSteps[0];
-  }, [data.editorSteps]);
-
-  const barrierSteps = useMemo(
+  const estimateHedra = useMemo(
+    () => createStepPriceEstimator(HEDRA_FIXTURE_PRICE_SOURCE),
+    [],
+  );
+  const planCostSummary = useMemo(
     () =>
-      (bundle?.steps ?? []).map((step) => {
-        const editor = data.editorSteps.find(
-          (candidate) => candidate.stepKey === step.stepKey,
-        );
-        return {
-          stepKey: step.stepKey,
-          title: `${step.connector}.${step.action}`,
-          reversibilityTier: step.reversibilityTier,
-          ...(step.stepKey === "step_3"
-            ? { costNote: "Stripe processing fee (2.9% + $0.30) is not returned." }
-            : {}),
-          ...(editor ? { omitted: editor.omitted } : {}),
-        };
-      }),
-    [bundle?.steps, data.editorSteps],
+      bundle
+        ? summarizePlanCost(bundle.steps, estimateHedra)
+        : ({ totalUsd: 0, label: "Simulated" } as const),
+    [bundle, estimateHedra],
   );
 
   const isRecovery = bundle?.changeSet.kind === "RECOVERY";
@@ -300,69 +289,58 @@ export function HomeScreen({
                 </section>
               ) : null}
 
-              <div className="flex flex-wrap items-center gap-2 text-xs text-zinc-600">
-                <span
-                  className={
-                    planCostDisplay.priceSource === "live"
-                      ? "rounded-full bg-emerald-500/10 px-2 py-0.5 font-medium text-emerald-700 ring-1 ring-inset ring-emerald-500/25"
-                      : "rounded-full bg-amber-500/10 px-2 py-0.5 font-medium text-amber-700 ring-1 ring-inset ring-amber-500/25"
-                  }
-                  data-hedra-price-source={planCostDisplay.priceSource}
+              {planCostDisplay.connectionCheckEstimate ? (
+                <p
+                  className="text-support text-ink-muted"
+                  data-hedra-connection-check="true"
                 >
-                  {planCostDisplay.priceLabel}
-                </span>
-                <span>
-                  {planCostDisplay.priceSource === "live"
-                    ? "Cost shown with estimates from hedra:estimate using your key."
-                    : "Fixture prices only — not Hedra's real prices."}
-                </span>
-                {planCostDisplay.connectionCheckEstimate ? (
-                  <span
-                    className="font-medium text-emerald-700"
-                    data-hedra-connection-check="true"
-                  >
-                    {planCostDisplay.connectionCheckEstimate} (key check only,
-                    not the plan cost)
-                  </span>
-                ) : null}
-              </div>
-
-              <SemanticDiffViewer
-                diff={bundle.diff}
-                {...(planCostDisplay.estimatedCostUsd !== undefined
-                  ? { estimatedCostUsd: planCostDisplay.estimatedCostUsd }
-                  : {})}
-                costNote={[
-                  planCostDisplay.costNote,
-                  ...(data.simulatedDrift ? ["production drift detected"] : []),
-                ].join(" · ")}
-              />
-
-              {editorStep ? (
-                <InlineStepEditor
-                  changeSetId={bundle.changeSet.changeSetId}
-                  stepKey={editorStep.stepKey}
-                  args={editorStep.args}
-                  {...(editorStep.editableFields
-                    ? { editableFields: editorStep.editableFields }
-                    : {})}
-                  omitted={editorStep.omitted}
-                  revision={bundle.changeSet.revision}
-                  planHash={bundle.changeSet.planHash}
-                  onSave={(patch) =>
-                    transport.updateStepArgs?.(
-                      bundle.changeSet.changeSetId,
-                      editorStep.stepKey,
-                      patch,
-                    ) ?? Promise.resolve()
-                  }
-                  onSaved={() => setMessage("Step saved · planHash advanced.")}
-                />
+                  {planCostDisplay.connectionCheckEstimate} (key check only, not
+                  the plan cost)
+                </p>
               ) : null}
 
-              <PointOfNoReturnBarrier steps={barrierSteps} />
+              {data.simulatedDrift ? (
+                <p
+                  role="status"
+                  className="rounded-panel border border-role-production/50 bg-surface-raised px-4 py-2 text-support text-role-production"
+                >
+                  Production changed
+                </p>
+              ) : null}
 
-              <CommitDagLiveView steps={bundle.steps} />
+              <StepRail
+                changeSetId={bundle.changeSet.changeSetId}
+                kind={bundle.changeSet.kind}
+                status={bundle.changeSet.status}
+                revision={bundle.changeSet.revision}
+                planHash={bundle.changeSet.planHash}
+                steps={bundle.steps}
+                {...(data.recoverySteps
+                  ? { parentSteps: data.recoverySteps }
+                  : {})}
+                readSnapshots={bundle.readSnapshots ?? []}
+                approvals={bundle.approvals ?? []}
+                estimateHedra={estimateHedra}
+                readOnly={
+                  bundle.changeSet.status === "COMMITTING" ||
+                  bundle.changeSet.status === "MERGED"
+                }
+                onEditStep={async (stepKey, patch) => {
+                  const result = await transport.updateStepArgs?.(
+                    bundle.changeSet.changeSetId,
+                    stepKey,
+                    patch,
+                  );
+                  setMessage(
+                    patch.omitted !== undefined
+                      ? patch.omitted
+                        ? "Step left out · planHash advanced."
+                        : "Step put back · planHash advanced."
+                      : "Step saved · planHash advanced.",
+                  );
+                  return result;
+                }}
+              />
 
               <ThreeWayConflictModal
                 open={conflictOpen}
@@ -427,7 +405,19 @@ export function HomeScreen({
                   Synthesize Revert PR
                 </button>
               ) : null}
-              <span className="font-mono text-[11px] text-ink-muted">
+              <span
+                data-testid="merge-box-cost"
+                className="flex flex-wrap items-center gap-2 text-support text-ink-body"
+              >
+                <span>Total</span>
+                <span className="font-mono">
+                  {formatUsd(planCostSummary.totalUsd)}
+                </span>
+                <span className="rounded-control border border-dashed border-line-control px-2 py-0.5 text-ink-muted">
+                  {planCostSummary.label}
+                </span>
+              </span>
+              <span className="ml-auto font-mono text-[11px] text-ink-muted">
                 {bundle.changeSet.changeSetId}
               </span>
             </div>

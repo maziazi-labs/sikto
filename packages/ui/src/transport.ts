@@ -7,10 +7,12 @@ import {
 } from "react";
 
 import type {
+  ApprovalEvent,
   AuditLedgerEntry,
   ConflictRow,
   DagStep,
   PrInboxItem,
+  ReadSnapshot,
   SemanticDiffEntry,
 } from "./models";
 import type {
@@ -33,6 +35,10 @@ export interface ChangeSetBundle {
   diff: SemanticDiffEntry[];
   audit: AuditLedgerEntry[];
   conflicts?: ConflictRow[];
+  /** Read-set snapshots captured when the agent looked (F3). */
+  readSnapshots?: ReadSnapshot[];
+  /** Approval events recorded for this change set (F3). */
+  approvals?: ApprovalEvent[];
 }
 
 /** Result of an inline edit: the new revision and its canonical plan hash. */

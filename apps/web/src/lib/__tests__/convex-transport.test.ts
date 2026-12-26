@@ -1,6 +1,6 @@
 import { getFunctionName } from "convex/server";
 import { describe, expect, it } from "vitest";
-import type { ChangeSetBundle, PrInboxItem } from "@sikto/ui";
+import type { ChangeSetBundle, PrInboxItem, StepStatus } from "@sikto/ui";
 
 import {
   ConvexTransport,
@@ -51,9 +51,29 @@ function convexBundle(
       semanticDiffJson: JSON.stringify(step.diff),
       dependsOnStepKeys: step.dependsOnStepKeys,
       omitted: step.omitted,
-      status: "STAGED" as const,
+      status: "STAGED" as StepStatus,
     })),
     auditEntries: [],
+    readSnapshots: [
+      {
+        connector: "stripe",
+        resourceType: "charge",
+        resourceId: "ch_456",
+        watchedFields: ["charge.amount_refunded"],
+        watchedValuesJson: JSON.stringify({ "charge.amount_refunded": 0 }),
+        fieldHash: "snapshot-hash",
+        capturedAt: 1_767_000_000_000,
+      },
+    ],
+    approvals: [
+      {
+        revision: seed.revision,
+        planHash: seed.planHash,
+        actorId: "sandbox:demo-session",
+        actorRole: "approver",
+        decision: "APPROVE" as const,
+      },
+    ],
   };
 }
 
@@ -283,6 +303,106 @@ describe("ConvexTransport.getChangeSet", () => {
       sessionId: "visitor-1",
     });
     expect((await transport.getChangeSet("conv_diff_1")).diff).toEqual(expected);
+  });
+
+  it("keeps readSnapshots and approvals from changeSets:getBundle (F3)", async () => {
+    const bundle = convexBundle("conv_f3_1");
+    const transport = new ConvexTransport(missingCommitRuntime(bundle), {
+      sessionId: "visitor-1",
+    });
+    const result = await transport.getChangeSet("conv_f3_1");
+    expect(result.readSnapshots).toEqual([
+      {
+        connector: "stripe",
+        resourceType: "charge",
+        resourceId: "ch_456",
+        watchedFields: ["charge.amount_refunded"],
+        watchedValuesJson: JSON.stringify({ "charge.amount_refunded": 0 }),
+        fieldHash: "snapshot-hash",
+        capturedAt: 1_767_000_000_000,
+      },
+    ]);
+    expect(result.approvals).toEqual([
+      {
+        revision: seedRecord().revision,
+        planHash: seedRecord().planHash,
+        actorId: "sandbox:demo-session",
+        actorRole: "approver",
+        decision: "APPROVE",
+      },
+    ]);
+  });
+
+  it("keeps per-step args, diff, omitted flag and provider result for StepRail (F5)", async () => {
+    const bundle = convexBundle("conv_f5_1");
+    bundle.steps = bundle.steps.map((step) =>
+      step.stepKey === "step_3"
+        ? { ...step, status: "SUCCEEDED" as StepStatus, productionResourceId: "re_live_9918" }
+        : step,
+    );
+    const transport = new ConvexTransport(missingCommitRuntime(bundle), {
+      sessionId: "visitor-1",
+    });
+    const result = await transport.getChangeSet("conv_f5_1");
+    const refund = result.steps.find((step) => step.stepKey === "step_3");
+    expect(refund?.productionResourceId).toBe("re_live_9918");
+    expect(refund?.omitted).toBe(false);
+    expect(refund?.args).toMatchObject({ charge: "ch_456", amount: 9900 });
+    expect(refund?.diff).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ path: "charge.amount_refunded", before: 0, after: 9900 }),
+      ]),
+    );
+  });
+});
+
+describe("ConvexTransport leaves out dependent steps first (F4)", () => {
+  it("omits the waiting steps before the chosen step, leaves first", async () => {
+    const bundle = convexBundle("conv_f4_1");
+    const calls: Array<Record<string, unknown>> = [];
+    const transport = new ConvexTransport(
+      {
+        list: [bundle.changeSet],
+        bundle,
+        invokeMutation: async (ref, args) => {
+          calls.push({ name: getFunctionName(ref as never), ...args });
+          return { revision: 5, planHash: "hash-5" };
+        },
+      },
+      { sessionId: "visitor-1", orgId: "demo-org", demoSessionId: "visitor-1" },
+    );
+
+    await transport.updateStepArgs("conv_f4_1", "step_1", { omitted: true });
+    expect(
+      calls.map((call) => [call.stepKey, call.omitted, call.planHash]),
+    ).toEqual([
+      ["step_4", true, undefined],
+      ["step_3", true, undefined],
+      ["step_2", true, undefined],
+      ["step_1", true, undefined],
+    ]);
+    expect(calls.every((call) => call.name === "changeSets:toggleOmitStep")).toBe(true);
+  });
+
+  it("puts back only the chosen step when omitted is false", async () => {
+    const bundle = convexBundle("conv_f4_2");
+    const calls: Array<Record<string, unknown>> = [];
+    const transport = new ConvexTransport(
+      {
+        list: [bundle.changeSet],
+        bundle,
+        invokeMutation: async (ref, args) => {
+          calls.push({ name: getFunctionName(ref as never), ...args });
+          return { revision: 6, planHash: "hash-6" };
+        },
+      },
+      { sessionId: "visitor-1", orgId: "demo-org", demoSessionId: "visitor-1" },
+    );
+
+    await transport.updateStepArgs("conv_f4_2", "step_1", { omitted: false });
+    expect(calls.map((call) => [call.stepKey, call.omitted])).toEqual([
+      ["step_1", false],
+    ]);
   });
 });
 
