@@ -368,8 +368,14 @@ export function HomeScreen({
                 open={conflictOpen}
                 changeSetId={bundle.changeSet.changeSetId}
                 stepKey={conflictStepKey}
-                connector="stripe"
-                resourceLabel="stripe.charge ch_456"
+                {...(conflictRows.some((row) => row.field.includes("wallet"))
+                  ? { connector: "hedra" }
+                  : { connector: "stripe", resourceLabel: "ch_456" })}
+                actionLabels={{
+                  drop: "Leave it out",
+                  rerun: "Run the agent again",
+                  force: "Force apply",
+                }}
                 rows={conflictRows}
                 canForceApply={canForceApply(role)}
                 onResolve={(resolution: ConflictResolution) =>

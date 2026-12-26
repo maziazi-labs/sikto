@@ -56,6 +56,9 @@ export type {
 export { ThreeWayConflictModal } from "./components/ThreeWayConflictModal";
 export type { ThreeWayConflictModalProps } from "./components/ThreeWayConflictModal";
 
+export { Slabs } from "./components/Slabs";
+export type { Slab, SlabsProps } from "./components/Slabs";
+
 export { CommitDagLiveView } from "./components/CommitDagLiveView";
 export type { CommitDagLiveViewProps } from "./components/CommitDagLiveView";
 

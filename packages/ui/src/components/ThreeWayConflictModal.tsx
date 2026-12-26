@@ -7,6 +7,7 @@ import type { ConflictRow } from "../models";
 import { useOptionalSiktoTransport } from "../transport";
 import type { ConflictResolution } from "../types";
 import { Button } from "./Button";
+import { Slabs } from "./Slabs";
 import { Tag } from "./Tag";
 
 export interface ThreeWayConflictModalProps {
@@ -27,8 +28,16 @@ export interface ThreeWayConflictModalProps {
   /** Called when the reviewer asks the agent to re-plan with fresh state. */
   onRerunAgent?: () => void | Promise<void>;
   onClose?: () => void;
+  /** Words on the three buttons. */
+  actionLabels?: { drop: string; rerun: string; force: string };
   className?: string;
 }
+
+const DEFAULT_ACTION_LABELS = {
+  drop: "Drop Step",
+  rerun: "Re-run Agent",
+  force: "Force Apply",
+};
 
 const MONEY_FIELD = /amount|balanceUsd|cost|price/i;
 
@@ -36,11 +45,18 @@ function isMoneyField(field: string): boolean {
   return MONEY_FIELD.test(field);
 }
 
+/** `charge.status` reads `status`: the resource is already named next to it. */
+function shortField(field: string): string {
+  return field.replace(/^charge\./, "");
+}
+
 function formatValue(value: string, field: string): string {
   if (!isMoneyField(field) || value.includes("$")) return value;
   const numeric = Number(value);
   if (value.trim() === "" || !Number.isFinite(numeric)) return value;
-  return formatUsd(field.includes("amount_refunded") ? numeric / 100 : numeric);
+  if (!field.includes("amount_refunded")) return formatUsd(numeric);
+  // Stored in cents. Whole dollars drop the ".00" so the slab reads at a glance.
+  return formatUsd(numeric / 100).replace(/\.00$/, "");
 }
 
 function isHashMismatchRow(row: ConflictRow): boolean {
@@ -69,6 +85,7 @@ export function ThreeWayConflictModal(props: ThreeWayConflictModalProps) {
     onResolve,
     onRerunAgent,
     onClose,
+    actionLabels = DEFAULT_ACTION_LABELS,
     className,
   } = props;
 
@@ -94,7 +111,7 @@ export function ThreeWayConflictModal(props: ThreeWayConflictModalProps) {
     ? "The merge stopped. No job started."
     : "The merge stopped. Nothing was sent.";
   const fieldPath = primaryRow
-    ? `${resourceLabel ?? connector ?? ""} ${primaryRow.field}`.trim()
+    ? `${resourceLabel ?? connector ?? ""} ${shortField(primaryRow.field)}`.trim()
     : (resourceLabel ?? stepKey);
 
   async function resolve(resolution: ConflictResolution) {
@@ -142,6 +159,22 @@ export function ThreeWayConflictModal(props: ThreeWayConflictModalProps) {
   const forceResult = isWallet
     ? "This demo keeps it off, because the wallet cannot pay for every job."
     : "This demo keeps it off, because Stripe already has this refund.";
+  const choices = [
+    {
+      title: dropTitle,
+      result: dropResult,
+      label: actionLabels.drop,
+      onChoose: () => void resolve("DROP_STEP"),
+    },
+    {
+      title: "Let the agent plan again",
+      result: rerunResult,
+      label: actionLabels.rerun,
+      onChoose: () => void rerunAgent(),
+    },
+    // No handler: the backend refuses FORCE_APPLY for everyone.
+    { title: forceTitle, result: forceResult, label: actionLabels.force },
+  ];
 
   return (
     <Dialog.Root
@@ -164,139 +197,94 @@ export function ThreeWayConflictModal(props: ThreeWayConflictModalProps) {
             openerRef.current?.focus();
           }}
           className={cx(
-            "fixed inset-0 z-50 flex flex-col overflow-y-auto bg-surface-raised text-ink-body focus:outline-none",
-            "sm:inset-auto sm:left-1/2 sm:top-1/2 sm:max-h-[90vh] sm:w-[min(1440px,calc(100vw-2rem))] sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-panel sm:border sm:border-line-hairline",
+            "fixed inset-x-0 bottom-0 top-16 z-50 flex flex-col overflow-y-auto border-t border-line-hairline bg-surface-canvas text-ink-body focus:outline-none",
             className,
           )}
         >
-          <header className="flex flex-wrap items-start justify-between gap-4 border-b border-line-hairline px-4 py-4 sm:px-12 sm:py-6">
-            <div>
-              <Dialog.Title className="text-title font-semibold tracking-tight text-ink-primary">
+          <header className="flex flex-col gap-1 px-4 pb-5 pt-2 lg:px-12 lg:pb-8 lg:pt-6">
+            <div className="flex flex-col-reverse items-start lg:flex-row lg:justify-between lg:gap-6">
+              <Dialog.Title className="text-title font-medium leading-tight tracking-[-0.01em] text-ink-primary lg:text-headline lg:leading-[1.06] lg:tracking-[-0.02em]">
                 {title}
               </Dialog.Title>
-              <Dialog.Description className="mt-2 text-review">
+              {onClose ? (
+                <Dialog.Close className="min-h-11 shrink-0 whitespace-nowrap text-review font-medium text-ink-primary hover:underline">
+                  Decide later
+                </Dialog.Close>
+              ) : null}
+            </div>
+            <div className="flex flex-col gap-x-6 gap-y-1 lg:flex-row lg:flex-wrap lg:items-center">
+              <Tag tone="production" />
+              <Dialog.Description className="text-body">
                 {stopped}
               </Dialog.Description>
-              <p className="mt-1 font-mono text-support text-ink-muted">
+              <p className="break-words font-mono text-support text-ink-muted">
                 {fieldPath}
               </p>
+              {secondaryRows.map((row) => (
+                <p
+                  key={row.field}
+                  className="break-words font-mono text-support text-ink-muted"
+                >
+                  {shortField(row.field)}: {formatValue(row.snapshotAgentValue, row.field)},
+                  now {formatValue(row.productionValue, row.field)}
+                </p>
+              ))}
             </div>
-            {onClose ? (
-              <Dialog.Close asChild>
-                <Button variant="secondary">Decide later</Button>
-              </Dialog.Close>
-            ) : null}
           </header>
 
-          <div className="flex flex-1 flex-col gap-8 px-4 py-6 sm:px-12 sm:py-8">
-            {primaryRow ? (
-              <div className="grid grid-cols-1 gap-6 sm:grid-cols-3 sm:gap-4">
-                <div className="flex flex-col gap-2">
-                  <span className="text-support font-medium text-ink-body">
-                    When the agent looked
-                  </span>
-                  <div className="bg-ink-primary px-6 py-8 text-ink-on-slab">
-                    <p className="break-words font-mono text-value-phone font-semibold">
-                      {formatValue(primaryRow.snapshotAgentValue, primaryRow.field)}
-                    </p>
-                  </div>
-                </div>
-                <div
-                  className="ml-6 flex flex-col gap-2 sm:ml-0 sm:mt-12"
-                  data-slab="production"
-                >
-                  <span className="flex items-center gap-2 text-support font-medium text-role-production">
-                    Production now <Tag tone="production" />
-                  </span>
-                  <div className="bg-role-production px-6 py-8 text-ink-on-slab">
-                    <p className="break-words font-mono text-value-phone font-semibold">
-                      {formatValue(primaryRow.productionValue, primaryRow.field)}
-                    </p>
-                  </div>
-                </div>
-                <div className="flex flex-col gap-2">
-                  <span className="text-support font-medium text-role-agent">
-                    The agent wants
-                  </span>
-                  <div className="bg-role-agent px-6 py-8 text-ink-on-slab">
-                    <p className="break-words font-mono text-value-phone font-semibold">
-                      {formatValue(primaryRow.agentPlanValue, primaryRow.field)}
-                    </p>
-                  </div>
-                </div>
-              </div>
-            ) : null}
+          {primaryRow ? (
+            <Slabs
+              className="shrink-0"
+              slipped
+              seen={{
+                label: isWallet ? "Wallet when it looked" : "When the agent looked",
+                value: formatValue(primaryRow.snapshotAgentValue, primaryRow.field),
+              }}
+              production={{
+                label: isWallet ? "Wallet now" : "Production now",
+                value: formatValue(primaryRow.productionValue, primaryRow.field),
+              }}
+              agent={{
+                label: isWallet ? "The plan costs" : "The agent wants",
+                value: formatValue(primaryRow.agentPlanValue, primaryRow.field),
+              }}
+            />
+          ) : null}
 
-            {secondaryRows.length > 0 ? (
-              <ul className="space-y-2 text-support">
-                {secondaryRows.map((row) => (
-                  <li key={row.field} className="font-mono text-ink-body">
-                    <span className="font-medium text-ink-primary">{row.field}</span>
-                    {": "}
-                    {[
-                      formatValue(row.snapshotAgentValue, row.field),
-                      formatValue(row.productionValue, row.field),
-                      formatValue(row.agentPlanValue, row.field),
-                    ].join(" · ")}
-                  </li>
-                ))}
-              </ul>
-            ) : null}
-
-            <div className="grid grid-cols-1 gap-6 sm:grid-cols-3 sm:gap-4">
-              <section className="flex flex-col gap-4 border-t border-line-hairline pt-4">
-                <div>
-                  <h3 className="text-body font-semibold text-ink-primary">
-                    {dropTitle}
+          <div className="grid grid-cols-1 pb-4 pt-3 lg:grid-cols-3 lg:py-6">
+            {choices.map((choice, index) => (
+              <section
+                key={choice.title}
+                className={cx(
+                  "flex flex-col gap-4 p-4 lg:items-start lg:px-12",
+                  index > 0 && "border-t border-line-hairline lg:border-t-0",
+                )}
+              >
+                <div className="flex flex-col gap-1 lg:min-h-20">
+                  <h3 className="text-body font-medium text-ink-primary">
+                    {choice.title}
                   </h3>
-                  <p className="mt-2 text-review">{dropResult}</p>
+                  <p className="text-review">{choice.result}</p>
                 </div>
                 <Button
-                  variant="secondary"
-                  disabled={busy}
-                  onClick={() => {
-                    void resolve("DROP_STEP");
-                  }}
+                  variant={index === 0 ? "primary" : "secondary"}
+                  disabled={busy || !choice.onChoose}
+                  onClick={choice.onChoose}
                 >
-                  Drop Step
+                  {choice.label}
                 </Button>
               </section>
-              <section className="flex flex-col gap-4 border-t border-line-hairline pt-4">
-                <div>
-                  <h3 className="text-body font-semibold text-ink-primary">
-                    Let the agent plan again
-                  </h3>
-                  <p className="mt-2 text-review">{rerunResult}</p>
-                </div>
-                <Button
-                  variant="secondary"
-                  disabled={busy}
-                  onClick={() => {
-                    void rerunAgent();
-                  }}
-                >
-                  Re-run Agent
-                </Button>
-              </section>
-              <section className="flex flex-col gap-4 border-t border-line-hairline pt-4">
-                <div>
-                  <h3 className="text-body font-semibold text-ink-primary">
-                    {forceTitle}
-                  </h3>
-                  <p className="mt-2 text-review">{forceResult}</p>
-                </div>
-                <Button variant="danger" disabled>
-                  Force Apply
-                </Button>
-              </section>
-            </div>
-
-            {error ? (
-              <p className="text-review text-role-permanent" role="alert">
-                {error}
-              </p>
-            ) : null}
+            ))}
           </div>
+
+          {error ? (
+            <p
+              className="px-4 pb-6 text-review text-role-permanent lg:px-12"
+              role="alert"
+            >
+              {error}
+            </p>
+          ) : null}
         </Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>

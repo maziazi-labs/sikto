@@ -1,8 +1,21 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
+
+import { Tag } from "@sikto/ui";
 
 import { useSiktoAuth } from "../lib/auth-client";
 import { HEDRA_KEY_STORAGE_KEY, readHedraKey } from "../lib/hedra-key";
+
+const PAGES = [
+  { to: "/", label: "Start" },
+  { to: "/review", label: "Review" },
+  { to: "/audit", label: "Audit" },
+  { to: "/docs", label: "Docs" },
+] as const;
+
+const NAV_LINK = "flex min-h-11 items-center text-review hover:text-ink-primary";
+const MENU_ROW =
+  "flex w-full border-b border-line-hairline py-4 text-left text-headline-phone font-medium leading-[1.12] tracking-[-0.02em] text-ink-primary";
 
 function useHedraModeBadge(): "live" | "simulated" {
   const [live, setLive] = useState(false);
@@ -23,80 +36,138 @@ function useHedraModeBadge(): "live" | "simulated" {
   return live ? "live" : "simulated";
 }
 
+function ModeTag() {
+  const mode = useHedraModeBadge();
+  return (
+    <span data-hedra-mode={mode} className="flex">
+      {mode === "live" ? (
+        <Tag tone="agent">Live (your key)</Tag>
+      ) : (
+        <Tag tone="simulated" />
+      )}
+    </span>
+  );
+}
+
+function Wordmark({ onClick }: { onClick?: () => void }) {
+  return (
+    <Link
+      to="/"
+      onClick={onClick}
+      className="mr-auto flex min-h-11 items-center text-body font-semibold text-ink-primary"
+    >
+      Sikto
+    </Link>
+  );
+}
+
 export function AppHeader() {
-  const { workosConfigured, loading, user, role, signIn, signOut } =
-    useSiktoAuth();
-  const hedraMode = useHedraModeBadge();
+  const { workosConfigured, loading, user, signIn, signOut } = useSiktoAuth();
+  const menuRef = useRef<HTMLDialogElement>(null);
+  const closeMenu = () => menuRef.current?.close();
+
+  const personName = user
+    ? [user.firstName, user.lastName].filter(Boolean).join(" ") || user.email
+    : null;
+  const showSignIn = workosConfigured && !loading && !user;
 
   return (
-    <header className="border-b border-line-hairline bg-surface-canvas">
-      <div className="mx-auto flex w-full max-w-6xl flex-wrap items-center justify-between gap-4 px-4 py-3">
-        <div className="flex items-center gap-4">
-          <Link to="/" className="flex items-baseline gap-2">
-            <span className="text-lg font-semibold tracking-tight text-ink-primary">
-              Sikto
+    <header className="bg-surface-canvas">
+      <div className="flex min-h-16 items-center gap-6 px-4 lg:px-12">
+        <Wordmark />
+        <nav aria-label="Primary" className="hidden items-center gap-6 md:flex">
+          {PAGES.map((page) => (
+            <Link
+              key={page.to}
+              to={page.to}
+              className={NAV_LINK}
+              activeProps={{ className: "font-medium text-ink-primary" }}
+              inactiveProps={{ className: "text-ink-muted" }}
+            >
+              {page.label}
+            </Link>
+          ))}
+        </nav>
+        <ModeTag />
+        {personName ? (
+          <div className="hidden items-center gap-6 text-review md:flex">
+            <span className="max-w-48 truncate text-ink-primary">
+              {personName}
             </span>
-            <span className="text-xs text-ink-muted">Business PR Inbox</span>
-          </Link>
-          <nav aria-label="Primary" className="flex items-center gap-3 text-xs">
-            <Link to="/" activeProps={{ className: "text-ink-primary font-semibold" }} className="text-ink-body hover:text-ink-primary">
-              Start
-            </Link>
-            <Link to="/review" activeProps={{ className: "text-ink-primary font-semibold" }} className="text-ink-body hover:text-ink-primary">
-              Review
-            </Link>
-            <Link to="/audit" activeProps={{ className: "text-ink-primary font-semibold" }} className="text-ink-body hover:text-ink-primary">
-              Audit
-            </Link>
-            <Link to="/docs" activeProps={{ className: "text-ink-primary font-semibold" }} className="text-ink-body hover:text-ink-primary">
-              Docs
-            </Link>
-          </nav>
-        </div>
-
-        <div className="flex items-center gap-3 text-xs">
-          <span
-            data-hedra-mode={hedraMode}
-            className={
-              hedraMode === "live"
-                ? "rounded-full border border-role-agent/50 px-2.5 py-1 font-medium text-role-agent"
-                : "rounded-full border border-dashed border-line-control px-2.5 py-1 font-medium text-ink-muted"
-            }
-          >
-            {hedraMode === "live" ? "Live (your key)" : "Simulated"}
-          </span>
-
-          {!workosConfigured ? null : loading ? (
-            <span className="text-ink-muted">Checking session…</span>
-          ) : user ? (
-            <>
-              <span className="text-ink-body">
-                {user.email}
-                {role ? (
-                  <span className="ml-1 rounded bg-surface-raised px-1.5 py-0.5 font-mono text-[10px] uppercase text-ink-muted">
-                    {role}
-                  </span>
-                ) : null}
-              </span>
-              <button
-                type="button"
-                onClick={() => void signOut()}
-                className="rounded-control border border-line-control px-2.5 py-1 font-medium text-ink-primary hover:bg-surface-hover"
-              >
-                Sign Out
-              </button>
-            </>
-          ) : (
             <button
               type="button"
-              onClick={() => signIn("/")}
-              className="rounded-control bg-ink-primary px-2.5 py-1 font-medium text-ink-on-slab hover:bg-ink-body"
+              onClick={() => void signOut()}
+              className="min-h-11 text-ink-muted hover:text-ink-primary"
             >
-              Sign In
+              Sign out
             </button>
-          )}
-        </div>
+          </div>
+        ) : showSignIn ? (
+          <button
+            type="button"
+            onClick={() => signIn("/")}
+            className="hidden min-h-11 text-review text-ink-primary hover:underline md:block"
+          >
+            Sign in
+          </button>
+        ) : null}
+        <button
+          type="button"
+          aria-haspopup="dialog"
+          onClick={() => menuRef.current?.showModal()}
+          className="min-h-11 text-review font-medium text-ink-primary md:hidden"
+        >
+          Menu
+        </button>
       </div>
+
+      <dialog
+        ref={menuRef}
+        aria-label="Menu"
+        className="m-0 h-dvh max-h-none w-full max-w-none bg-surface-canvas text-ink-body md:hidden"
+      >
+        <div className="flex min-h-16 items-center gap-6 px-4">
+          <Wordmark onClick={closeMenu} />
+          <ModeTag />
+          <button
+            type="button"
+            onClick={closeMenu}
+            className="min-h-11 text-review font-medium text-ink-primary"
+          >
+            Close
+          </button>
+        </div>
+        <nav aria-label="Menu" className="flex flex-col px-4 pt-2">
+          {PAGES.map((page) => (
+            <Link
+              key={page.to}
+              to={page.to}
+              onClick={closeMenu}
+              className={MENU_ROW}
+            >
+              {page.label}
+            </Link>
+          ))}
+          {personName ? (
+            <button
+              type="button"
+              onClick={() => void signOut()}
+              className={MENU_ROW}
+            >
+              Sign out
+            </button>
+          ) : showSignIn ? (
+            <button type="button" onClick={() => signIn("/")} className={MENU_ROW}>
+              Sign in
+            </button>
+          ) : null}
+        </nav>
+        {personName ? (
+          <p className="px-4 pt-4 text-support text-ink-muted">
+            Signed in as {personName}
+          </p>
+        ) : null}
+      </dialog>
     </header>
   );
 }

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 
-import type { ReconcileDecision } from "@sikto/ui";
+import { Button, type ReconcileDecision } from "@sikto/ui";
 
 import { runBillingAgent } from "../lib/agent-server";
 import { useConvexSiktoData } from "../lib/convex-transport";
@@ -270,16 +270,12 @@ function ConvexHome({ initialChangeSetId }: { initialChangeSetId?: string }) {
       {seedError ? (
         <div
           role="alert"
-          className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-red-300 bg-red-50 px-3 py-2 text-xs text-red-800"
+          className="mb-6 flex flex-wrap items-center justify-between gap-4 text-review text-role-permanent"
         >
           <span>{seedError}</span>
-          <button
-            type="button"
-            onClick={retrySeed}
-            className="rounded-md border border-red-300 bg-white px-2 py-1 font-medium text-red-800 hover:bg-red-100"
-          >
+          <Button variant="secondary" onClick={retrySeed}>
             Try again
-          </button>
+          </Button>
         </div>
       ) : null}
       <ReviewScreen
