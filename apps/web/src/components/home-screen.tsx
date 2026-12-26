@@ -61,6 +61,8 @@ export interface RevertInfo {
 
 export interface HomeData {
   items: PrInboxItem[];
+  /** True while the inbox is loading or the sandbox is being seeded. */
+  loading?: boolean;
   bundle: ChangeSetBundle | undefined;
   editorSteps: StepEditorData[];
   simulatedDrift: boolean;
@@ -321,17 +323,18 @@ export function HomeScreen({ transport, data, actions }: HomeScreenProps) {
         </label>
       </section>
 
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,20rem)_minmax(0,1fr)]">
-        <aside className="space-y-3">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,20rem)_minmax(0,1fr)]">
+        <aside className="min-w-0 space-y-3">
           <h2 className="text-sm font-semibold text-zinc-900">Business PR inbox</h2>
           <PrInboxList
             items={data.items}
+            loading={data.loading}
             selectedChangeSetId={bundle?.changeSet.changeSetId}
             onSelect={(item) => actions.onSelect(item.changeSetId)}
           />
         </aside>
 
-        <main className="space-y-4">
+        <main className="min-w-0 space-y-4">
           {bundle ? (
             <>
               <section className="rounded-xl border border-zinc-200 bg-white p-4 shadow-sm">

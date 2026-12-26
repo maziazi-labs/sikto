@@ -54,6 +54,7 @@ export function PrInboxList(props: PrInboxListProps) {
   const transport = useOptionalSiktoTransport();
   const [loadedItems, setLoadedItems] = useState<PrInboxItem[]>([]);
   const [isLoadingState, setIsLoading] = useState<boolean>(items === undefined);
+  const [loadVersion, setLoadVersion] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [activeFilter, setActiveFilter] = useState<"ALL" | ChangeSetStatus>("ALL");
 
@@ -95,7 +96,7 @@ export function PrInboxList(props: PrInboxListProps) {
     return () => {
       cancelled = true;
     };
-  }, [filterKey, items, transport]);
+  }, [filterKey, items, transport, loadVersion]);
 
   const source = items ?? loadedItems;
   const visible = useMemo(() => {
@@ -107,7 +108,15 @@ export function PrInboxList(props: PrInboxListProps) {
 
   // Controlled `items` always win: the skeleton must never stay visible once
   // the caller supplies rows (directly or after the transport load finished).
+  // An explicit `loading` prop wins over local state. While the local load is
+  // in flight, the empty message is withheld so a visitor never reads it as a
+  // broken demo; it only appears once loading ends with zero rows.
   const isLoading = loadingProp ?? (items === undefined && isLoadingState);
+  const showEmpty = !isLoading && !error && visible.length === 0;
+
+  function retryLoad() {
+    setLoadVersion((version) => version + 1);
+  }
 
   return (
     <section
@@ -148,9 +157,19 @@ export function PrInboxList(props: PrInboxListProps) {
       </header>
 
       {error ? (
-        <p className="px-4 py-6 text-sm text-red-600 dark:text-red-400" role="alert">
-          {error}
-        </p>
+        <div
+          className="flex flex-wrap items-center justify-between gap-2 px-4 py-6 text-sm text-red-600 dark:text-red-400"
+          role="alert"
+        >
+          <span>{error}</span>
+          <button
+            type="button"
+            onClick={retryLoad}
+            className="rounded-md border border-red-300 px-2 py-1 text-xs font-medium text-red-700 hover:bg-red-50 dark:border-red-500/40 dark:text-red-300 dark:hover:bg-red-500/10"
+          >
+            Try again
+          </button>
+        </div>
       ) : null}
 
       {isLoading ? (
@@ -163,7 +182,7 @@ export function PrInboxList(props: PrInboxListProps) {
         </ul>
       ) : null}
 
-      {!isLoading && visible.length === 0 ? (
+      {showEmpty ? (
         <p className="px-4 py-8 text-center text-sm text-zinc-500 dark:text-zinc-400">
           {emptyMessage}
         </p>

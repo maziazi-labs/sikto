@@ -98,6 +98,18 @@ describe("PrInboxList", () => {
     expect(screen.getByText(/No Business PRs/i)).toBeInTheDocument();
   });
 
+  it("hides the empty message while loading and shows it once loading ends", () => {
+    const { container, rerender } = render(<PrInboxList items={[]} loading />);
+
+    expect(screen.queryByText(/No Business PRs/i)).not.toBeInTheDocument();
+    expect(container.querySelector('[aria-busy="true"]')).toBeInTheDocument();
+
+    rerender(<PrInboxList items={[]} loading={false} />);
+
+    expect(container.querySelector('[aria-busy="true"]')).not.toBeInTheDocument();
+    expect(screen.getByText(/No Business PRs/i)).toBeInTheDocument();
+  });
+
   it("drops the loading skeleton once the caller supplies rows", async () => {
     const transport = { listChangeSets: () => new Promise<PrInboxItem[]>(() => {}) };
     const { rerender, container } = render(

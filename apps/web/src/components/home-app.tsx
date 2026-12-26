@@ -26,6 +26,7 @@ function SandboxHome() {
   const homeData = useMemo<HomeData>(
     () => ({
       items: data.items,
+      loading: data.loading,
       bundle: data.bundle,
       editorSteps: (record?.steps ?? []).map((step) => ({
         stepKey: step.stepKey,
@@ -59,7 +60,7 @@ function SandboxHome() {
           }
         : {}),
     }),
-    [data.bundle, data.items, record],
+    [data.bundle, data.items, data.loading, record],
   );
 
   const changeSetId = data.bundle?.changeSet.changeSetId;
@@ -131,19 +132,21 @@ function ConvexHome() {
   const record = data.record;
   const seededRef = useRef<string | null>(null);
   const [seedError, setSeedError] = useState<string | null>(null);
+  const [seeding, setSeeding] = useState(false);
 
   // First visit (or after "Reset sandbox"): seed the visitor's session with
   // the double-billing scenario. The session is empty for a brand-new
   // `demoSessionId`, so exactly one seed is issued per session. A failed seed
   // is not retried automatically (no tight loop): the error stays visible
-  // until the visitor retries with "Reset sandbox".
+  // until the visitor retries.
   useEffect(() => {
     if (!demoSessionId) return;
     if (data.loading) return;
     if (data.items.length > 0) return;
+    if (seedError) return;
     if (seededRef.current === demoSessionId) return;
     seededRef.current = demoSessionId;
-    setSeedError(null);
+    setSeeding(true);
     let cancelled = false;
     void data.transport
       .seedScenario(demoSessionId, "double-billing")
@@ -154,22 +157,53 @@ function ConvexHome() {
       .catch((cause: unknown) => {
         if (cancelled) return;
         setSeedError(cause instanceof Error ? cause.message : String(cause));
+        setSeeding(false);
       });
     return () => {
       cancelled = true;
     };
-  }, [data.loading, data.items.length, data.transport, demoSessionId]);
+  }, [
+    data.loading,
+    data.items.length,
+    data.transport,
+    demoSessionId,
+    seedError,
+  ]);
+
+  // Keep the loading state up until the seeded rows arrive from Convex.
+  useEffect(() => {
+    if (data.items.length > 0) setSeeding(false);
+  }, [data.items.length]);
 
   const resetSandbox = () => {
     seededRef.current = null;
     setSelectedId(undefined);
     setSeedError(null);
+    setSeeding(false);
     resetDemoSessionId();
   };
+
+  const retrySeed = () => {
+    seededRef.current = null;
+    setSeedError(null);
+    setSeeding(true);
+  };
+
+  // Cover the render before the seed effect starts: an empty session that is
+  // about to be seeded must already show the loading state, not the empty
+  // inbox message.
+  const inboxLoading =
+    data.items.length === 0 &&
+    (data.loading ||
+      seeding ||
+      (Boolean(demoSessionId) &&
+        !seedError &&
+        seededRef.current !== demoSessionId));
 
   const homeData = useMemo<HomeData>(
     () => ({
       items: data.items,
+      loading: inboxLoading,
       bundle: data.bundle,
       editorSteps: data.editorSteps,
       simulatedDrift: data.simulatedDrift,
@@ -196,7 +230,7 @@ function ConvexHome() {
           }
         : {}),
     }),
-    [data, record],
+    [data, inboxLoading, record],
   );
 
   const changeSetId = data.bundle?.changeSet.changeSetId;
@@ -234,12 +268,19 @@ function ConvexHome() {
         </button>
       </div>
       {seedError ? (
-        <p
+        <div
           role="alert"
-          className="rounded-lg border border-red-300 bg-red-50 px-3 py-2 text-xs text-red-800"
+          className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-red-300 bg-red-50 px-3 py-2 text-xs text-red-800"
         >
-          {seedError}
-        </p>
+          <span>{seedError}</span>
+          <button
+            type="button"
+            onClick={retrySeed}
+            className="rounded-md border border-red-300 bg-white px-2 py-1 font-medium text-red-800 hover:bg-red-100"
+          >
+            Try again
+          </button>
+        </div>
       ) : null}
       <HomeScreen
         transport={data.transport}
