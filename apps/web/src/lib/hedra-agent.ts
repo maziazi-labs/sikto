@@ -45,6 +45,20 @@ export const HEDRA_LIVE_LABEL = "Hedra LLM";
 export const HEDRA_LLM_LABEL = HEDRA_LIVE_LABEL;
 export const HEDRA_AGENT_ID = "agent_hedra";
 
+/**
+ * Simulated Hedra API wallet read by a keyless campaign. A run with the
+ * visitor's own key uses the live estimate instead and never saves this
+ * snapshot, so the simulated wallet is never compared with it. Mirrors the
+ * wallet constants in `convex/lib/commitDagOps.ts`.
+ */
+export const HEDRA_SIMULATED_WALLET = {
+  connector: "hedra",
+  resourceType: "wallet",
+  resourceId: "hedra_wallet",
+  watchedFields: ["wallet.balanceUsd"],
+  balanceUsd: 20,
+} as const;
+
 /** All generate actions (and the manifest's estimate action) are resolvable. */
 const ACTION_ALIASES: ReadonlyMap<string, HedraAction> = (() => {
   const map = new Map<string, HedraAction>();
@@ -682,6 +696,20 @@ export async function runHedraAgent(
     });
     step.staged = true;
     step.status = "STAGED";
+  }
+
+  if (mode === "scripted") {
+    await staging.saveReadSnapshot({
+      changeSetId,
+      connector: HEDRA_SIMULATED_WALLET.connector,
+      resourceType: HEDRA_SIMULATED_WALLET.resourceType,
+      resourceId: HEDRA_SIMULATED_WALLET.resourceId,
+      watchedFields: [...HEDRA_SIMULATED_WALLET.watchedFields],
+      record: {
+        wallet: { balanceUsd: HEDRA_SIMULATED_WALLET.balanceUsd },
+      },
+      demoSessionId,
+    });
   }
 
   const opened = await staging.finalizeDraftToOpen({

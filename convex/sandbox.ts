@@ -18,6 +18,17 @@ import {
 import { mutation } from "./_generated/server";
 import { DEMO_ORG_ID } from "./lib/auth";
 import {
+  HEDRA_WALLET_CONNECTOR,
+  HEDRA_WALLET_FIELD,
+  HEDRA_WALLET_RESOURCE_ID,
+  HEDRA_WALLET_RESOURCE_TYPE,
+  hedraWalletSnapshotRecord,
+} from "./lib/commitDagOps";
+import {
+  ensureProductionSeeded,
+  loadHedraWalletBalance,
+} from "./sandboxProduction";
+import {
   createDraftCore,
   finalizeDraftToOpenCore,
   saveReadSnapshotCore,
@@ -73,6 +84,7 @@ export const seedScenario = mutation({
     const scenario = scenarioFor(args.scenario);
     await assertSandboxChangeSetLimit(ctx, args.demoSessionId);
     await assertSandboxStepLimit(ctx, args.demoSessionId, scenario.steps.length);
+    const demoSessionId = args.demoSessionId.trim();
     const changeSetId = await createDraftCore(ctx, {
       orgId: DEMO_ORG_ID,
       targetEnvironment: "sandbox",
@@ -112,6 +124,20 @@ export const seedScenario = mutation({
         changeSetId,
         ...SANDBOX_CAS_SNAPSHOT,
         record: refundStep.before,
+        demoSessionId: args.demoSessionId,
+      });
+    }
+    if (args.scenario === "hedra-campaign") {
+      // The wallet record must exist before the PR captures its read snapshot.
+      await ensureProductionSeeded(ctx, demoSessionId);
+      const balanceUsd = await loadHedraWalletBalance(ctx, demoSessionId);
+      await saveReadSnapshotCore(ctx, {
+        changeSetId,
+        connector: HEDRA_WALLET_CONNECTOR,
+        resourceType: HEDRA_WALLET_RESOURCE_TYPE,
+        resourceId: HEDRA_WALLET_RESOURCE_ID,
+        watchedFields: [HEDRA_WALLET_FIELD],
+        record: hedraWalletSnapshotRecord(balanceUsd),
         demoSessionId: args.demoSessionId,
       });
     }
