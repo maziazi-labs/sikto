@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.2.0](https://github.com/maziazi-labs/sikto/compare/sikto-v0.1.0...sikto-v0.2.0) (2026-12-26)
+
+
+### Features
+
+* **convex:** add real cross-tab production drift ([#63](https://github.com/maziazi-labs/sikto/issues/63)) ([e8d370e](https://github.com/maziazi-labs/sikto/commit/e8d370e6a898a9bedb34c555f4ee447fac4af5ea))
+* **convex:** bound the public sandbox with cleanup cron and per-session limits ([#62](https://github.com/maziazi-labs/sikto/issues/62)) ([b29f76e](https://github.com/maziazi-labs/sikto/commit/b29f76e65694a1d523c4d210e84425631498aff1))
+
+
+### Bug Fixes
+
+* **web:** refresh stored semantic diff on convex inline edits ([#60](https://github.com/maziazi-labs/sikto/issues/60)) ([8e4d4b5](https://github.com/maziazi-labs/sikto/commit/8e4d4b59826f573f01c3b244dd0722d7684d80c9))
+
 ## 0.1.0 (2026-12-25)
 
 
