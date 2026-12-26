@@ -26,14 +26,15 @@ Colour appears as solid slabs or plain coloured text, always with a word. Simula
 
 ## 3. Screens and components
 
-- **Start** `/`: headline, slabs edge to edge, one line on what happens without Sikto, one primary button, a piece of Review, two cases.
+- **Start** `/`: headline, then the two cases side by side, Hedra first with the primary button. Both are visible without scrolling at 1440 x 900 and 390 x 844. Below them the slabs with the refund as the example, one line on what happens without Sikto, and a piece of Review.
 - **Review** `/review`: the order of a GitHub pull request. Title and state, tabs for Changes and Plan details, step list on the left, selected step on the right, merge box fixed at the bottom. The first step that cannot be undone is selected first. Each step title shows once. Only email and Hedra steps have Edit.
 - **Guide**: a four-step strip above the title that a visitor can hide.
-- **Demo controls** and the **pull request list**: small panels, closed by default. The Hedra key sits in Demo controls; Hedra is a normal pull request.
+- **Demo controls** and the **pull request list**: small panels, closed by default. The Hedra key sits in Demo controls. The failure switch names the step it breaks in the open pull request.
+- **Hedra campaign**: a normal pull request with three separate paid jobs. The slabs show the simulated wallet and the cost of the whole plan. Every price says that it is simulated, or that Hedra quoted it.
 - **Conflict**: a dialog below the header with the three slabs and one choice under each.
-- **Production** `/production/$sessionId`: a `role.production` column. The visitor is now the other person.
+- **Production** `/production/$sessionId`: a `role.production` column. The visitor is now the other person. It shows the record of the open pull request: the charge, or the Hedra wallet.
 - **Audit** `/audit`: three lanes, Agent, Reviewer and Sikto, in time order.
-- **Docs** `/docs`: commands run from a clone until the npm package is published. Recovery, workspace sign-in and page not found come after the submission.
+- **Docs** `/docs`: commands run from a clone until the npm package is published. Workspace sign-in, page not found and the polish of the billing recovery come after the submission.
 
 Components:
 
@@ -48,7 +49,7 @@ On a phone the slabs stack and production slips sideways, the selected step open
 Motion shows what just changed. It plays once, never loops, and never follows the scroll.
 
 - `[MOT-01]` Press: `duration.press`. Own CSS.
-- `[MOT-02]` The production slab slips and its value rolls: `duration.slip`. NumberFlow for digits, MIT.
+- `[MOT-02]` The production slab slips and its value rolls: `duration.slip`. On Start it waits until the slabs are on screen. NumberFlow for digits, MIT.
 - `[MOT-03]` Hold to approve: `duration.hold`, linear. Idea: Emil Kowalski, hold to delete.
 - `[MOT-04]` The merge runs down the step list: real step status. Idea: Magic UI, Animated Beam, MIT.
 - `[MOT-05]` Conflict dialog enters: `duration.base`. Motion, MIT.
@@ -62,7 +63,7 @@ With reduced motion, movement is removed and every state stays readable. A keybo
 - "Production changed", not "Drift detected". "When the agent looked", not "Snapshot".
 - "Cannot be undone", not "Tier 3 irreversible outbox".
 
-Start headline: "Your agent is about to refund the same $99 twice." Below it: "Without Sikto: the plan changes, then the refund fails." Never claim that $198 is paid out: Stripe rejects a second full refund. `planHash`, `staged://` handles, tiers and dependencies appear only under "Plan details". The interface is in English.
+Start headline: "Review AI agent writes before they spend money or mutate production." Under the slabs: "Without Sikto: the plan changes, then the refund fails." Never claim that $198 is paid out: Stripe rejects a second full refund. `planHash`, `staged://` handles, tiers and dependencies appear only under "Plan details". The interface is in English.
 
 ## 6. Sources
 
