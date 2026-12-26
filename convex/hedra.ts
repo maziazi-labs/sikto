@@ -21,7 +21,10 @@
 import { makeFunctionReference } from "convex/server";
 import { v } from "convex/values";
 import type { StepStatus } from "@sikto/core";
-import { HEDRA_DEFAULT_MODELS } from "@sikto/registry";
+import {
+  HEDRA_DEFAULT_MODELS,
+  validateHedraToolArguments,
+} from "@sikto/registry";
 
 import { action } from "./_generated/server";
 import type { Doc, Id } from "./_generated/dataModel";
@@ -494,6 +497,22 @@ export const executeApproved = action({
           changeSet.revision,
           step.attemptNonce,
         );
+
+      if (step.connector === "hedra") {
+        const validation = validateHedraToolArguments(
+          step.action,
+          resolvedArgs,
+        );
+        if (!validation.ok) {
+          await recordFailure(
+            step,
+            `Hedra step ${step.stepKey} rejected: ${validation.error}`,
+            undefined,
+            "INVALID_ARGS",
+          );
+          continue;
+        }
+      }
 
       await ctx.runMutation(markDispatchingRef, {
         changeSetId: args.changeSetId,

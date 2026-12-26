@@ -278,6 +278,107 @@ describe("runHedraAgent (live completion, mocked fetch)", () => {
     ]);
   });
 
+  it("rejects invalid tool arguments and reports staged:false to the model", async () => {
+    const { api, calls } = fakeApi();
+    const requests: RequestInit[] = [];
+    let call = 0;
+    const fetchMock = vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
+      requests.push(init ?? {});
+      call += 1;
+      if (call === 1) {
+        return jsonResponse(
+          200,
+          completion([
+            toolCall("bad_model", "hedra_video_generate", { model: "nope", prompt: "x" }),
+            toolCall("bad_quality", "hedra_video_generate", { model: "veo-3", quality: "zzz", prompt: "x" }),
+            toolCall("bad_count", "hedra_video_generate", { model: "veo-3", count: -5, prompt: "x" }),
+            toolCall("huge_count", "hedra_video_generate", { model: "veo-3", count: 1e9, prompt: "x" }),
+            toolCall("bad_prompt", "hedra_video_generate", { model: "veo-3", prompt: null }),
+            toolCall("bad_duration", "hedra_video_generate", { model: "veo-3", duration: 0, prompt: "x" }),
+            toolCall("valid_call", "hedra_video_generate", {
+              model: "veo-3",
+              quality: "fast",
+              count: 1,
+              duration: 4000,
+              prompt: "Valid prompt",
+            }),
+          ]),
+        );
+      }
+      return jsonResponse(200, completion([], "done"));
+    });
+
+    const result = await runHedraAgent(
+      {
+        demoSessionId: "visitor-9",
+        brief: "Validate tool calls",
+        apiKey: API_KEY,
+      },
+      { fetch: fetchMock as unknown as typeof fetch, api },
+    );
+
+    expect(result.stagedSteps).toBe(1);
+    expect(result.steps).toHaveLength(1);
+    expect(result.steps[0]?.args.prompt).toBe("Valid prompt");
+    expect(calls.filter((c) => c.fn === "stageStep")).toHaveLength(1);
+
+    const secondBody = JSON.parse(String(requests[1]?.body));
+    const toolMessages = (secondBody.messages as Array<{ role: string; tool_call_id?: string; content?: string }>)
+      .filter((message) => message.role === "tool");
+    const rejectedIds = toolMessages
+      .filter((message) => JSON.parse(String(message.content)).staged === false)
+      .map((message) => message.tool_call_id);
+    expect(rejectedIds).toEqual([
+      "bad_model",
+      "bad_quality",
+      "bad_count",
+      "huge_count",
+      "bad_prompt",
+      "bad_duration",
+    ]);
+    const validMessage = toolMessages.find((message) => message.tool_call_id === "valid_call");
+    expect(JSON.parse(String(validMessage?.content)).staged).toBe(true);
+  });
+
+  it("ignores malformed null entries in tool_calls", async () => {
+    const { api, calls } = fakeApi();
+    const responses = [
+      jsonResponse(200, {
+        choices: [
+          {
+            message: {
+              role: "assistant",
+              content: null,
+              tool_calls: [
+                null,
+                toolCall("valid_call", "hedra_video_generate", {
+                  model: "veo-3",
+                  prompt: "Valid prompt",
+                }),
+              ],
+            },
+            finish_reason: "tool_calls",
+          },
+        ],
+      }),
+      jsonResponse(200, completion([], "done")),
+    ];
+    const fetchMock = vi.fn(async () => responses.shift() ?? jsonResponse(200, completion([], "done")));
+
+    const result = await runHedraAgent(
+      {
+        demoSessionId: "visitor-9",
+        brief: "Null tool call",
+        apiKey: API_KEY,
+      },
+      { fetch: fetchMock as unknown as typeof fetch, api },
+    );
+
+    expect(result.stagedSteps).toBe(1);
+    expect(result.steps[0]?.stepKey).toBe("step_1");
+    expect(calls.filter((c) => c.fn === "stageStep")).toHaveLength(1);
+  });
+
   it("stops at the deadline when the completion does not resolve", async () => {
     const { api } = fakeApi();
     const fetchMock = vi.fn(

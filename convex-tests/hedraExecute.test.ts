@@ -500,6 +500,33 @@ describe("Hedra commit DAG execution (live mode)", () => {
     ).toBe(1);
   });
 
+  it("rejects invalid Hedra tool arguments before submitting", async () => {
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+    const { ctx, changeSetId, planHash } = await seedHedraChangeSet([
+      {
+        stepKey: "step_1",
+        action: "hedra.video.generate",
+        dependsOnStepKeys: [],
+        args: { model: "nope", prompt: "Promo video" },
+      },
+    ]);
+    await approve(ctx, changeSetId, planHash);
+    const harness = createActionHarness(ctx);
+
+    const result = await executeApproved(harness.ctx, {
+      changeSetId,
+      planHash,
+      apiKey: API_KEY,
+    });
+
+    expect(result.status).toBe("PARTIAL_FAILED");
+    expect(fetchMock).not.toHaveBeenCalled();
+    const step = stepRow(ctx, changeSetId, "step_1");
+    expect(step?.status).toBe("FAILED");
+    expect(String(step?.errorSummary)).toMatch(/Unknown Hedra model/);
+  });
+
   it("fails the first step on invalid_key, skips dependents, and queues all unsent steps in recovery", async () => {
     const fetchMock = vi.fn(async () =>
       jsonResponse(401, {

@@ -18,6 +18,7 @@ import {
   HEDRA_DEFAULT_MODELS,
   HEDRA_DEFAULT_QUALITY_BY_MEDIA,
   hedraManifest,
+  validateHedraToolArguments,
   type HedraAction,
   type HedraGenerateAction,
   type HedraMediaKind,
@@ -373,51 +374,14 @@ function agentTitle(label: string, brief: string): string {
  * Run the Hedra agent (or its deterministic scripted fallback) and stage all
  * planned tool calls on one Business PR.
  *
- * `options` is optional so production can call `runHeddaAgent({ demoSessionId,
+ * `options` is optional so production can call `runHedraAgent({ demoSessionId,
  * brief, apiKey })` directly with env-based Convex; tests can inject `fetch`,
  * `api`, `now`, and the loop caps.
  */
-const HEDRA_AGENT_OPTION_KEYS: ReadonlySet<string> = new Set([
-  "fetch",
-  "api",
-  "now",
-  "env",
-  "chatModel",
-  "maxToolCalls",
-  "maxDurationMs",
-]);
-
-/**
- * Accept either the options object or a bare env-style object (the shape of
- * `runMastraBillingAgent`'s second argument) for caller convenience.
- */
-function coerceOptions(
-  raw: HedraAgentRunOptions | Record<string, string | undefined> | undefined,
-): HedraAgentRunOptions {
-  if (!raw || typeof raw !== "object") return {};
-  const maybeApi = raw as Partial<ConvexStagingApi>;
-  if (
-    typeof maybeApi.createDraft === "function" &&
-    typeof maybeApi.stageStep === "function"
-  ) {
-    return { api: raw as unknown as ConvexStagingApi };
-  }
-  const keys = Object.keys(raw);
-  if (
-    keys.length > 0 &&
-    !keys.some((key) => HEDRA_AGENT_OPTION_KEYS.has(key))
-  ) {
-    return { env: raw as Record<string, string | undefined> };
-  }
-  return raw as HedraAgentRunOptions;
-}
-
 export async function runHedraAgent(
   input: RunHedraAgentInput,
-  rawOptions: HedraAgentRunOptions | Record<string, string | undefined> = {},
-  apiArg?: ConvexStagingApi,
+  options: HedraAgentRunOptions = {},
 ): Promise<RunHedraAgentResult> {
-  const options = coerceOptions(rawOptions);
   const now = options.now ?? (() => Date.now());
   const startedAt = now();
   const env = options.env ?? process.env;
@@ -504,7 +468,10 @@ export async function runHedraAgent(
       }
 
       const responseToolCalls = Array.isArray(message.tool_calls)
-        ? message.tool_calls
+        ? message.tool_calls.filter(
+            (call): call is OpenAiToolCall =>
+              call !== null && typeof call === "object" && !Array.isArray(call),
+          )
         : [];
       if (responseToolCalls.length === 0) {
         finalMessage =
@@ -536,13 +503,14 @@ export async function runHedraAgent(
       }
       seenBatchSignatures.add(batchSignature);
 
-      let stagedInBatch = 0;
+      let handledInBatch = 0;
       for (const [callIndex, call] of responseToolCalls.entries()) {
         if (processedToolCalls >= maxToolCalls) {
           hitToolCallLimit = true;
           break;
         }
         processedToolCalls += 1;
+        handledInBatch += 1;
         if (now() - startedAt >= maxDurationMs) {
           hitTimeout = true;
           break;
@@ -593,10 +561,21 @@ export async function runHedraAgent(
           continue;
         }
         const args = normalizeArgs(parsedArgs);
+        const validation = validateHedraToolArguments(action, args);
+        if (!validation.ok) {
+          messages.push({
+            role: "tool",
+            tool_call_id: callId,
+            content: JSON.stringify({
+              staged: false,
+              error: validation.error,
+            }),
+          });
+          continue;
+        }
         const index = planned.length + 1;
         const stagedCall = buildToolCall(index, toolName, action, args);
         planned.push(stagedCall);
-        stagedInBatch += 1;
         messages.push({
           role: "tool",
           tool_call_id: callId,
@@ -612,7 +591,7 @@ export async function runHedraAgent(
 
       if (hitToolCallLimit) break;
       if (hitTimeout) break;
-      if (stagedInBatch === 0) break;
+      if (handledInBatch === 0) break;
       if (now() - startedAt >= maxDurationMs) {
         hitTimeout = true;
         break;
@@ -623,7 +602,6 @@ export async function runHedraAgent(
 
   const label = mode === "hedra" ? HEDRA_LIVE_LABEL : HEDRA_SCRIPTED_LABEL;
   const staging =
-    apiArg ??
     options.api ??
     (() => {
       const convexUrl = env.CONVEX_URL?.trim() || env.VITE_CONVEX_URL?.trim();

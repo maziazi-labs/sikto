@@ -544,6 +544,107 @@ export function buildHedraToolDefinitions(
   });
 }
 
+/** Largest `count` a single staged Hedra tool call may request. */
+export const HEDRA_MAX_GENERATION_COUNT = 100;
+
+export type HedraToolValidationResult =
+  | { readonly ok: true }
+  | { readonly ok: false; readonly error: string };
+
+function mediaForModel(model: string): HedraMediaKind | undefined {
+  for (const media of ["video", "image", "audio"] as const) {
+    if (HEDRA_FIXTURE_PRICE_TABLE[media][model] !== undefined) return media;
+  }
+  return undefined;
+}
+
+/**
+ * Validate tool arguments against the Hedra manifest before staging a step.
+ * The agent and `hedra:executeApproved` share this check so neither can stage
+ * or submit an unknown model/quality or a non-positive count/duration.
+ */
+export function validateHedraToolArguments(
+  action: string,
+  args: Record<string, unknown>,
+): HedraToolValidationResult {
+  if (!Object.prototype.hasOwnProperty.call(hedraManifest.actions, action)) {
+    return { ok: false, error: `Unknown Hedra action "${action}".` };
+  }
+  const typedAction = action as HedraAction;
+  const isEstimate = typedAction === "hedra.models.estimate";
+  const actionMedia = mediaForHedraAction(typedAction);
+
+  let media: HedraMediaKind | undefined = actionMedia;
+  if (args.model !== undefined) {
+    if (typeof args.model !== "string" || args.model.trim().length === 0) {
+      return { ok: false, error: "model must be a non-empty string." };
+    }
+    const modelMedia = mediaForModel(args.model);
+    if (!modelMedia) {
+      return { ok: false, error: `Unknown Hedra model "${args.model}".` };
+    }
+    if (actionMedia && modelMedia !== actionMedia) {
+      return {
+        ok: false,
+        error: `Model "${args.model}" is not a Hedra ${actionMedia} model.`,
+      };
+    }
+    media = actionMedia ?? modelMedia;
+  } else if (isEstimate) {
+    return { ok: false, error: "model is required for hedra.models.estimate." };
+  }
+
+  if (args.quality !== undefined) {
+    if (typeof args.quality !== "string" || args.quality.length === 0) {
+      return { ok: false, error: "quality must be a non-empty string." };
+    }
+    const allowed = media ? qualityEnum(media) : [];
+    if (!allowed.includes(args.quality)) {
+      return {
+        ok: false,
+        error: `Unknown Hedra quality "${args.quality}"${media ? ` for ${media}` : ""}.`,
+      };
+    }
+  }
+
+  if (args.count !== undefined) {
+    if (
+      typeof args.count !== "number" ||
+      !Number.isFinite(args.count) ||
+      !Number.isInteger(args.count) ||
+      args.count < 1
+    ) {
+      return { ok: false, error: "count must be a positive integer." };
+    }
+    if (args.count > HEDRA_MAX_GENERATION_COUNT) {
+      return {
+        ok: false,
+        error: `count must be at most ${HEDRA_MAX_GENERATION_COUNT}.`,
+      };
+    }
+  }
+
+  if (args.duration !== undefined) {
+    if (
+      typeof args.duration !== "number" ||
+      !Number.isFinite(args.duration) ||
+      args.duration <= 0
+    ) {
+      return {
+        ok: false,
+        error: "duration must be a positive number of milliseconds.",
+      };
+    }
+  }
+
+  if (!isEstimate) {
+    if (typeof args.prompt !== "string" || args.prompt.trim().length === 0) {
+      return { ok: false, error: "prompt must be a non-empty string." };
+    }
+  }
+  return { ok: true };
+}
+
 export const HEDRA_TOOL_DEFINITIONS: readonly HedraOpenAiFunctionTool[] =
   buildHedraToolDefinitions(hedraManifest);
 
