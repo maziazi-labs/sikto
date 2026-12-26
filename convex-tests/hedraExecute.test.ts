@@ -446,6 +446,10 @@ describe("Hedra commit DAG execution (live mode)", () => {
     expect(redacted).toBe("failed with [redacted] (id [redacted], secret [redacted])");
     expect(redacted).not.toContain("key_id");
     expect(redacted).not.toContain("secret_value_123");
+    // A bare key-id segment in an upstream message is scrubbed too.
+    expect(hedra.redactHedraKey("rejected key_id without secret", API_KEY)).toBe(
+      "rejected [redacted] without secret",
+    );
   });
 
   it("deferExecution skips the simulated executor but still schedules the watchdog", async () => {
