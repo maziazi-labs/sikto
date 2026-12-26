@@ -6,7 +6,7 @@ import type { AuditLedgerEntry } from "../models";
 import { SignatureBadge } from "./Badges";
 
 export interface AuditLedgerViewProps {
-  /** Append-only, hash-chained ledger entries of one Business PR. */
+  /** Append-only, hash-chained ledger entries of one pull request. */
   entries: AuditLedgerEntry[];
   className?: string;
 }
@@ -15,9 +15,9 @@ export interface AuditLedgerViewProps {
  * Hash-chained audit ledger view.
  *
  * Each row links `prevEntryHash → entryHash`; the panel reports whether the
- * chain links are intact and whether the Ed25519 signature of the entry
- * verified. Recomputing the hashes themselves is the transport's job — this
- * view only checks the linkage the backend returned.
+ * chain links are intact. Recomputing the hashes themselves is the caller's
+ * job — this view only checks the linkage the backend returned. A signature
+ * badge renders only when the caller supplies `signatureVerified`.
  */
 export function AuditLedgerView(props: AuditLedgerViewProps) {
   const { entries, className } = props;
@@ -36,21 +36,19 @@ export function AuditLedgerView(props: AuditLedgerViewProps) {
   return (
     <section
       className={cx(
-        "overflow-hidden rounded-lg border border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-950",
+        "min-w-0 overflow-hidden rounded-panel border border-line-hairline bg-surface-raised",
         className,
       )}
       aria-label="Audit ledger"
     >
-      <header className="flex flex-wrap items-center justify-between gap-3 border-b border-zinc-200 px-4 py-2.5 dark:border-zinc-800">
-        <h3 className="text-sm font-semibold tracking-tight text-zinc-900 dark:text-zinc-100">
+      <header className="flex flex-wrap items-center justify-between gap-3 border-b border-line-hairline px-4 py-2.5">
+        <h3 className="text-body font-semibold tracking-tight text-ink-primary">
           Audit ledger
         </h3>
         <span
           className={cx(
-            "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium ring-1 ring-inset",
-            chain.verified
-              ? "bg-emerald-500/10 text-emerald-700 ring-emerald-500/25 dark:text-emerald-300"
-              : "bg-red-500/10 text-red-700 ring-red-500/25 dark:text-red-300",
+            "inline-flex items-center gap-1 text-support font-medium",
+            chain.verified ? "text-ink-primary" : "text-role-permanent",
           )}
           data-chain-verified={chain.verified ? "true" : "false"}
         >
@@ -61,57 +59,57 @@ export function AuditLedgerView(props: AuditLedgerViewProps) {
       </header>
 
       {entries.length === 0 ? (
-        <p className="px-4 py-6 text-sm text-zinc-500 dark:text-zinc-400">
+        <p className="px-4 py-6 text-support text-ink-muted">
           No audit entry recorded yet.
         </p>
       ) : (
-        <ol className="divide-y divide-zinc-200 dark:divide-zinc-800">
+        <ol className="divide-y divide-line-hairline">
           {entries.map((entry, index) => {
             const isBroken =
               chain.brokenAt === index &&
               entry.prevEntryHash !== entries[index - 1]?.entryHash;
             return (
-              <li key={`${entry.entryHash}-${index}`} className="flex flex-col gap-1.5 px-4 py-3">
+              <li key={`${entry.entryHash}-${index}`} className="flex min-w-0 flex-col gap-1.5 px-4 py-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="flex items-center gap-2">
-                    <span className="font-mono text-[11px] text-zinc-400">#{index + 1}</span>
-                    <span className="text-[13px] font-medium text-zinc-900 dark:text-zinc-100">
+                  <span className="flex min-w-0 flex-wrap items-center gap-2">
+                    <span className="font-mono text-support text-ink-muted">#{index + 1}</span>
+                    <span className="break-words text-support font-medium text-ink-primary">
                       {entry.eventType}
                     </span>
                     {entry.actorId ? (
-                      <span className="font-mono text-[11px] text-zinc-500 dark:text-zinc-400">
+                      <span className="break-all font-mono text-support text-ink-muted">
                         {entry.actorId}
                       </span>
                     ) : null}
                   </span>
-                  <span className="flex items-center gap-2">
+                  <span className="flex shrink-0 items-center gap-2">
                     {entry.signatureVerified !== undefined ? (
                       <SignatureBadge verified={entry.signatureVerified} />
                     ) : null}
-                    <span className="font-mono text-[11px] text-zinc-500 dark:text-zinc-400">
+                    <span className="font-mono text-support whitespace-nowrap text-ink-muted">
                       {formatTimestamp(entry.timestamp)}
                     </span>
                   </span>
                 </div>
 
-                <div className="flex flex-wrap items-center gap-1.5 font-mono text-[11px]">
-                  <span className="rounded bg-zinc-100 px-1.5 py-0.5 text-zinc-500 dark:bg-zinc-800 dark:text-zinc-400">
+                <div className="flex flex-wrap items-center gap-1.5 font-mono text-support">
+                  <span className="rounded-control bg-surface-hover px-1.5 py-0.5 text-ink-muted">
                     prev {truncateHash(entry.prevEntryHash)}
                   </span>
-                  <span aria-hidden="true" className="text-zinc-400">
+                  <span aria-hidden="true" className="text-ink-muted">
                     →
                   </span>
                   <span
                     className={cx(
-                      "rounded px-1.5 py-0.5 font-medium",
+                      "rounded-control px-1.5 py-0.5 font-medium",
                       isBroken
-                        ? "bg-red-500/10 text-red-700 dark:text-red-300"
-                        : "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300",
+                        ? "text-role-permanent"
+                        : "text-ink-primary",
                     )}
                   >
                     entry {truncateHash(entry.entryHash)}
                   </span>
-                  <span className="rounded bg-zinc-100 px-1.5 py-0.5 text-zinc-500 dark:bg-zinc-800 dark:text-zinc-400">
+                  <span className="rounded-control bg-surface-hover px-1.5 py-0.5 text-ink-muted">
                     payload {truncateHash(entry.payloadHash)}
                   </span>
                 </div>
