@@ -20,6 +20,10 @@ import {
   saveReadSnapshotCore,
   stageStepCore,
 } from "./lib/changeSetOps";
+import {
+  assertSandboxChangeSetLimit,
+  assertSandboxStepLimit,
+} from "./sandboxCleanup";
 
 export const SANDBOX_AGENT_ID = "agent_mastra";
 
@@ -54,6 +58,8 @@ export const seedScenario = mutation({
   },
   handler: async (ctx, args) => {
     const scenario = scenarioFor(args.scenario);
+    await assertSandboxChangeSetLimit(ctx, args.demoSessionId);
+    await assertSandboxStepLimit(ctx, args.demoSessionId, scenario.steps.length);
     const changeSetId = await createDraftCore(ctx, {
       orgId: DEMO_ORG_ID,
       targetEnvironment: "sandbox",

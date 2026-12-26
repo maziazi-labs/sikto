@@ -4,11 +4,20 @@ type Row = Record<string, unknown> & { _id: string };
 
 interface QueryBuilder {
   eq(field: string, value: unknown): QueryBuilder;
+  lt(field: string, value: unknown): QueryBuilder;
   order(direction: "asc" | "desc"): QueryBuilder;
   collect(): Promise<Row[]>;
   first(): Promise<Row | null>;
   take(count: number): Promise<Row[]>;
   unique(): Promise<Row | null>;
+}
+
+export interface MockQueryInitializer {
+  order(direction: "asc" | "desc"): QueryBuilder;
+  collect(): Promise<Row[]>;
+  first(): Promise<Row | null>;
+  take(count: number): Promise<Row[]>;
+  withIndex(name: string, fn?: (q: QueryBuilder) => unknown): QueryBuilder;
 }
 
 export interface MockConvexCtx {
@@ -17,7 +26,7 @@ export interface MockConvexCtx {
     insert(table: string, doc: Record<string, unknown>): Promise<string>;
     patch(id: string, patch: Record<string, unknown>): Promise<void>;
     delete(id: string): Promise<void>;
-    query(table: string): { withIndex(name: string, fn?: (q: QueryBuilder) => unknown): QueryBuilder };
+    query(table: string): MockQueryInitializer;
   };
   auth: {
     getUserIdentity(): Promise<AuthIdentityLike | null>;
@@ -26,19 +35,28 @@ export interface MockConvexCtx {
 }
 
 function createBuilder(rows: () => Row[]): QueryBuilder {
-  const conditions: Array<[string, unknown]> = [];
+  const conditions: Array<(row: Row) => boolean> = [];
   let direction: "asc" | "desc" = "asc";
 
   const resolve = (): Row[] => {
     const filtered = rows().filter((row) =>
-      conditions.every(([field, value]) => row[field] === value),
+      conditions.every((condition) => condition(row)),
     );
     return direction === "desc" ? [...filtered].reverse() : filtered;
   };
 
   const builder: QueryBuilder = {
     eq(field, value) {
-      conditions.push([field, value]);
+      conditions.push((row) => row[field] === value);
+      return builder;
+    },
+    lt(field, value) {
+      conditions.push(
+        (row) =>
+          typeof row[field] === "number" &&
+          typeof value === "number" &&
+          (row[field] as number) < value,
+      );
       return builder;
     },
     order(next) {
@@ -114,11 +132,24 @@ export function createMockCtx(
         }
       },
       query(table) {
+        const initial = () => createBuilder(() => tables[table] ?? []);
         return {
           withIndex(_name, fn) {
             const builder = createBuilder(() => tables[table] ?? []);
             fn?.(builder);
             return builder;
+          },
+          order(direction) {
+            return initial().order(direction);
+          },
+          collect() {
+            return initial().collect();
+          },
+          first() {
+            return initial().first();
+          },
+          take(count) {
+            return initial().take(count);
           },
         };
       },
