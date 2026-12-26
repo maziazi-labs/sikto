@@ -1,0 +1,48 @@
+<!doctype html>
+<!-- Generated from design/app.figcraft by scripts/build-design-html.mjs. Do not edit by hand. -->
+<html lang="en" class="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Menu / Open</title>
+<link rel="stylesheet" href="screens.css">
+</head>
+<!--
+  Screen: Menu / Open
+  Route: every page
+  Live data for every value: design/DATA_MAP.md
+  The desktop and phone blocks are one page at two widths. Build them as one component.
+-->
+<body>
+<main data-view="phone">
+  <div data-name="Menu / Open / 390" class="relative w-full min-h-[844px] flex flex-col items-start bg-surface-canvas">
+    <header data-component="Header" data-variant="Size=Phone, Page=Menu" class="self-stretch w-full min-h-[64px] flex flex-row gap-6 px-4 items-center bg-surface-canvas">
+      <a href="start-in-line.html" class="text-ink-primary text-body font-semibold leading-[1.5] whitespace-nowrap">Sikto</a>
+      <div data-name="Space" class="flex-1 w-full min-h-[1px] flex flex-row items-start"></div>
+      <div data-component="Tag" data-variant="Meaning=Simulated" class="flex flex-row py-1 px-2 items-center rounded-control border border-line-control border-dashed">
+        <p class="text-ink-muted text-support font-medium leading-[1.5] whitespace-nowrap">Simulated</p>
+      </div>
+      <button type="button" class="text-ink-primary text-review font-medium leading-[1.5] whitespace-nowrap">Close</button>
+    </header>
+    <div data-name="Links" class="self-stretch w-full flex flex-col pt-2 pr-4 pl-4 items-start">
+      <button type="button" data-goto="start-in-line.html" data-name="Start" class="self-stretch w-full max-w-[358px] flex flex-row py-4 items-start border-b border-line-hairline text-left">
+        <span class="flex-1 w-full text-ink-primary text-headline-phone font-medium leading-[1.12] tracking-[-0.02em]">Start</span>
+      </button>
+      <button type="button" data-goto="review-hedra-campaign-merged.html review-hedra-campaign-wallet-changed.html review-hedra-campaign-step-failed-step-3.html review-hedra-campaign.html review-merged.html review-merged-without-the-refund.html review-merged-refund-not-needed.html review-step-failed.html review-production-changed.html review-refund-left-out.html review-leave-a-step-out.html review-default.html" data-name="Review" class="self-stretch w-full max-w-[358px] flex flex-row py-4 items-start border-b border-line-hairline text-left">
+        <span class="flex-1 w-full text-ink-primary text-headline-phone font-medium leading-[1.12] tracking-[-0.02em]">Review</span>
+      </button>
+      <button type="button" data-goto="audit-merged-without-a-conflict.html audit-step-failed.html audit-refund-left-out.html audit-undo.html audit-recovery.html audit-hedra-campaign.html audit-hedra-campaign-step-failed.html audit-hedra-campaign-recovery.html audit-default.html" data-name="Audit" class="self-stretch w-full max-w-[358px] flex flex-row py-4 items-start border-b border-line-hairline text-left">
+        <span class="flex-1 w-full text-ink-primary text-headline-phone font-medium leading-[1.12] tracking-[-0.02em]">Audit</span>
+      </button>
+      <button type="button" data-goto="docs-default.html" data-name="Docs" class="self-stretch w-full max-w-[358px] flex flex-row py-4 items-start border-b border-line-hairline text-left">
+        <span class="flex-1 w-full text-ink-primary text-headline-phone font-medium leading-[1.12] tracking-[-0.02em]">Docs</span>
+      </button>
+      <button type="button" data-goto="sign-in-your-account.html sign-in-default.html" data-name="Sign in" class="self-stretch w-full max-w-[358px] flex flex-row py-4 items-start border-b border-line-hairline text-left">
+        <span class="flex-1 w-full text-ink-primary text-headline-phone font-medium leading-[1.12] tracking-[-0.02em]">Sign in</span>
+      </button>
+    </div>
+  </div>
+</main>
+<script src="screens.js"></script>
+</body>
+</html>

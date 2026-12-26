@@ -1,0 +1,346 @@
+<!doctype html>
+<!-- Generated from design/app.figcraft by scripts/build-design-html.mjs. Do not edit by hand. -->
+<html lang="en" class="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Docs / Default</title>
+<link rel="stylesheet" href="screens.css">
+</head>
+<!--
+  Screen: Docs / Default
+  Route: /docs
+  Live data for every value: design/DATA_MAP.md
+  The desktop and phone blocks are one page at two widths. Build them as one component.
+-->
+<body>
+<main data-view="desktop" class="hidden lg:block">
+  <div data-name="Docs / Default / 1440" class="relative w-full flex flex-col items-start bg-surface-canvas">
+    <header data-component="Header" data-variant="Size=Desktop, Page=Docs" class="self-stretch w-full min-h-[64px] flex flex-row gap-6 px-12 items-center bg-surface-canvas">
+      <a href="start-in-line.html" class="text-ink-primary text-body font-semibold leading-[1.5] whitespace-nowrap">Sikto</a>
+      <div data-name="Space" class="flex-1 w-full min-h-[1px] flex flex-row items-start"></div>
+      <a href="start-in-line.html" class="text-ink-muted text-review font-normal leading-[1.5] whitespace-nowrap">Start</a>
+      <a href="review-hedra-campaign-merged.html" class="text-ink-muted text-review font-normal leading-[1.5] whitespace-nowrap">Review</a>
+      <a href="audit-merged-without-a-conflict.html" class="text-ink-muted text-review font-normal leading-[1.5] whitespace-nowrap">Audit</a>
+      <a href="docs-default.html" class="text-ink-primary text-review font-medium leading-[1.5] whitespace-nowrap">Docs</a>
+      <div data-component="Tag" data-variant="Meaning=Simulated" class="flex flex-row py-1 px-2 items-center rounded-control border border-line-control border-dashed">
+        <p class="text-ink-muted text-support font-medium leading-[1.5] whitespace-nowrap">Simulated</p>
+      </div>
+      <a href="sign-in-your-account.html" class="text-ink-primary text-review font-normal leading-[1.5] whitespace-nowrap">Sign in</a>
+    </header>
+    <div data-name="Body" class="self-stretch w-full flex flex-row items-start border-t border-line-hairline">
+      <div data-name="On this page" class="w-full max-w-[480px] flex flex-col py-8 px-12 items-start">
+        <button type="button" data-name="Try the offline demo" class="self-stretch w-full max-w-[384px] min-h-[44px] flex flex-row pl-4 items-center border-l border-ink-primary text-left">
+          <span class="block text-ink-primary text-review font-medium leading-[1.5] whitespace-nowrap">Try the offline demo</span>
+        </button>
+        <button type="button" data-name="Wrap your own tools" class="self-stretch w-full max-w-[384px] min-h-[44px] flex flex-row pl-4 items-center border-l border-line-hairline text-left">
+          <span class="block text-ink-muted text-review font-normal leading-[1.5] whitespace-nowrap">Wrap your own tools</span>
+        </button>
+        <button type="button" data-name="Put Sikto in front of an MCP server" class="self-stretch w-full max-w-[384px] min-h-[44px] flex flex-row pl-4 items-center border-l border-line-hairline text-left">
+          <span class="block text-ink-muted text-review font-normal leading-[1.5] whitespace-nowrap">Put Sikto in front of an MCP server</span>
+        </button>
+        <button type="button" data-name="What happens when you approve" class="self-stretch w-full max-w-[384px] min-h-[44px] flex flex-row pl-4 items-center border-l border-line-hairline text-left">
+          <span class="block text-ink-muted text-review font-normal leading-[1.5] whitespace-nowrap">What happens when you approve</span>
+        </button>
+        <button type="button" data-name="What runs behind this demo" class="self-stretch w-full max-w-[384px] min-h-[44px] flex flex-row pl-4 items-center border-l border-line-hairline text-left">
+          <span class="block text-ink-muted text-review font-normal leading-[1.5] whitespace-nowrap">What runs behind this demo</span>
+        </button>
+      </div>
+      <div data-name="Main" class="flex-1 w-full flex flex-col pt-8 pr-12 pb-16 items-start">
+        <div data-name="Intro" class="self-stretch w-full max-w-[912px] flex flex-col gap-2 items-start">
+          <h1 class="self-stretch w-full max-w-[912px] text-ink-primary text-headline-phone font-medium leading-[1.12] tracking-[-0.02em]">Put Sikto in front of your agent</h1>
+          <p class="self-stretch w-full max-w-[912px] text-ink-body text-body font-normal leading-[1.5]">Sikto is not on npm yet, so these commands run from a clone.</p>
+          <button type="button" data-component="Text button" data-name="Open the code on GitHub" class="min-h-[44px] flex flex-row items-center text-left">
+            <span class="block text-ink-primary text-review font-medium leading-[1.5] whitespace-nowrap">Open the code on GitHub</span>
+          </button>
+        </div>
+        <div data-name="Try the offline demo" class="self-stretch w-full max-w-[912px] flex flex-col gap-4 pt-10 items-start">
+          <div data-name="Words" class="self-stretch w-full max-w-[912px] flex flex-col gap-1 items-start">
+            <h2 class="self-stretch w-full max-w-[912px] text-ink-primary text-title font-medium leading-[1.25] tracking-[-0.01em]">Try the offline demo</h2>
+            <p class="self-stretch w-full max-w-[912px] text-ink-body text-body font-normal leading-[1.5]">Works without an API key. It opens a local list of pull requests.</p>
+          </div>
+          <div data-name="Code" class="self-stretch w-full max-w-[912px] flex flex-col py-4 items-start rounded-panel bg-surface-raised overflow-hidden">
+            <div data-name="Code line 1" class="self-stretch w-full max-w-[912px] flex flex-row py-1 px-4 items-start">
+              <p class="text-ink-primary font-mono text-support font-normal leading-[1.5] whitespace-pre">git clone https://github.com/maziazi-labs/sikto &amp;&amp; cd sikto</p>
+            </div>
+            <div data-name="Code line 2" class="self-stretch w-full max-w-[912px] flex flex-row py-1 px-4 items-start">
+              <p class="text-ink-primary font-mono text-support font-normal leading-[1.5] whitespace-pre">pnpm install</p>
+            </div>
+            <div data-name="Code line 3" class="self-stretch w-full max-w-[912px] flex flex-row py-1 px-4 items-start">
+              <p class="text-ink-primary font-mono text-support font-normal leading-[1.5] whitespace-pre">pnpm --filter sikto build</p>
+            </div>
+            <div data-name="Code line 4" class="self-stretch w-full max-w-[912px] flex flex-row py-1 px-4 items-start bg-surface-hover border-l border-role-agent">
+              <p class="text-ink-primary font-mono text-support font-normal leading-[1.5] whitespace-pre">node packages/cli/dist/cli.js demo</p>
+            </div>
+          </div>
+          <div data-name="Copy row" class="self-stretch w-full max-w-[912px] flex flex-row items-start">
+            <button type="button" data-component="Text button" data-name="Copy" class="min-h-[44px] flex flex-row items-center text-left">
+              <span class="block text-ink-primary text-review font-medium leading-[1.5] whitespace-nowrap">Copy</span>
+            </button>
+          </div>
+        </div>
+        <div data-name="Wrap your own tools" class="self-stretch w-full max-w-[912px] flex flex-col gap-4 pt-10 items-start">
+          <div data-name="Words" class="self-stretch w-full max-w-[912px] flex flex-col gap-1 items-start">
+            <h2 class="self-stretch w-full max-w-[912px] text-ink-primary text-title font-medium leading-[1.25] tracking-[-0.01em]">Wrap your own tools</h2>
+            <p class="self-stretch w-full max-w-[912px] text-ink-body text-body font-normal leading-[1.5]">Reads pass through. Writes wait for a person.</p>
+          </div>
+          <div data-name="Code" class="self-stretch w-full max-w-[912px] flex flex-col py-4 items-start rounded-panel bg-surface-raised overflow-hidden">
+            <div data-name="Code line 1" class="self-stretch w-full max-w-[912px] flex flex-row py-1 px-4 items-start">
+              <p class="text-ink-primary font-mono text-support font-normal leading-[1.5] whitespace-pre">import { siktoWrap } from "@sikto/sdk";</p>
+            </div>
+            <div data-name="Code line 2" class="self-stretch w-full max-w-[912px] flex flex-row py-1 px-4 items-start">
+              <p class="text-ink-primary font-mono text-support font-normal leading-[1.5] whitespace-pre">&nbsp;</p>
+            </div>
+            <div data-name="Code line 3" class="self-stretch w-full max-w-[912px] flex flex-row py-1 px-4 items-start bg-surface-hover border-l border-role-agent">
+              <p class="text-ink-primary font-mono text-support font-normal leading-[1.5] whitespace-pre">const tools = siktoWrap(</p>
+            </div>
+            <div data-name="Code line 4" class="self-stretch w-full max-w-[912px] flex flex-row py-1 px-4 items-start">
+              <p class="text-ink-primary font-mono text-support font-normal leading-[1.5] whitespace-pre">  {</p>
+            </div>
+            <div data-name="Code line 5" class="self-stretch w-full max-w-[912px] flex flex-row py-1 px-4 items-start">
+              <p class="text-ink-primary font-mono text-support font-normal leading-[1.5] whitespace-pre">    getCharge: async ({ id }) =&gt; stripe.charges.retrieve(id),</p>
+            </div>
+            <div data-name="Code line 6" class="self-stretch w-full max-w-[912px] flex flex-row py-1 px-4 items-start">
+              <p class="text-ink-primary font-mono text-support font-normal leading-[1.5] whitespace-pre">    createRefund: async (args) =&gt; stripe.refunds.create(args),</p>
+            </div>
+            <div data-name="Code line 7" class="self-stretch w-full max-w-[912px] flex flex-row py-1 px-4 items-start">
+              <p class="text-ink-primary font-mono text-support font-normal leading-[1.5] whitespace-pre">  },</p>
+            </div>
+            <div data-name="Code line 8" class="self-stretch w-full max-w-[912px] flex flex-row py-1 px-4 items-start bg-surface-hover border-l border-role-agent">
+              <p class="text-ink-primary font-mono text-support font-normal leading-[1.5] whitespace-pre">  { orgId: "acme", agentId: "billing-agent" },</p>
+            </div>
+            <div data-name="Code line 9" class="self-stretch w-full max-w-[912px] flex flex-row py-1 px-4 items-start">
+              <p class="text-ink-primary font-mono text-support font-normal leading-[1.5] whitespace-pre">);</p>
+            </div>
+          </div>
+          <div data-name="Copy row" class="self-stretch w-full max-w-[912px] flex flex-row items-start">
+            <button type="button" data-component="Text button" data-name="Copy" class="min-h-[44px] flex flex-row items-center text-left">
+              <span class="block text-ink-primary text-review font-medium leading-[1.5] whitespace-nowrap">Copy</span>
+            </button>
+          </div>
+        </div>
+        <div data-name="Put Sikto in front of an MCP server" class="self-stretch w-full max-w-[912px] flex flex-col gap-4 pt-10 items-start">
+          <div data-name="Words" class="self-stretch w-full max-w-[912px] flex flex-col gap-1 items-start">
+            <h2 class="self-stretch w-full max-w-[912px] text-ink-primary text-title font-medium leading-[1.25] tracking-[-0.01em]">Put Sikto in front of an MCP server</h2>
+            <p class="self-stretch w-full max-w-[912px] text-ink-body text-body font-normal leading-[1.5]">This one is Hedra. Any server that uses stdio works.</p>
+          </div>
+          <div data-name="Code" class="self-stretch w-full max-w-[912px] flex flex-col py-4 items-start rounded-panel bg-surface-raised overflow-hidden">
+            <div data-name="Code line 1" class="self-stretch w-full max-w-[912px] flex flex-row py-1 px-4 items-start bg-surface-hover border-l border-role-agent">
+              <p class="text-ink-primary font-mono text-support font-normal leading-[1.5] whitespace-pre">node packages/cli/dist/cli.js proxy -- \</p>
+            </div>
+            <div data-name="Code line 2" class="self-stretch w-full max-w-[912px] flex flex-row py-1 px-4 items-start">
+              <p class="text-ink-primary font-mono text-support font-normal leading-[1.5] whitespace-pre">  npx -y mcp-remote https://mcp.hedra.com</p>
+            </div>
+          </div>
+          <div data-name="Copy row" class="self-stretch w-full max-w-[912px] flex flex-row items-start">
+            <button type="button" data-component="Text button" data-name="Copy" class="min-h-[44px] flex flex-row items-center text-left">
+              <span class="block text-ink-primary text-review font-medium leading-[1.5] whitespace-nowrap">Copy</span>
+            </button>
+          </div>
+        </div>
+        <div data-name="What happens when you approve" class="self-stretch w-full max-w-[912px] flex flex-col pt-10 items-start">
+          <h2 class="self-stretch w-full max-w-[912px] text-ink-primary text-title font-medium leading-[1.25] tracking-[-0.01em]">What happens when you approve</h2>
+          <div data-name="Point 1" class="self-stretch w-full max-w-[912px] flex flex-row gap-4 py-3 items-start border-b border-line-hairline">
+            <p class="w-full max-w-[16px] text-ink-muted text-body font-medium leading-[1.5]">1</p>
+            <p class="flex-1 w-full text-ink-body text-body font-normal leading-[1.5]">Sikto reads production again and compares it with what the agent saw.</p>
+          </div>
+          <div data-name="Point 2" class="self-stretch w-full max-w-[912px] flex flex-row gap-4 py-3 items-start border-b border-line-hairline">
+            <p class="w-full max-w-[16px] text-ink-muted text-body font-medium leading-[1.5]">2</p>
+            <p class="flex-1 w-full text-ink-body text-body font-normal leading-[1.5]">If a value changed, the merge stops and you choose what to do.</p>
+          </div>
+          <div data-name="Point 3" class="self-stretch w-full max-w-[912px] flex flex-row gap-4 py-3 items-start border-b border-line-hairline">
+            <p class="w-full max-w-[16px] text-ink-muted text-body font-medium leading-[1.5]">3</p>
+            <p class="flex-1 w-full text-ink-body text-body font-normal leading-[1.5]">Steps that can be undone run first. Refunds and emails run last.</p>
+          </div>
+          <div data-name="Point 4" class="self-stretch w-full max-w-[912px] flex flex-row gap-4 py-3 items-start">
+            <p class="w-full max-w-[16px] text-ink-muted text-body font-medium leading-[1.5]">4</p>
+            <p class="flex-1 w-full text-ink-body text-body font-normal leading-[1.5]">If a step fails, the steps that wait for it do not run. Sikto never retries it silently.</p>
+          </div>
+        </div>
+        <div data-name="What runs behind this demo" class="self-stretch w-full max-w-[912px] flex flex-col pt-10 items-start">
+          <h2 class="self-stretch w-full max-w-[912px] text-ink-primary text-title font-medium leading-[1.25] tracking-[-0.01em]">What runs behind this demo</h2>
+          <div data-name="Convex" class="self-stretch w-full max-w-[912px] flex flex-row gap-4 py-3 items-start border-b border-line-hairline">
+            <p class="w-full max-w-[96px] text-ink-primary text-body font-medium leading-[1.5]">Convex</p>
+            <p class="flex-1 w-full text-ink-body text-body font-normal leading-[1.5]">Keeps every plan, checks production again and updates this page at once.</p>
+          </div>
+          <div data-name="Hedra" class="self-stretch w-full max-w-[912px] flex flex-row gap-4 py-3 items-start border-b border-line-hairline">
+            <p class="w-full max-w-[96px] text-ink-primary text-body font-medium leading-[1.5]">Hedra</p>
+            <p class="flex-1 w-full text-ink-body text-body font-normal leading-[1.5]">Makes the video, the image and the voice-over when you connect a key. Without a key it is simulated.</p>
+          </div>
+          <div data-name="Mastra" class="self-stretch w-full max-w-[912px] flex flex-row gap-4 py-3 items-start border-b border-line-hairline">
+            <p class="w-full max-w-[96px] text-ink-primary text-body font-medium leading-[1.5]">Mastra</p>
+            <p class="flex-1 w-full text-ink-body text-body font-normal leading-[1.5]">Runs the billing agent that opens the double-billing pull request.</p>
+          </div>
+          <div data-name="WorkOS" class="self-stretch w-full max-w-[912px] flex flex-row gap-4 py-3 items-start border-b border-line-hairline">
+            <p class="w-full max-w-[96px] text-ink-primary text-body font-medium leading-[1.5]">WorkOS</p>
+            <p class="flex-1 w-full text-ink-body text-body font-normal leading-[1.5]">Signs you in, so the approval carries your name. The demo works without it.</p>
+          </div>
+          <div data-name="Sentry" class="self-stretch w-full max-w-[912px] flex flex-row gap-4 py-3 items-start">
+            <p class="w-full max-w-[96px] text-ink-primary text-body font-medium leading-[1.5]">Sentry</p>
+            <p class="flex-1 w-full text-ink-body text-body font-normal leading-[1.5]">Receives the error when a step fails.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</main>
+<main data-view="phone" class="lg:hidden">
+  <div data-name="Docs / Default / 390" class="relative w-full flex flex-col items-start bg-surface-canvas">
+    <header data-component="Header" data-variant="Size=Phone, Page=Docs" class="self-stretch w-full min-h-[64px] flex flex-row gap-6 px-4 items-center bg-surface-canvas">
+      <a href="start-in-line.html" class="text-ink-primary text-body font-semibold leading-[1.5] whitespace-nowrap">Sikto</a>
+      <div data-name="Space" class="flex-1 w-full min-h-[1px] flex flex-row items-start"></div>
+      <div data-component="Tag" data-variant="Meaning=Simulated" class="flex flex-row py-1 px-2 items-center rounded-control border border-line-control border-dashed">
+        <p class="text-ink-muted text-support font-medium leading-[1.5] whitespace-nowrap">Simulated</p>
+      </div>
+      <a href="menu-open.html" class="text-ink-primary text-review font-medium leading-[1.5] whitespace-nowrap">Menu</a>
+    </header>
+    <div data-name="Body" class="self-stretch w-full flex flex-col items-start">
+      <div data-name="On this page" class="self-stretch w-full flex flex-row px-4 items-start border-t border-line-hairline border-b border-line-hairline">
+        <button type="button" data-goto="docs-on-this-page-open.html" data-component="Disclosure" data-name="On this page" class="min-h-[44px] flex flex-row gap-2 items-center text-left">
+          <span class="block text-ink-primary text-review font-medium leading-[1.5] whitespace-nowrap">On this page</span>
+          <span data-name="Chevron" class="block w-2 h-1 overflow-visible relative">
+            <svg aria-hidden="true" class="block absolute left-[-1px] top-[-1px] w-[10px] h-[6px] max-w-none" width="10" height="6" viewBox="0 0 10 6" fill="none"><g><path transform="matrix(1 0 0 1 1 1)" d="M0 0L4 4L8 0" fill="none" stroke="var(--ds-ink-muted)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></g></svg>
+          </span>
+        </button>
+      </div>
+      <div data-name="Main" class="self-stretch w-full flex flex-col pt-6 pb-12 items-start">
+        <div data-name="Intro" class="self-stretch w-full flex flex-col gap-2 px-4 items-start">
+          <h1 class="self-stretch w-full max-w-[358px] text-ink-primary text-headline-phone font-medium leading-[1.12] tracking-[-0.02em]">Put Sikto in front of your agent</h1>
+          <p class="self-stretch w-full max-w-[358px] text-ink-body text-body font-normal leading-[1.5]">Sikto is not on npm yet, so these commands run from a clone.</p>
+          <button type="button" data-component="Text button" data-name="Open the code on GitHub" class="min-h-[44px] flex flex-row items-center text-left">
+            <span class="block text-ink-primary text-review font-medium leading-[1.5] whitespace-nowrap">Open the code on GitHub</span>
+          </button>
+        </div>
+        <div data-name="Try the offline demo" class="self-stretch w-full flex flex-col gap-4 pt-10 items-start">
+          <div data-name="Words" class="self-stretch w-full flex flex-col gap-1 px-4 items-start">
+            <h2 class="self-stretch w-full max-w-[358px] text-ink-primary text-title font-medium leading-[1.25] tracking-[-0.01em]">Try the offline demo</h2>
+            <p class="self-stretch w-full max-w-[358px] text-ink-body text-body font-normal leading-[1.5]">Works without an API key. It opens a local list of pull requests.</p>
+          </div>
+          <div data-name="Code" class="self-stretch w-full flex flex-col py-4 items-start bg-surface-raised overflow-hidden">
+            <div data-name="Code line 1" class="self-stretch w-full flex flex-row py-1 px-4 items-start">
+              <p class="text-ink-primary font-mono text-support font-normal leading-[1.5] whitespace-pre">git clone https://github.com/maziazi-labs/sikto &amp;&amp; cd sikto</p>
+            </div>
+            <div data-name="Code line 2" class="self-stretch w-full flex flex-row py-1 px-4 items-start">
+              <p class="text-ink-primary font-mono text-support font-normal leading-[1.5] whitespace-pre">pnpm install</p>
+            </div>
+            <div data-name="Code line 3" class="self-stretch w-full flex flex-row py-1 px-4 items-start">
+              <p class="text-ink-primary font-mono text-support font-normal leading-[1.5] whitespace-pre">pnpm --filter sikto build</p>
+            </div>
+            <div data-name="Code line 4" class="self-stretch w-full flex flex-row py-1 px-4 items-start bg-surface-hover border-l border-role-agent">
+              <p class="text-ink-primary font-mono text-support font-normal leading-[1.5] whitespace-pre">node packages/cli/dist/cli.js demo</p>
+            </div>
+          </div>
+          <div data-name="Copy row" class="self-stretch w-full flex flex-row px-4 items-start">
+            <button type="button" data-component="Text button" data-name="Copy" class="min-h-[44px] flex flex-row items-center text-left">
+              <span class="block text-ink-primary text-review font-medium leading-[1.5] whitespace-nowrap">Copy</span>
+            </button>
+          </div>
+        </div>
+        <div data-name="Wrap your own tools" class="self-stretch w-full flex flex-col gap-4 pt-10 items-start">
+          <div data-name="Words" class="self-stretch w-full flex flex-col gap-1 px-4 items-start">
+            <h2 class="self-stretch w-full max-w-[358px] text-ink-primary text-title font-medium leading-[1.25] tracking-[-0.01em]">Wrap your own tools</h2>
+            <p class="self-stretch w-full max-w-[358px] text-ink-body text-body font-normal leading-[1.5]">Reads pass through. Writes wait for a person.</p>
+          </div>
+          <div data-name="Code" class="self-stretch w-full flex flex-col py-4 items-start bg-surface-raised overflow-hidden">
+            <div data-name="Code line 1" class="self-stretch w-full flex flex-row py-1 px-4 items-start">
+              <p class="text-ink-primary font-mono text-support font-normal leading-[1.5] whitespace-pre">import { siktoWrap } from "@sikto/sdk";</p>
+            </div>
+            <div data-name="Code line 2" class="self-stretch w-full flex flex-row py-1 px-4 items-start">
+              <p class="text-ink-primary font-mono text-support font-normal leading-[1.5] whitespace-pre">&nbsp;</p>
+            </div>
+            <div data-name="Code line 3" class="self-stretch w-full flex flex-row py-1 px-4 items-start bg-surface-hover border-l border-role-agent">
+              <p class="text-ink-primary font-mono text-support font-normal leading-[1.5] whitespace-pre">const tools = siktoWrap(</p>
+            </div>
+            <div data-name="Code line 4" class="self-stretch w-full flex flex-row py-1 px-4 items-start">
+              <p class="text-ink-primary font-mono text-support font-normal leading-[1.5] whitespace-pre">  {</p>
+            </div>
+            <div data-name="Code line 5" class="self-stretch w-full flex flex-row py-1 px-4 items-start">
+              <p class="text-ink-primary font-mono text-support font-normal leading-[1.5] whitespace-pre">    getCharge: async ({ id }) =&gt; stripe.charges.retrieve(id),</p>
+            </div>
+            <div data-name="Code line 6" class="self-stretch w-full flex flex-row py-1 px-4 items-start">
+              <p class="text-ink-primary font-mono text-support font-normal leading-[1.5] whitespace-pre">    createRefund: async (args) =&gt; stripe.refunds.create(args),</p>
+            </div>
+            <div data-name="Code line 7" class="self-stretch w-full flex flex-row py-1 px-4 items-start">
+              <p class="text-ink-primary font-mono text-support font-normal leading-[1.5] whitespace-pre">  },</p>
+            </div>
+            <div data-name="Code line 8" class="self-stretch w-full flex flex-row py-1 px-4 items-start bg-surface-hover border-l border-role-agent">
+              <p class="text-ink-primary font-mono text-support font-normal leading-[1.5] whitespace-pre">  { orgId: "acme", agentId: "billing-agent" },</p>
+            </div>
+            <div data-name="Code line 9" class="self-stretch w-full flex flex-row py-1 px-4 items-start">
+              <p class="text-ink-primary font-mono text-support font-normal leading-[1.5] whitespace-pre">);</p>
+            </div>
+          </div>
+          <div data-name="Copy row" class="self-stretch w-full flex flex-row px-4 items-start">
+            <button type="button" data-component="Text button" data-name="Copy" class="min-h-[44px] flex flex-row items-center text-left">
+              <span class="block text-ink-primary text-review font-medium leading-[1.5] whitespace-nowrap">Copy</span>
+            </button>
+          </div>
+        </div>
+        <div data-name="Put Sikto in front of an MCP server" class="self-stretch w-full flex flex-col gap-4 pt-10 items-start">
+          <div data-name="Words" class="self-stretch w-full flex flex-col gap-1 px-4 items-start">
+            <h2 class="self-stretch w-full max-w-[358px] text-ink-primary text-title font-medium leading-[1.25] tracking-[-0.01em]">Put Sikto in front of an MCP server</h2>
+            <p class="self-stretch w-full max-w-[358px] text-ink-body text-body font-normal leading-[1.5]">This one is Hedra. Any server that uses stdio works.</p>
+          </div>
+          <div data-name="Code" class="self-stretch w-full flex flex-col py-4 items-start bg-surface-raised overflow-hidden">
+            <div data-name="Code line 1" class="self-stretch w-full flex flex-row py-1 px-4 items-start bg-surface-hover border-l border-role-agent">
+              <p class="text-ink-primary font-mono text-support font-normal leading-[1.5] whitespace-pre">node packages/cli/dist/cli.js proxy -- \</p>
+            </div>
+            <div data-name="Code line 2" class="self-stretch w-full flex flex-row py-1 px-4 items-start">
+              <p class="text-ink-primary font-mono text-support font-normal leading-[1.5] whitespace-pre">  npx -y mcp-remote https://mcp.hedra.com</p>
+            </div>
+          </div>
+          <div data-name="Copy row" class="self-stretch w-full flex flex-row px-4 items-start">
+            <button type="button" data-component="Text button" data-name="Copy" class="min-h-[44px] flex flex-row items-center text-left">
+              <span class="block text-ink-primary text-review font-medium leading-[1.5] whitespace-nowrap">Copy</span>
+            </button>
+          </div>
+        </div>
+        <div data-name="What happens when you approve" class="self-stretch w-full flex flex-col pt-10 pr-4 pl-4 items-start">
+          <h2 class="self-stretch w-full max-w-[358px] text-ink-primary text-title font-medium leading-[1.25] tracking-[-0.01em]">What happens when you approve</h2>
+          <div data-name="Point 1" class="self-stretch w-full max-w-[358px] flex flex-row gap-4 py-3 items-start border-b border-line-hairline">
+            <p class="w-full max-w-[16px] text-ink-muted text-body font-medium leading-[1.5]">1</p>
+            <p class="flex-1 w-full text-ink-body text-body font-normal leading-[1.5]">Sikto reads production again and compares it with what the agent saw.</p>
+          </div>
+          <div data-name="Point 2" class="self-stretch w-full max-w-[358px] flex flex-row gap-4 py-3 items-start border-b border-line-hairline">
+            <p class="w-full max-w-[16px] text-ink-muted text-body font-medium leading-[1.5]">2</p>
+            <p class="flex-1 w-full text-ink-body text-body font-normal leading-[1.5]">If a value changed, the merge stops and you choose what to do.</p>
+          </div>
+          <div data-name="Point 3" class="self-stretch w-full max-w-[358px] flex flex-row gap-4 py-3 items-start border-b border-line-hairline">
+            <p class="w-full max-w-[16px] text-ink-muted text-body font-medium leading-[1.5]">3</p>
+            <p class="flex-1 w-full text-ink-body text-body font-normal leading-[1.5]">Steps that can be undone run first. Refunds and emails run last.</p>
+          </div>
+          <div data-name="Point 4" class="self-stretch w-full max-w-[358px] flex flex-row gap-4 py-3 items-start">
+            <p class="w-full max-w-[16px] text-ink-muted text-body font-medium leading-[1.5]">4</p>
+            <p class="flex-1 w-full text-ink-body text-body font-normal leading-[1.5]">If a step fails, the steps that wait for it do not run. Sikto never retries it silently.</p>
+          </div>
+        </div>
+        <div data-name="What runs behind this demo" class="self-stretch w-full flex flex-col pt-10 pr-4 pl-4 items-start">
+          <h2 class="self-stretch w-full max-w-[358px] text-ink-primary text-title font-medium leading-[1.25] tracking-[-0.01em]">What runs behind this demo</h2>
+          <div data-name="Convex" class="self-stretch w-full max-w-[358px] flex flex-col py-3 items-start border-b border-line-hairline">
+            <p class="self-stretch w-full max-w-[358px] text-ink-primary text-body font-medium leading-[1.5]">Convex</p>
+            <p class="self-stretch w-full max-w-[358px] text-ink-body text-body font-normal leading-[1.5]">Keeps every plan, checks production again and updates this page at once.</p>
+          </div>
+          <div data-name="Hedra" class="self-stretch w-full max-w-[358px] flex flex-col py-3 items-start border-b border-line-hairline">
+            <p class="self-stretch w-full max-w-[358px] text-ink-primary text-body font-medium leading-[1.5]">Hedra</p>
+            <p class="self-stretch w-full max-w-[358px] text-ink-body text-body font-normal leading-[1.5]">Makes the video, the image and the voice-over when you connect a key. Without a key it is simulated.</p>
+          </div>
+          <div data-name="Mastra" class="self-stretch w-full max-w-[358px] flex flex-col py-3 items-start border-b border-line-hairline">
+            <p class="self-stretch w-full max-w-[358px] text-ink-primary text-body font-medium leading-[1.5]">Mastra</p>
+            <p class="self-stretch w-full max-w-[358px] text-ink-body text-body font-normal leading-[1.5]">Runs the billing agent that opens the double-billing pull request.</p>
+          </div>
+          <div data-name="WorkOS" class="self-stretch w-full max-w-[358px] flex flex-col py-3 items-start border-b border-line-hairline">
+            <p class="self-stretch w-full max-w-[358px] text-ink-primary text-body font-medium leading-[1.5]">WorkOS</p>
+            <p class="self-stretch w-full max-w-[358px] text-ink-body text-body font-normal leading-[1.5]">Signs you in, so the approval carries your name. The demo works without it.</p>
+          </div>
+          <div data-name="Sentry" class="self-stretch w-full max-w-[358px] flex flex-col py-3 items-start">
+            <p class="self-stretch w-full max-w-[358px] text-ink-primary text-body font-medium leading-[1.5]">Sentry</p>
+            <p class="self-stretch w-full max-w-[358px] text-ink-body text-body font-normal leading-[1.5]">Receives the error when a step fails.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</main>
+<script src="screens.js"></script>
+</body>
+</html>
