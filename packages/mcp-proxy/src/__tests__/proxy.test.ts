@@ -18,6 +18,9 @@ const FIXTURE = fileURLToPath(
 const HEDRA_FIXTURE = fileURLToPath(
   new URL("./fixtures/hedra-upstream-server.mjs", import.meta.url),
 );
+const GENERIC_MEDIA_FIXTURE = fileURLToPath(
+  new URL("./fixtures/generic-media-server.mjs", import.meta.url),
+);
 const STAGED_ID = "01JPROXYTESTSTAGEDID0001";
 const NOW = 1_767_000_000_000;
 
@@ -327,6 +330,8 @@ describe("Hedra MCP proxy", () => {
     const fixture = await openProxy({}, HEDRA_FIXTURE);
     const listed = await fixture.client.listTools();
     expect(listed.tools.map((tool) => tool.name)).toEqual([
+      "list_models",
+      "get_model",
       "generate_video",
       "estimate",
       "hedra.models.estimate",
@@ -409,6 +414,31 @@ describe("Hedra MCP proxy", () => {
       (blocked as { content: Array<{ text?: string }> }).content[0]?.text,
     ).toContain("blocked");
     expect(fixture.proxy.session.listSteps()).toHaveLength(0);
+
+    // list_models is not bound and not a manifest READ action, so it is
+    // blocked once the Hedra upstream is detected.
+    const blockedDiscovery = await fixture.client.callTool({
+      name: "list_models",
+      arguments: {},
+    });
+    expect(blockedDiscovery.isError).toBe(true);
+  });
+
+  it("does not enable Hedra blocking for generic media tool names", async () => {
+    const fixture = await openProxy({}, GENERIC_MEDIA_FIXTURE);
+    await fixture.client.listTools();
+
+    const staged = await fixture.client.callTool({
+      name: "vendor_unregistered_delete",
+      arguments: { id: "rec_1" },
+    });
+    expect(parseText(staged)).toMatchObject({
+      status: "staged",
+      reversibilityTier: "IRREVERSIBLE_OUTBOX",
+    });
+    expect(fixture.proxy.session.listSteps()[0]).toMatchObject({
+      failSafe: true,
+    });
   });
 
   it("blocks an unbound tool on a Hedra upstream even before tools/list", async () => {

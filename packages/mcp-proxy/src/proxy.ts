@@ -38,6 +38,29 @@ import {
   type SiktoStagingSession,
 } from "@sikto/sdk";
 
+const HEDRA_MCP_DISCOVERY_TOOLS = [
+  "list_models",
+  "get_model",
+  "estimate",
+] as const;
+
+function isHedraPrefixedTool(toolName: string): boolean {
+  return /^hedra[._-]/i.test(toolName);
+}
+
+/**
+ * Strong Hedra-upstream signal: a `hedra`-prefixed tool name or the confirmed
+ * Hedra MCP discovery trio (`list_models`, `get_model`, `estimate`). Generic
+ * names such as `estimate` or `generate_image` alone never trigger it.
+ */
+function looksLikeHedraToolList(
+  tools: ReadonlyArray<{ name: string }>,
+): boolean {
+  if (tools.some((tool) => isHedraPrefixedTool(tool.name))) return true;
+  const names = new Set(tools.map((tool) => tool.name));
+  return HEDRA_MCP_DISCOVERY_TOOLS.every((name) => names.has(name));
+}
+
 export const DEFAULT_IDLE_DEBOUNCE_MS = 5000;
 export const SIKTO_PROXY_SERVER_INFO = {
   name: "sikto-mcp-proxy",
@@ -234,13 +257,6 @@ export function createSiktoProxyServer(
     onFlush: options.onFlush,
   });
 
-  /** Tool names the Hedra MCP server is expected to expose. */
-  const isHedraTool = (toolName: string): boolean =>
-    Object.prototype.hasOwnProperty.call(
-      hedraManifest.mcpToolBindings,
-      toolName,
-    ) || /^hedra[._-]/i.test(toolName);
-
   /** An unbound tool whose own name is a `READ` action in a manifest. */
   const isManifestReadAction = (toolName: string): boolean =>
     manifests.some((manifest) => {
@@ -263,11 +279,11 @@ export function createSiktoProxyServer(
     if (hedraUpstreamDetected) return true;
     try {
       const listed = await upstream.listTools();
-      if (listed.tools.some((tool) => isHedraTool(tool.name))) {
+      if (looksLikeHedraToolList(listed.tools)) {
         hedraUpstreamDetected = true;
       }
     } catch {
-      // Discovery failure leaves the policy on the prefix/binding detection.
+      // Discovery failure leaves the policy on the static manifest/prefix signal.
     }
     return hedraUpstreamDetected;
   };
@@ -325,7 +341,7 @@ export function createSiktoProxyServer(
 
   server.setRequestHandler(ListToolsRequestSchema, async (request) => {
     const upstreamList = await upstream.listTools(request.params);
-    if (upstreamList.tools.some((tool) => isHedraTool(tool.name))) {
+    if (looksLikeHedraToolList(upstreamList.tools)) {
       hedraUpstreamDetected = true;
     }
     const tools = upstreamList.tools.filter(
@@ -371,7 +387,7 @@ export function createSiktoProxyServer(
       }
     }
 
-    if (isHedraTool(toolName)) {
+    if (isHedraPrefixedTool(toolName)) {
       hedraUpstreamDetected = true;
     }
 
@@ -380,7 +396,8 @@ export function createSiktoProxyServer(
       if (resolved.failSafe) {
         if (isManifestReadAction(toolName)) {
           // The manifest marks this unbound tool's action as READ: pass it
-          // through without staging it.
+          // through without staging it. It has no mcpToolBinding/resource
+          // identity, so it is not recorded as a read-set snapshot.
           return (await upstream.callTool({
             name: toolName,
             arguments: rawArgs,

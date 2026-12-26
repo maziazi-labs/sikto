@@ -7,6 +7,19 @@ import {
 
 const tools = [
   {
+    name: "list_models",
+    description: "List Hedra models (confirmed Hedra MCP discovery tool)",
+    inputSchema: { type: "object" },
+  },
+  {
+    name: "get_model",
+    description: "Inspect one Hedra model (confirmed Hedra MCP discovery tool)",
+    inputSchema: {
+      type: "object",
+      properties: { model: { type: "string" } },
+    },
+  },
+  {
     name: "generate_video",
     description: "Generate a paid Hedra video job (manifest-bound WRITE tool)",
     inputSchema: {
@@ -63,6 +76,12 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
   const name = request.params.name;
   const args = request.params.arguments ?? {};
   switch (name) {
+    case "list_models":
+      return text({
+        models: [{ id: "veo-3" }, { id: "gpt-image-2" }],
+      });
+    case "get_model":
+      return text({ id: args.model ?? "veo-3", input_schema: {} });
     case "generate_video":
       return text({ forwarded: true, name, args });
     case "estimate":

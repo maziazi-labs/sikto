@@ -33,9 +33,13 @@ default:
 - **Bound read tools** (`estimate` → `hedra.models.estimate`, `READ`) pass
   through to the upstream.
 - **Unbound tools** pass through only when the tool name itself is a `READ`
-  action in a loaded manifest. Once a Hedra upstream is detected (from its
-  `tools/list` or a Hedra tool call), every other unbound tool is **blocked**
-  with a tool error instead of being staged through the fail-safe default.
+  action in a loaded manifest. Once a Hedra upstream is detected, every other
+  unbound tool is **blocked** with a tool error instead of being staged through
+  the fail-safe default. A Hedra upstream is recognised by a `hedra`-prefixed
+  tool name or by the confirmed Hedra MCP discovery trio (`list_models`,
+  `get_model`, `estimate`); generic names such as `estimate`,
+  `generate_video`, `generate_image`, or `generate_audio` alone do not enable
+  blocking.
 - Call `sikto_request_review` to flush the staged session (`DRAFTING -> OPEN`)
   immediately; otherwise the 5 second idle debounce flushes it.
 
@@ -143,6 +147,20 @@ Hedra sign-in session or Claude Desktop available to complete the OAuth flow.
 
 ## Limits
 
+- **Model discovery tools are blocked:** `list_models` and `get_model` are
+  confirmed Hedra MCP tools but are not bound to canonical actions in the
+  Hedra manifest yet, so they are treated as unbound non-READ tools and blocked
+  once the Hedra upstream is detected. Use a known model id (`veo-3`,
+  `gpt-image-2`, `elevenlabs-v3`) in the meantime, or add READ bindings for
+  them in a follow-up issue.
+- **Unbound manifest READ actions have no read-set snapshot:** they pass
+  through directly to the upstream (e.g. a tool named `hedra.models.estimate`
+  when the manifest marks that action `READ`) and are not recorded in the
+  session's read-set snapshots, because they have no `mcpToolBinding` and no
+  resource identity. Add a manifest binding if the read-set snapshot matters.
+- **Detection override:** when embedding `createSiktoProxyServer` directly, the
+  `blockUnboundTools` option overrides auto-detection (`true` always blocks
+  unbound tools, `false` always falls back to fail-safe staging).
 - The bridge depends on `mcp-remote` and its OAuth flow; a dropped Hedra session
   must be re-authenticated by the bridge.
 - The generate MCP tool names are unverified against the live server; if Hedra
