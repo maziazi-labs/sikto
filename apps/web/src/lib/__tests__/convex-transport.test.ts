@@ -286,6 +286,41 @@ describe("ConvexTransport.getChangeSet", () => {
   });
 });
 
+describe("ConvexTransport.listChangeSets stepCount", () => {
+  it("populates stepCount from the loaded bundle and fetched counts", async () => {
+    const bundle = convexBundle("conv_count_1");
+    const other = convexBundle("conv_count_2").changeSet;
+    const transport = new ConvexTransport(
+      {
+        list: [bundle.changeSet, other],
+        bundle,
+        fetchStepCount: async (id) => (id === "conv_count_2" ? 7 : undefined),
+        invokeMutation: async () => ({}),
+      },
+      { sessionId: "visitor-1", orgId: "demo-org", demoSessionId: "visitor-1" },
+    );
+    const items = await transport.listChangeSets();
+    expect(items.find((i) => i.changeSetId === "conv_count_1")?.stepCount).toBe(
+      bundle.steps.length,
+    );
+    expect(items.find((i) => i.changeSetId === "conv_count_2")?.stepCount).toBe(7);
+  });
+
+  it("uses stepCounts map when no fetcher is wired", async () => {
+    const bundle = convexBundle("conv_count_3");
+    const transport = new ConvexTransport(
+      {
+        list: [bundle.changeSet],
+        bundle: undefined,
+        stepCounts: { conv_count_3: 4 },
+        invokeMutation: async () => ({}),
+      },
+      { sessionId: "visitor-1" },
+    );
+    expect((await transport.listChangeSets())[0]?.stepCount).toBe(4);
+  });
+});
+
 describe("findRelatedPrs", () => {
   const bundle = {
     changeSet: { changeSetId: "cs_parent" },

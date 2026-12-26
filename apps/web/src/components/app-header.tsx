@@ -1,89 +1,79 @@
+import { useEffect, useState } from "react";
 import { Link } from "@tanstack/react-router";
 
 import { useSiktoAuth } from "../lib/auth-client";
-import { useUiMode } from "../lib/mode-context";
-import type { UiMode } from "../lib/mode";
+import { HEDRA_KEY_STORAGE_KEY, readHedraKey } from "../lib/hedra-key";
 
-const MODES: Array<{
-  id: UiMode;
-  label: string;
-  hint: string;
-}> = [
-  { id: "sandbox", label: "Sandbox Mode", hint: "No Login Required" },
-  { id: "workspace", label: "Workspace Mode", hint: "WorkOS AuthKit RBAC" },
-];
+function useHedraModeBadge(): "live" | "simulated" {
+  const [live, setLive] = useState(false);
+  useEffect(() => {
+    const refresh = () => setLive(readHedraKey() !== null);
+    refresh();
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === HEDRA_KEY_STORAGE_KEY) refresh();
+    };
+    const onCustom = () => refresh();
+    window.addEventListener("storage", onStorage);
+    window.addEventListener("sikto-hedra-mode", onCustom);
+    return () => {
+      window.removeEventListener("storage", onStorage);
+      window.removeEventListener("sikto-hedra-mode", onCustom);
+    };
+  }, []);
+  return live ? "live" : "simulated";
+}
 
 export function AppHeader() {
-  const { mode, setMode } = useUiMode();
   const { workosConfigured, loading, user, role, signIn, signOut } =
     useSiktoAuth();
+  const hedraMode = useHedraModeBadge();
 
   return (
-    <header className="border-b border-zinc-200 bg-white">
+    <header className="border-b border-line-hairline bg-surface-canvas">
       <div className="mx-auto flex w-full max-w-6xl flex-wrap items-center justify-between gap-4 px-4 py-3">
         <div className="flex items-center gap-4">
           <Link to="/" className="flex items-baseline gap-2">
-            <span className="text-lg font-semibold tracking-tight text-zinc-900">
+            <span className="text-lg font-semibold tracking-tight text-ink-primary">
               Sikto
             </span>
-            <span className="text-xs text-zinc-500">Business PR Inbox</span>
+            <span className="text-xs text-ink-muted">Business PR Inbox</span>
           </Link>
           <nav aria-label="Primary" className="flex items-center gap-3 text-xs">
-            <Link to="/" className="text-zinc-600 hover:text-zinc-900">
-              Inbox
+            <Link to="/" activeProps={{ className: "text-ink-primary font-semibold" }} className="text-ink-body hover:text-ink-primary">
+              Start
             </Link>
-            <Link to="/audit" className="text-zinc-600 hover:text-zinc-900">
+            <Link to="/review" activeProps={{ className: "text-ink-primary font-semibold" }} className="text-ink-body hover:text-ink-primary">
+              Review
+            </Link>
+            <Link to="/audit" activeProps={{ className: "text-ink-primary font-semibold" }} className="text-ink-body hover:text-ink-primary">
               Audit
             </Link>
-            <Link to="/docs" className="text-zinc-600 hover:text-zinc-900">
+            <Link to="/docs" activeProps={{ className: "text-ink-primary font-semibold" }} className="text-ink-body hover:text-ink-primary">
               Docs
             </Link>
           </nav>
         </div>
 
-        <nav
-          aria-label="Workspace mode switcher"
-          className="flex items-center gap-1 rounded-lg bg-zinc-100 p-1"
-        >
-          {MODES.map((item) => {
-            const active = mode === item.id;
-            return (
-              <button
-                key={item.id}
-                type="button"
-                aria-pressed={active}
-                onClick={() => setMode(item.id)}
-                className={`rounded-md px-3 py-1.5 text-left text-xs transition ${
-                  active
-                    ? "bg-white font-semibold text-zinc-900 shadow-sm"
-                    : "text-zinc-600 hover:text-zinc-900"
-                }`}
-              >
-                <span className="block">{item.label}</span>
-                <span className="block text-[10px] font-normal text-zinc-500">
-                  {item.hint}
-                </span>
-              </button>
-            );
-          })}
-        </nav>
-
         <div className="flex items-center gap-3 text-xs">
-          {!workosConfigured ? (
-            <span
-              title="Set WORKOS_CLIENT_ID, WORKOS_REDIRECT_URI, and WORKOS_COOKIE_PASSWORD to enable Workspace Mode."
-              className="rounded-full bg-amber-100 px-2.5 py-1 font-medium text-amber-800"
-            >
-              Auth fallback · Sandbox only
-            </span>
-          ) : loading ? (
-            <span className="text-zinc-500">Checking session…</span>
+          <span
+            data-hedra-mode={hedraMode}
+            className={
+              hedraMode === "live"
+                ? "rounded-full border border-role-agent/50 px-2.5 py-1 font-medium text-role-agent"
+                : "rounded-full border border-dashed border-line-control px-2.5 py-1 font-medium text-ink-muted"
+            }
+          >
+            {hedraMode === "live" ? "Live (your key)" : "Simulated"}
+          </span>
+
+          {!workosConfigured ? null : loading ? (
+            <span className="text-ink-muted">Checking session…</span>
           ) : user ? (
             <>
-              <span className="text-zinc-700">
+              <span className="text-ink-body">
                 {user.email}
                 {role ? (
-                  <span className="ml-1 rounded bg-zinc-100 px-1.5 py-0.5 font-mono text-[10px] uppercase text-zinc-600">
+                  <span className="ml-1 rounded bg-surface-raised px-1.5 py-0.5 font-mono text-[10px] uppercase text-ink-muted">
                     {role}
                   </span>
                 ) : null}
@@ -91,7 +81,7 @@ export function AppHeader() {
               <button
                 type="button"
                 onClick={() => void signOut()}
-                className="rounded-md border border-zinc-300 px-2.5 py-1 font-medium text-zinc-700 hover:bg-zinc-50"
+                className="rounded-control border border-line-control px-2.5 py-1 font-medium text-ink-primary hover:bg-surface-hover"
               >
                 Sign Out
               </button>
@@ -100,7 +90,7 @@ export function AppHeader() {
             <button
               type="button"
               onClick={() => signIn("/")}
-              className="rounded-md bg-zinc-900 px-2.5 py-1 font-medium text-white hover:bg-zinc-800"
+              className="rounded-control bg-ink-primary px-2.5 py-1 font-medium text-ink-on-slab hover:bg-ink-body"
             >
               Sign In
             </button>
