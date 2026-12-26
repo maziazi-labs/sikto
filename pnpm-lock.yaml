@@ -276,6 +276,12 @@ importers:
 
   packages/ui:
     devDependencies:
+      '@fontsource/ibm-plex-mono':
+        specifier: ^6.0.0
+        version: 6.0.0
+      '@fontsource/ibm-plex-sans':
+        specifier: ^6.0.0
+        version: 6.0.0
       '@tailwindcss/cli':
         specifier: ^4.3.5
         version: 4.3.5
@@ -889,6 +895,12 @@ packages:
     engines: {node: '>=18'}
     cpu: [x64]
     os: [win32]
+
+  '@fontsource/ibm-plex-mono@6.0.0':
+    resolution: {integrity: sha512-tx9ksbWJzCJLroqro+mscU1O82pkhY1EnMmzToY6GPJ+wmVPYiQfgykYzzk/XX59PP0PexpbpDZANHbidMAsQw==}
+
+  '@fontsource/ibm-plex-sans@6.0.0':
+    resolution: {integrity: sha512-L8r1xxGj/CtzvHP8wpyJlubDdzG34PE1cK9gjxedSpHmm1GEqUduYEDMSNCjClqUNqIq3sZil40djT9ZItIB3w==}
 
   '@grpc/grpc-js@1.14.7':
     resolution: {integrity: sha512-W4W/fcBMGRVtG6dW2c7cw2mnpS3hvbBd+oQXjh2iYFTZDk1JJmcNqkM5KSaPubQpamlUUurrlb7G1s9NJeERmQ==}
@@ -4340,6 +4352,10 @@ snapshots:
 
   '@esbuild/win32-x64@0.28.2':
     optional: true
+
+  '@fontsource/ibm-plex-mono@6.0.0': {}
+
+  '@fontsource/ibm-plex-sans@6.0.0': {}
 
   '@grpc/grpc-js@1.14.7':
     dependencies:

@@ -1,7 +1,33 @@
 @import "tailwindcss";
+@import "@fontsource/ibm-plex-sans/latin-400.css";
+@import "@fontsource/ibm-plex-sans/extra-400.css";
+@import "@fontsource/ibm-plex-sans/latin-500.css";
+@import "@fontsource/ibm-plex-sans/extra-500.css";
+@import "@fontsource/ibm-plex-sans/latin-600.css";
+@import "@fontsource/ibm-plex-sans/extra-600.css";
+@import "@fontsource/ibm-plex-mono/latin-400.css";
+@import "@fontsource/ibm-plex-mono/extra-400.css";
+@import "../src/tokens.css";
 
 /* The demo scans the library sources so every utility used by `@sikto/ui` is
    generated in this static SPA bundle. */
 @source "../src/**/*.{ts,tsx}";
 
-@custom-variant dark (&:where(.dark, .dark *));
+@custom-variant dark (&:where(.dark, .dark *, html, html *));
+
+:root {
+  color-scheme: dark;
+}
+
+body {
+  margin: 0;
+  background-color: var(--ds-surface-canvas);
+  color: var(--ds-ink-body);
+  font-family: var(--ds-font-sans);
+  font-size: var(--ds-text-body);
+}
+
+:focus-visible {
+  outline: 2px solid var(--ds-role-agent);
+  outline-offset: 2px;
+}

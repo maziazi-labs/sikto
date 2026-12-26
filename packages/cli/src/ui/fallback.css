@@ -1,6 +1,22 @@
+/* Fallback stylesheet for `sikto demo` when the @sikto/ui build is absent.
+   Dark only, matching design/tokens.json (surface.canvas, ink.body). */
+:root {
+  color-scheme: dark;
+}
+
+html,
+body {
+  background: #121213;
+  color: #c9c7c0;
+  font-family: "IBM Plex Sans", system-ui, sans-serif;
+}
+
 body {
   margin: 0;
-  background: #fafafa;
-  color: #18181b;
-  font-family: ui-sans-serif, system-ui, sans-serif;
+  font-size: 16px;
+}
+
+:focus-visible {
+  outline: 2px solid #5cc8f2;
+  outline-offset: 2px;
 }

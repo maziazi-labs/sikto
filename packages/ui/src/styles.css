@@ -1,10 +1,44 @@
 @import "tailwindcss";
+@import "@fontsource/ibm-plex-sans/latin-400.css";
+@import "@fontsource/ibm-plex-sans/extra-400.css";
+@import "@fontsource/ibm-plex-sans/latin-500.css";
+@import "@fontsource/ibm-plex-sans/extra-500.css";
+@import "@fontsource/ibm-plex-sans/latin-600.css";
+@import "@fontsource/ibm-plex-sans/extra-600.css";
+@import "@fontsource/ibm-plex-mono/latin-400.css";
+@import "@fontsource/ibm-plex-mono/extra-400.css";
+@import "./tokens.css";
 
 /*
  * `@sikto/ui` ships Tailwind classes as plain strings, so consumers can either
  * use the prebuilt stylesheet (`@sikto/ui/styles.css`) or scan the package
  * source with their own Tailwind build (`@source "../../packages/ui/src"`).
  */
-@custom-variant dark (&:where(.dark, .dark *));
+@custom-variant dark (&:where(.dark, .dark *, html, html *));
 
 @source "./**/*.{ts,tsx}";
+
+@layer base {
+  :root {
+    color-scheme: dark;
+  }
+
+  body {
+    background-color: var(--ds-surface-canvas);
+    color: var(--ds-ink-body);
+    font-family: var(--ds-font-sans);
+    font-size: var(--ds-text-body);
+  }
+
+  code,
+  kbd,
+  samp,
+  pre {
+    font-family: var(--ds-font-mono);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--ds-role-agent);
+    outline-offset: 2px;
+  }
+}

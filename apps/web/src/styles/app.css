@@ -1,19 +1,17 @@
 @import "tailwindcss" source("../");
 /* Relative to this file: four levels up is the repository root. */
+@import "../../../../packages/ui/src/styles.css";
 @source "../../../../packages/ui/src";
 
-/* The app is light only: do not let `@sikto/ui` follow the OS dark mode. */
-@custom-variant dark (&:where(.dark, .dark *));
-
+/* The app is dark only: the web root also carries the `dark` class. */
 :root {
-  color-scheme: light;
+  color-scheme: dark;
 }
 
 body {
   margin: 0;
-  font-family:
-    ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI",
-    sans-serif;
-  background-color: #fafafa;
-  color: #18181b;
+  font-family: var(--ds-font-sans);
+  background-color: var(--ds-surface-canvas);
+  color: var(--ds-ink-body);
+  font-size: var(--ds-text-body);
 }

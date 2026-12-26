@@ -1,0 +1,92 @@
+/* Generated from design/tokens.json by scripts/build-tokens.mjs. Do not edit by hand. */
+/* Run `node scripts/build-tokens.mjs` after changing design/tokens.json. */
+@theme static {
+  /* surface */
+  --ds-surface-canvas: #121213;
+  --ds-surface-raised: #1C1C1E;
+  --ds-surface-hover: #29292C;
+  --ds-surface-scrim: #000000B3;
+  /* line */
+  --ds-line-hairline: #323236;
+  --ds-line-control: #77767A;
+  /* ink */
+  --ds-ink-primary: #DEDACF;
+  --ds-ink-body: #C9C7C0;
+  --ds-ink-muted: #A3A29C;
+  --ds-ink-on-slab: #141414;
+  /* role */
+  --ds-role-agent: #5CC8F2;
+  --ds-role-production: #F5B82E;
+  --ds-role-permanent: #FF5A3C;
+  /* font */
+  --ds-font-sans: "IBM Plex Sans", system-ui, sans-serif;
+  --ds-font-mono: "IBM Plex Mono", ui-monospace, monospace;
+  /* text */
+  --ds-text-support: 14px;
+  --ds-text-review: 15px;
+  --ds-text-body: 16px;
+  --ds-text-title: 26px;
+  --ds-text-headline-phone: 32px;
+  --ds-text-headline: 64px;
+  --ds-text-value-phone: 40px;
+  --ds-text-value: 72px;
+  --ds-text-value-hero: 120px;
+  /* radius */
+  --ds-radius-control: 6px;
+  --ds-radius-panel: 10px;
+  /* spacing */
+  --ds-spacing-1: 4px;
+  --ds-spacing-2: 8px;
+  --ds-spacing-3: 12px;
+  --ds-spacing-4: 16px;
+  --ds-spacing-6: 24px;
+  --ds-spacing-8: 32px;
+  --ds-spacing-12: 48px;
+  /* duration */
+  --ds-duration-press: 150ms;
+  --ds-duration-base: 260ms;
+  --ds-duration-slip: 700ms;
+  --ds-duration-hold: 900ms;
+  /* easing */
+  --ds-easing-out: cubic-bezier(0.22, 1, 0.36, 1);
+
+  /* Tailwind v4 namespace aliases */
+  --color-surface-canvas: var(--ds-surface-canvas);
+  --color-surface-raised: var(--ds-surface-raised);
+  --color-surface-hover: var(--ds-surface-hover);
+  --color-surface-scrim: var(--ds-surface-scrim);
+  --color-line-hairline: var(--ds-line-hairline);
+  --color-line-control: var(--ds-line-control);
+  --color-ink-primary: var(--ds-ink-primary);
+  --color-ink-body: var(--ds-ink-body);
+  --color-ink-muted: var(--ds-ink-muted);
+  --color-ink-on-slab: var(--ds-ink-on-slab);
+  --color-role-agent: var(--ds-role-agent);
+  --color-role-production: var(--ds-role-production);
+  --color-role-permanent: var(--ds-role-permanent);
+  --font-sans: var(--ds-font-sans);
+  --font-mono: var(--ds-font-mono);
+  --text-support: var(--ds-text-support);
+  --text-review: var(--ds-text-review);
+  --text-body: var(--ds-text-body);
+  --text-title: var(--ds-text-title);
+  --text-headline-phone: var(--ds-text-headline-phone);
+  --text-headline: var(--ds-text-headline);
+  --text-value-phone: var(--ds-text-value-phone);
+  --text-value: var(--ds-text-value);
+  --text-value-hero: var(--ds-text-value-hero);
+  --radius-control: var(--ds-radius-control);
+  --radius-panel: var(--ds-radius-panel);
+  --spacing-1: var(--ds-spacing-1);
+  --spacing-2: var(--ds-spacing-2);
+  --spacing-3: var(--ds-spacing-3);
+  --spacing-4: var(--ds-spacing-4);
+  --spacing-6: var(--ds-spacing-6);
+  --spacing-8: var(--ds-spacing-8);
+  --spacing-12: var(--ds-spacing-12);
+  --duration-press: var(--ds-duration-press);
+  --duration-base: var(--ds-duration-base);
+  --duration-slip: var(--ds-duration-slip);
+  --duration-hold: var(--ds-duration-hold);
+  --ease-out: var(--ds-easing-out);
+}
