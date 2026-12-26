@@ -24,7 +24,7 @@
     "test": "vitest run",
     "build": "vite build && pnpm run build:types && pnpm run build:css && pnpm run build:demo && pnpm run build:ssr",
     "build:types": "tsc -p tsconfig.build.json",
-    "build:css": "tailwindcss -i src/styles.css -o dist/styles.css --minify",
+    "build:css": "tailwindcss -i src/styles.css -o dist/styles.css --minify && node scripts/inline-fonts.mjs",
     "build:demo": "vite build --config vite.demo.config.ts",
     "build:ssr": "vite build --ssr demo/ssr-entry.tsx --outDir build/ssr",
     "check:purity": "node scripts/check-purity.mjs",
@@ -35,6 +35,8 @@
     "react-dom": "^19.0.0"
   },
   "devDependencies": {
+    "@fontsource/ibm-plex-mono": "^6.0.0",
+    "@fontsource/ibm-plex-sans": "^6.0.0",
     "@tailwindcss/cli": "^4.3.5",
     "@tailwindcss/vite": "^4.3.5",
     "@testing-library/dom": "^10.4.2",
