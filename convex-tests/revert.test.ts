@@ -23,6 +23,7 @@ vi.mock("@sentry/node", () => ({
 }));
 
 const synthesizeRevertPr = handlerOf(recovery.synthesizeRevertPr);
+const reconcileStep = handlerOf(recovery.reconcileStep);
 const toggleOmitStep = handlerOf(changeSets.toggleOmitStep);
 
 const STRIPE_BEFORE = {
@@ -392,8 +393,20 @@ describe("revert across a recovery chain", () => {
     });
     expect(failed.status).toBe("PARTIAL_FAILED");
     const recoveryId = String(failed.recoveryChangeSetId);
-    const recoveryRow = row(ctx, "changeSets", (r) => r._id === recoveryId);
-    const second = await approve(ctx, recoveryId, String(recoveryRow?.planHash));
+    await reconcileStep(ctx, {
+      changeSetId,
+      stepKey: "step_2",
+      action: "RUN_RECONCILE_CHECK",
+      demoSessionId: "visitor-a",
+    });
+    // step_3 was skipped before it ever ran; leave it out of the Recovery PR.
+    const settled = await toggleOmitStep(ctx, {
+      changeSetId: recoveryId,
+      stepKey: "step_3",
+      omitted: true,
+      demoSessionId: "visitor-a",
+    });
+    const second = await approve(ctx, recoveryId, String(settled.planHash));
     const merged = await executeAction(harness.ctx, {
       changeSetId: recoveryId,
       executionRunId: second.lock.executionRunId,

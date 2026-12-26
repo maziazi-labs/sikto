@@ -148,9 +148,16 @@ describe("Recovery PR approval gate", () => {
     );
 
     const child = row(ctx, "changeSets", (r) => r._id === recoveryId);
-    await ctx.db.patch(String(stepRow(ctx, recoveryId, "step_2")?._id), {
-      reconciliationStatus: "CONFIRMED_NOT_APPLIED",
+    const settled = await reconcileStep(ctx, {
+      changeSetId,
+      stepKey: "step_2",
+      action: "RUN_RECONCILE_CHECK",
+      demoSessionId: "visitor-a",
     });
+    expect(settled.outcome).toBe("CHECKED_NOT_APPLIED");
+    expect(stepRow(ctx, recoveryId, "step_2")?.reconciliationStatus).toBe(
+      "CHECKED_NOT_APPLIED",
+    );
     const blocked = approveRecoveryDirect(
       ctx,
       recoveryId,
@@ -158,19 +165,17 @@ describe("Recovery PR approval gate", () => {
     );
     await expect(blocked.run).rejects.toThrow(/step_3.*Settle the step first/i);
 
-    await toggleOmitStep(ctx, {
+    const omitted = await toggleOmitStep(ctx, {
       changeSetId: recoveryId,
       stepKey: "step_3",
       omitted: true,
       demoSessionId: "visitor-a",
     });
-    const updatedChild = row(ctx, "changeSets", (r) => r._id === recoveryId);
     const allowed = approveRecoveryDirect(
       ctx,
       recoveryId,
-      String(updatedChild?.planHash),
+      String(omitted.planHash),
     );
     expect((await allowed.run).status).toBe("COMMITTING");
-    expect(changeSetId).toBeTruthy();
   });
 });
