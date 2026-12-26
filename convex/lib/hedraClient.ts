@@ -204,15 +204,35 @@ async function readJsonSafely(response: Response): Promise<unknown> {
   }
 }
 
+/**
+ * Parse a `Retry-After` header: either delay-seconds or an HTTP-date
+ * (RFC 9110). Returns whole seconds from `nowMs`, or `undefined` when the
+ * header is absent or malformed.
+ */
+export function parseRetryAfterHeader(
+  value: string | null | undefined,
+  nowMs: number = Date.now(),
+): number | undefined {
+  if (typeof value !== "string") return undefined;
+  const trimmed = value.trim();
+  if (trimmed.length === 0) return undefined;
+  const seconds = Number(trimmed);
+  if (Number.isFinite(seconds) && seconds >= 0) return Math.ceil(seconds);
+  const dateMs = Date.parse(trimmed);
+  if (Number.isNaN(dateMs)) return undefined;
+  return Math.max(0, Math.ceil((dateMs - nowMs) / 1000));
+}
+
 function readRetryAfterSeconds(
   response: Response,
   envelope: Record<string, unknown>,
+  nowMs: number = Date.now(),
 ): number | undefined {
-  const header = response.headers?.get("retry-after");
-  if (header !== null && header !== undefined) {
-    const parsed = Number(header);
-    if (Number.isFinite(parsed) && parsed >= 0) return parsed;
-  }
+  const fromHeader = parseRetryAfterHeader(
+    response.headers?.get("retry-after"),
+    nowMs,
+  );
+  if (fromHeader !== undefined) return fromHeader;
   if (
     typeof envelope.retry_after === "number" &&
     Number.isFinite(envelope.retry_after) &&
@@ -299,13 +319,12 @@ export function createHedraClient(options: HedraClientOptions): HedraClient {
         headers,
         body: body === undefined ? undefined : JSON.stringify(body),
       });
-    } catch (error) {
+    } catch {
       return {
         ok: false,
         error: "network_error",
         status: null,
-        message:
-          error instanceof Error ? error.message : "Hedra request failed.",
+        message: "Hedra request failed before a response was received.",
       };
     }
 

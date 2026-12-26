@@ -4,6 +4,7 @@ import {
   createHedraClient,
   HEDRA_API_BASE_URL,
   mapHedraStatusToError,
+  parseRetryAfterHeader,
 } from "../convex/lib/hedraClient.js";
 
 const API_KEY = "key_id:secret_value";
@@ -302,9 +303,9 @@ describe("hedraClient guards", () => {
     expect(called).toBe(false);
   });
 
-  it("maps a thrown fetch to network_error", async () => {
+  it("maps a thrown fetch to network_error with a fixed message", async () => {
     const fetchImpl = (async () => {
-      throw new Error("socket hang up");
+      throw new Error(`socket hang up while sending ${API_KEY}`);
     }) as unknown as typeof fetch;
     const client = createHedraClient({ apiKey: API_KEY, fetch: fetchImpl });
 
@@ -313,8 +314,21 @@ describe("hedraClient guards", () => {
     expect(result).toMatchObject({
       ok: false,
       error: "network_error",
-      message: "socket hang up",
+      message: "Hedra request failed before a response was received.",
     });
+    expect(JSON.stringify(result)).not.toContain(API_KEY);
+  });
+
+  it("parses Retry-After as delay-seconds or an HTTP-date", () => {
+    const now = Date.UTC(2026, 11, 26, 12, 0, 0);
+    expect(parseRetryAfterHeader("12", now)).toBe(12);
+    expect(parseRetryAfterHeader(" 0 ", now)).toBe(0);
+    expect(parseRetryAfterHeader("Sat, 26 Dec 2026 12:00:30 GMT", now)).toBe(
+      30,
+    );
+    expect(parseRetryAfterHeader("Sat, 26 Dec 2026 11:59:30 GMT", now)).toBe(0);
+    expect(parseRetryAfterHeader("not-a-date", now)).toBeUndefined();
+    expect(parseRetryAfterHeader(null, now)).toBeUndefined();
   });
 
   it("maps 200 with an unexpected body to invalid_response", async () => {
