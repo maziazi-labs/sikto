@@ -39,6 +39,29 @@ export default defineSchema({
     policyConfigJson: v.optional(v.string()),
   }).index("by_workosOrgId", ["workosOrgId"]),
 
+  /**
+   * Simulated live SaaS records of one visitor's Sandbox Mode production tab.
+   * `fieldsJson` holds flat `field.path -> value` pairs; `baselineJson` keeps
+   * the values captured by the agent's read snapshots so CAS can report a
+   * 3-way conflict for any production edit.
+   */
+  sandboxProduction: defineTable({
+    demoSessionId: v.string(),
+    connector: v.string(),
+    resourceType: v.string(),
+    resourceId: v.string(),
+    fieldsJson: v.string(),
+    baselineJson: v.string(),
+    updatedAt: v.number(),
+  })
+    .index("by_session", ["demoSessionId"])
+    .index("by_session_resource", [
+      "demoSessionId",
+      "connector",
+      "resourceType",
+      "resourceId",
+    ]),
+
   changeSets: defineTable({
     orgId: v.string(),
     kind: v.union(v.literal("NORMAL"), v.literal("REVERT"), v.literal("RECOVERY")),

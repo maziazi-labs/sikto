@@ -43,6 +43,7 @@ interface ExecutionBundle {
   steps: Doc<"changeSetSteps">[];
   snapshots: Doc<"readSetSnapshots">[];
   approval: Doc<"approvalEvents"> | null;
+  productionRecords?: Doc<"sandboxProduction">[];
 }
 
 const getBundleRef = makeFunctionReference<
@@ -241,6 +242,7 @@ export const execute = internalAction({
       snapshots,
       steps,
       simulatedDrift: changeSet.simulatedDrift === true,
+      productionRecords: bundle.productionRecords,
     });
     if (preflight.drifted) {
       await ctx.runMutation(markConflictRef, {

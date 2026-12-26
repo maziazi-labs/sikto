@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AuditRouteImport } from './routes/audit'
 import { Route as DocsRouteImport } from './routes/docs'
+import { Route as ProductionSessionIdRouteImport } from './routes/production.$sessionId'
 import { Route as ApiAuthCallbackRouteImport } from './routes/api/auth/callback'
 import { Route as ApiAuthSignInRouteImport } from './routes/api/auth/sign-in'
 import { Route as ApiAuthSignOutRouteImport } from './routes/api/auth/sign-out'
@@ -29,6 +30,11 @@ const AuditRoute = AuditRouteImport.update({
 const DocsRoute = DocsRouteImport.update({
   id: '/docs',
   path: '/docs',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ProductionSessionIdRoute = ProductionSessionIdRouteImport.update({
+  id: '/production/$sessionId',
+  path: '/production/$sessionId',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiAuthCallbackRoute = ApiAuthCallbackRouteImport.update({
@@ -51,6 +57,7 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/audit': typeof AuditRoute
   '/docs': typeof DocsRoute
+  '/production/$sessionId': typeof ProductionSessionIdRoute
   '/api/auth/callback': typeof ApiAuthCallbackRoute
   '/api/auth/sign-in': typeof ApiAuthSignInRoute
   '/api/auth/sign-out': typeof ApiAuthSignOutRoute
@@ -59,6 +66,7 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/audit': typeof AuditRoute
   '/docs': typeof DocsRoute
+  '/production/$sessionId': typeof ProductionSessionIdRoute
   '/api/auth/callback': typeof ApiAuthCallbackRoute
   '/api/auth/sign-in': typeof ApiAuthSignInRoute
   '/api/auth/sign-out': typeof ApiAuthSignOutRoute
@@ -68,6 +76,7 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/audit': typeof AuditRoute
   '/docs': typeof DocsRoute
+  '/production/$sessionId': typeof ProductionSessionIdRoute
   '/api/auth/callback': typeof ApiAuthCallbackRoute
   '/api/auth/sign-in': typeof ApiAuthSignInRoute
   '/api/auth/sign-out': typeof ApiAuthSignOutRoute
@@ -78,6 +87,7 @@ export interface FileRouteTypes {
     | '/'
     | '/audit'
     | '/docs'
+    | '/production/$sessionId'
     | '/api/auth/callback'
     | '/api/auth/sign-in'
     | '/api/auth/sign-out'
@@ -86,6 +96,7 @@ export interface FileRouteTypes {
     | '/'
     | '/audit'
     | '/docs'
+    | '/production/$sessionId'
     | '/api/auth/callback'
     | '/api/auth/sign-in'
     | '/api/auth/sign-out'
@@ -94,6 +105,7 @@ export interface FileRouteTypes {
     | '/'
     | '/audit'
     | '/docs'
+    | '/production/$sessionId'
     | '/api/auth/callback'
     | '/api/auth/sign-in'
     | '/api/auth/sign-out'
@@ -103,6 +115,7 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AuditRoute: typeof AuditRoute
   DocsRoute: typeof DocsRoute
+  ProductionSessionIdRoute: typeof ProductionSessionIdRoute
   ApiAuthCallbackRoute: typeof ApiAuthCallbackRoute
   ApiAuthSignInRoute: typeof ApiAuthSignInRoute
   ApiAuthSignOutRoute: typeof ApiAuthSignOutRoute
@@ -129,6 +142,13 @@ declare module '@tanstack/react-router' {
       path: '/docs'
       fullPath: '/docs'
       preLoaderRoute: typeof DocsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/production/$sessionId': {
+      id: '/production/$sessionId'
+      path: '/production/$sessionId'
+      fullPath: '/production/$sessionId'
+      preLoaderRoute: typeof ProductionSessionIdRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/auth/callback': {
@@ -159,6 +179,7 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AuditRoute: AuditRoute,
   DocsRoute: DocsRoute,
+  ProductionSessionIdRoute: ProductionSessionIdRoute,
   ApiAuthCallbackRoute: ApiAuthCallbackRoute,
   ApiAuthSignInRoute: ApiAuthSignInRoute,
   ApiAuthSignOutRoute: ApiAuthSignOutRoute,

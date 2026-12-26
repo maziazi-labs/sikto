@@ -34,6 +34,7 @@ import { computeChangeSetPlan } from "./lib/changeSetOps";
 import {
   STUCK_COMMIT_WATCHDOG_MS,
   approvalPayloadFromRecord,
+  checkCasPreflight,
   readSigningKey,
   toPlanStepRecords,
   toPreconditionRecords,
@@ -171,6 +172,39 @@ export const approveAndLock = mutation({
       throw new Error("Change set has no active steps to commit.");
     }
 
+    // CAS pre-flight against the visitor's live production tab before locking.
+    // Drift aborts to CONFLICT with no approval signature and no dispatch.
+    const productionRecords = await ctx.db
+      .query("sandboxProduction")
+      .withIndex("by_session", (q) =>
+        q.eq("demoSessionId", actor.demoSessionId ?? changeSet.sessionId),
+      )
+      .collect();
+    const preflight = checkCasPreflight({
+      snapshots,
+      steps,
+      productionRecords,
+    });
+    if (preflight.drifted) {
+      await ctx.db.patch(changeSet._id, {
+        status: "CONFLICT",
+        conflictJson: preflight.conflictJson,
+        executionRunId: undefined,
+        executionError: undefined,
+      });
+      await recordAuditEvent(ctx, {
+        orgId: changeSet.orgId,
+        changeSetId: changeSet._id,
+        eventType: "CONFLICT",
+        payload: { conflictHash: computePayloadHash(preflight.conflictJson) },
+      });
+      return {
+        changeSetId: changeSet._id,
+        status: "CONFLICT" as const,
+        conflictJson: preflight.conflictJson,
+      };
+    }
+
     // Recompute the canonical plan hash so a stale stored hash cannot lock.
     const plan = computeChangeSetPlan({
       orgId: changeSet.orgId,
@@ -269,7 +303,7 @@ export const getExecutionBundle = internalQuery({
     const changeSet = await ctx.db.get(args.changeSetId);
     if (!changeSet) return null;
 
-    const [steps, snapshots, approvals] = await Promise.all([
+    const [steps, snapshots, approvals, productionRecords] = await Promise.all([
       ctx.db
         .query("changeSetSteps")
         .withIndex("by_changeSet_order", (q) =>
@@ -288,13 +322,19 @@ export const getExecutionBundle = internalQuery({
           q.eq("changeSetId", args.changeSetId),
         )
         .collect(),
+      ctx.db
+        .query("sandboxProduction")
+        .withIndex("by_session", (q) =>
+          q.eq("demoSessionId", changeSet.sessionId),
+        )
+        .collect(),
     ]);
     const approval =
       approvals
         .filter((event) => event.decision === "APPROVE")
         .sort((a, b) => b.issuedAt - a.issuedAt)[0] ?? null;
 
-    return { changeSet, steps, snapshots, approval };
+    return { changeSet, steps, snapshots, approval, productionRecords };
   },
 });
 
