@@ -51,6 +51,14 @@ export interface DagStep {
   symbolicHandle?: string;
   /** Production resource id once the step has been dispatched. */
   productionResourceId?: string;
+  /** Hedra job id once the step submitted a generation. */
+  hedraJobId?: string;
+  /** Last observed Hedra job status (`IN_QUEUE`, `COMPLETED`, `FAILED`, ...). */
+  hedraJobStatus?: string;
+  /** Output URL of the generated asset (image/video/audio). */
+  outputUrl?: string;
+  /** MIME type of the output, used to choose the preview kind. */
+  outputContentType?: string;
   dependsOnStepKeys: string[];
   errorSummary?: string;
   sentryEventId?: string;

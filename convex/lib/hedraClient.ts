@@ -131,6 +131,125 @@ export interface HedraClient {
   getJob(jobId: string): Promise<HedraClientResult<HedraJobResult>>;
 }
 
+export type HedraMediaKind = "video" | "image" | "audio";
+
+/** Media kind of a Hedra generation action (`hedra.video.generate`, ...). */
+export function hedraMediaKindForAction(
+  action: string,
+): HedraMediaKind | undefined {
+  const normalized = action.trim().toLowerCase();
+  if (normalized === "hedra.video.generate" || normalized.includes("video")) {
+    return "video";
+  }
+  if (normalized === "hedra.image.generate" || normalized.includes("image")) {
+    return "image";
+  }
+  if (normalized === "hedra.audio.generate" || normalized.includes("audio")) {
+    return "audio";
+  }
+  return undefined;
+}
+
+/** MIME type of the asset a Hedra generation action produces. */
+export function hedraContentTypeForAction(action: string): string | undefined {
+  switch (hedraMediaKindForAction(action)) {
+    case "video":
+      return "video/mp4";
+    case "image":
+      return "image/png";
+    case "audio":
+      return "audio/mpeg";
+    default:
+      return undefined;
+  }
+}
+
+function hedraFileExtensionForAction(action: string): string {
+  switch (hedraMediaKindForAction(action)) {
+    case "video":
+      return "mp4";
+    case "image":
+      return "png";
+    case "audio":
+      return "mp3";
+    default:
+      return "bin";
+  }
+}
+
+export interface SimulatedHedraDispatchInput {
+  readonly stepKey: string;
+  readonly action: string;
+  readonly idempotencyKey: string;
+  readonly resolvedArgs: unknown;
+  /** Deterministic id produced by `simulateStepDispatch` for the same key. */
+  readonly productionResourceId: string;
+}
+
+export interface SimulatedHedraDispatch {
+  readonly hedraJobId: string;
+  readonly hedraJobStatus: string;
+  readonly outputUrl: string;
+  readonly outputContentType: string;
+  readonly productionOutputJson: string;
+}
+
+/**
+ * Sandbox dispatch of a Hedra step: no network call is made. The placeholder
+ * output mirrors the live job envelope (`job_id`, `status`, `outputs[].url`)
+ * so the DAG view can render the same preview for simulated and live runs.
+ */
+export function simulateHedraStepDispatch(
+  input: SimulatedHedraDispatchInput,
+): SimulatedHedraDispatch {
+  const suffix =
+    input.productionResourceId.split("_").pop() ??
+    Math.abs(
+      Array.from(input.idempotencyKey).reduce(
+        (hash, char) => (hash * 31 + char.charCodeAt(0)) | 0,
+        0,
+      ),
+    ).toString(16);
+  const extension = hedraFileExtensionForAction(input.action);
+  const outputContentType =
+    hedraContentTypeForAction(input.action) ?? "application/octet-stream";
+  const hedraJobId = `hedra_sim_${suffix}`;
+  const hedraJobStatus = "COMPLETED";
+  const outputUrl = `https://simulated.hedra.invalid/outputs/${encodeURIComponent(
+    input.stepKey,
+  )}-${suffix}.${extension}`;
+  const outputs = [
+    {
+      status: "COMPLETED",
+      asset_id: `asset_sim_${suffix}`,
+      url: outputUrl,
+      content_type: outputContentType,
+    },
+  ];
+  return {
+    hedraJobId,
+    hedraJobStatus,
+    outputUrl,
+    outputContentType,
+    productionOutputJson: JSON.stringify({
+      ok: true,
+      simulated: true,
+      placeholder: true,
+      connector: "hedra",
+      action: input.action,
+      stepKey: input.stepKey,
+      idempotencyKey: input.idempotencyKey,
+      productionResourceId: input.productionResourceId,
+      job_id: hedraJobId,
+      jobId: hedraJobId,
+      status: hedraJobStatus,
+      outputUrl,
+      outputs,
+      resolvedArgs: input.resolvedArgs,
+    }),
+  };
+}
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }

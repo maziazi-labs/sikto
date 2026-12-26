@@ -3,9 +3,9 @@
  *
  * - A failed or ambiguous commit produces a child `RECOVERY` change set that
  *   inherits the live bindings of the steps that already succeeded and carries
- *   only the failed/ambiguous steps. Steps that depend on a failed step (e.g.
- *   the outbox email `step_4`) are never copied, so the recovery path cannot
- *   double-send an email.
+ *   only the unsent steps: the failed/ambiguous step plus any skipped dependent
+ *   that was never dispatched (e.g. downstream Hedra generations). The outbox
+ *   email is never copied, so the recovery path cannot double-send an email.
  * - `reconcileStep` lets an operator resolve an `AMBIGUOUS`/`FAILED` step.
  * - `synthesizeRevertPr` stages a `REVERT` change set that compensates the
  *   Tier 1 steps that already succeeded. It still needs a normal `planHash`
@@ -331,11 +331,20 @@ export async function createRecoveryPr(
       if (memberStep.status === "SUCCEEDED") resolvedElsewhere.add(memberStep.stepKey);
     }
   }
+  // Failed/ambiguous steps are always recoverable. A SKIPPED dependent was
+  // never dispatched either, so a recoverable step can include it (e.g. the
+  // Hedra audio step after a failed video step). The email outbox stays
+  // excluded so the recovery path can never double-send an email.
   const selected = steps.filter(
     (step) =>
       !step.omitted &&
       !resolvedElsewhere.has(step.stepKey) &&
-      (step.status === "FAILED" || step.status === "AMBIGUOUS"),
+      (step.status === "FAILED" ||
+        step.status === "AMBIGUOUS" ||
+        (step.status === "SKIPPED" &&
+          step.dispatchedAt === undefined &&
+          step.productionResourceId === undefined &&
+          step.connector !== "email")),
   );
   if (selected.length === 0) {
     return {

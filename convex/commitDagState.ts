@@ -131,6 +131,13 @@ export const approveAndLock = mutation({
     expectedPlanHash: v.string(),
     channel: v.optional(approvalChannelValidator),
     demoSessionId: v.optional(v.string()),
+    /**
+     * When true the caller drives execution itself: Hedra live mode calls
+     * `hedra:executeApproved` with the visitor's key right after this lock.
+     * Only the watchdog is scheduled, so the simulated executor cannot race
+     * the live Hedra submit.
+     */
+    deferExecution: v.optional(v.boolean()),
   },
   handler: async (ctx, args) => {
     const changeSet = await ctx.db.get(args.changeSetId);
@@ -276,10 +283,12 @@ export const approveAndLock = mutation({
       },
     });
 
-    await ctx.scheduler.runAfter(0, executeRef, {
-      changeSetId: changeSet._id,
-      executionRunId,
-    });
+    if (args.deferExecution !== true) {
+      await ctx.scheduler.runAfter(0, executeRef, {
+        changeSetId: changeSet._id,
+        executionRunId,
+      });
+    }
     await ctx.scheduler.runAfter(STUCK_COMMIT_WATCHDOG_MS, reapStuckRef, {
       changeSetId: changeSet._id,
       executionRunId,
@@ -343,14 +352,21 @@ export const markStepDispatching = internalMutation({
     changeSetId: v.id("changeSets"),
     executionRunId: v.string(),
     stepKey: v.string(),
+    hedraJobId: v.optional(v.string()),
+    hedraJobStatus: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
     await loadLockedChangeSet(ctx, args.changeSetId, args.executionRunId);
     const step = await loadStepByKey(ctx, args.changeSetId, args.stepKey);
-    await ctx.db.patch(step._id, {
+    const patch: Partial<Doc<"changeSetSteps">> = {
       status: "DISPATCHING",
-      dispatchedAt: Date.now(),
-    });
+      dispatchedAt: step.dispatchedAt ?? Date.now(),
+    };
+    if (args.hedraJobId !== undefined) patch.hedraJobId = args.hedraJobId;
+    if (args.hedraJobStatus !== undefined) {
+      patch.hedraJobStatus = args.hedraJobStatus;
+    }
+    await ctx.db.patch(step._id, patch);
     return { ok: true as const };
   },
 });
@@ -363,6 +379,10 @@ export const markStepSucceeded = internalMutation({
     idempotencyKey: v.string(),
     productionResourceId: v.string(),
     productionOutputJson: v.string(),
+    hedraJobId: v.optional(v.string()),
+    hedraJobStatus: v.optional(v.string()),
+    outputUrl: v.optional(v.string()),
+    outputContentType: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
     const changeSet = await loadLockedChangeSet(
@@ -371,7 +391,7 @@ export const markStepSucceeded = internalMutation({
       args.executionRunId,
     );
     const step = await loadStepByKey(ctx, args.changeSetId, args.stepKey);
-    await ctx.db.patch(step._id, {
+    const patch: Partial<Doc<"changeSetSteps">> = {
       status: "SUCCEEDED",
       idempotencyKey: args.idempotencyKey,
       productionResourceId: args.productionResourceId,
@@ -379,7 +399,16 @@ export const markStepSucceeded = internalMutation({
       errorSummary: undefined,
       sentryEventId: undefined,
       reconciliationStatus: undefined,
-    });
+    };
+    if (args.hedraJobId !== undefined) patch.hedraJobId = args.hedraJobId;
+    if (args.hedraJobStatus !== undefined) {
+      patch.hedraJobStatus = args.hedraJobStatus;
+    }
+    if (args.outputUrl !== undefined) patch.outputUrl = args.outputUrl;
+    if (args.outputContentType !== undefined) {
+      patch.outputContentType = args.outputContentType;
+    }
+    await ctx.db.patch(step._id, patch);
     await recordAuditEvent(ctx, {
       orgId: changeSet.orgId,
       changeSetId: changeSet._id,
@@ -389,6 +418,7 @@ export const markStepSucceeded = internalMutation({
         executionRunId: args.executionRunId,
         idempotencyKey: args.idempotencyKey,
         productionResourceId: args.productionResourceId,
+        hedraJobId: args.hedraJobId ?? null,
       },
     });
     return { ok: true as const };
@@ -402,6 +432,8 @@ export const markStepFailed = internalMutation({
     stepKey: v.string(),
     errorSummary: v.string(),
     sentryEventId: v.optional(v.string()),
+    hedraJobId: v.optional(v.string()),
+    hedraJobStatus: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
     const changeSet = await loadLockedChangeSet(
@@ -418,6 +450,10 @@ export const markStepFailed = internalMutation({
     if (args.sentryEventId !== undefined) {
       patch.sentryEventId = args.sentryEventId;
     }
+    if (args.hedraJobId !== undefined) patch.hedraJobId = args.hedraJobId;
+    if (args.hedraJobStatus !== undefined) {
+      patch.hedraJobStatus = args.hedraJobStatus;
+    }
     await ctx.db.patch(step._id, patch);
     // The error text may quote customer data, so only its hash is chained.
     await recordAuditEvent(ctx, {
@@ -430,6 +466,7 @@ export const markStepFailed = internalMutation({
         executionRunId: args.executionRunId,
         errorHash: computePayloadHash(args.errorSummary),
         sentryEventId: args.sentryEventId ?? null,
+        hedraJobId: args.hedraJobId ?? null,
       },
     });
     return { ok: true as const };
