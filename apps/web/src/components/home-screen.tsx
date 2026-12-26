@@ -1,4 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
+import { useQuery } from "convex/react";
+import { makeFunctionReference } from "convex/server";
 
 import {
   CommitDagLiveView,
@@ -211,6 +213,10 @@ export function HomeScreen({ transport, data, actions }: HomeScreenProps) {
         >
           {message}
         </p>
+      ) : null}
+
+      {productionUrl && import.meta.env.VITE_CONVEX_URL ? (
+        <ProductionDriftBanner demoSessionId={demoSessionId} />
       ) : null}
 
       <section className="grid gap-3 rounded-xl border border-zinc-200 bg-white p-4 shadow-sm sm:grid-cols-2">
@@ -810,6 +816,37 @@ function qrSvg(url: string): { svg: string; size: number } | null {
     svg: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${quiet} ${quiet}" shape-rendering="crispEdges"><rect width="${quiet}" height="${quiet}" fill="#fff"/><path d="${path}" fill="#000"/></svg>`,
     size: quiet,
   };
+}
+
+const productionForSessionRef = makeFunctionReference<
+  "query",
+  { demoSessionId: string },
+  Array<{
+    fields: Record<string, unknown>;
+    baseline: Record<string, unknown>;
+  }>
+>("sandboxProduction:getForSession");
+
+function ProductionDriftBanner({ demoSessionId }: { demoSessionId: string }) {
+  const records = useQuery(productionForSessionRef, { demoSessionId });
+  const driftedFields = (records ?? []).flatMap((record) =>
+    Object.entries(record.baseline)
+      .filter(
+        ([field, value]) =>
+          JSON.stringify(value) !== JSON.stringify(record.fields[field]),
+      )
+      .map(([field]) => field),
+  );
+  if (driftedFields.length === 0) return null;
+  return (
+    <p
+      role="alert"
+      className="rounded-lg border border-red-300 bg-red-50 px-4 py-2 text-xs text-red-800"
+    >
+      Production drift detected ({driftedFields.join(", ")}) — merge will block
+      with a 3-way CAS conflict.
+    </p>
+  );
 }
 
 function ProductionQr({ url }: { url: string }) {
