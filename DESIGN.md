@@ -31,10 +31,11 @@ Colour appears as solid slabs or plain coloured text, always with a word. Simula
 - **Guide**: a four-step strip above the title that a visitor can hide.
 - **Demo controls** and the **pull request list**: small panels, closed by default. The Hedra key sits in Demo controls. The failure switch names the step it breaks in the open pull request.
 - **Hedra campaign**: a normal pull request with three separate paid jobs. The slabs show the simulated wallet and the cost of the whole plan. Every price says that it is simulated, or that Hedra quoted it.
-- **Conflict**: a dialog below the header with the three slabs and one choice under each.
+- **Conflict**: a dialog below the header with the three slabs and one choice under each. Force apply is off in this demo and says why.
+- **Sign in** `/sign-in`, `/account`: optional, with WorkOS. The header shows the person's name, the merge box says who approves, and Audit says who approved. Every sign-in page has a way on without an account.
 - **Production** `/production/$sessionId`: a `role.production` column. The visitor is now the other person. It shows the record of the open pull request: the charge, or the Hedra wallet.
 - **Audit** `/audit`: three lanes, Agent, Reviewer and Sikto, in time order.
-- **Docs** `/docs`: commands run from a clone until the npm package is published. Workspace sign-in, page not found and the polish of the billing recovery come after the submission.
+- **Docs** `/docs`: commands run from a clone until the npm package is published, and one line for each service that runs behind the demo. List a service only when it is live. Page not found and the polish of the billing recovery come after the submission.
 
 Components:
 

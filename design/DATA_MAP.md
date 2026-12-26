@@ -1,6 +1,6 @@
 # Where every screen gets its data
 
-This maps the design to the code on `main` (f77f388), so a mockup value can be replaced by live data. The values in the design were recorded by running the real Convex functions for both cases, on 26 Dec 2026. The Hedra case was opened with `runHedraAgent` without a key. The wallet conflict is the only part that no function returns yet (#82).
+This maps the design to the code on `main` (ac74872), so a mockup value can be replaced by live data. The values in the design were recorded by running the real Convex functions for both cases, on 26 Dec 2026. The Hedra case was opened with `runHedraAgent` without a key. The wallet conflict was recorded again after #82: $20.00, $1.50 and $3.32, as drawn. The billing steps are those of `sandbox:seedScenario`; F8 lists what differs when Mastra opens the case.
 
 - **Live:** a field that exists today.
 - **Rule:** worked out from live fields in the web app. No backend change.
@@ -15,13 +15,13 @@ This maps the design to the code on `main` (f77f388), so a mockup value can be r
 - **Audit** on `/audit`. Issue: #78. Data: `auditEntries` and `approvals` in the bundle.
 - **Docs, phone menu** on `/docs`. Issue: #78, #75. Data: none.
 - **Recovery** on `/review`. Issue: #76. Hedra belongs to the submission, the polish of the billing one comes after. Data: a pull request with kind `RECOVERY`.
-- **Workspace** on `/review`. Issue: none yet, after the submission. Data: the same list with a real `orgId`.
+- **Sign in, your account** on `/sign-in` and `/account`. Issue: #92, then #85 turns it on. Data: the WorkOS session.
 
 ## Pull request header and list
 
 - **Title:** `title`. For `RECOVERY`: "Recovery: " and the title of `parentChangeSetId`. (Live and rule)
 - **#1, #2, #3:** Position in the session list, oldest `createdAt` first. (Rule)
-- **Who wants to merge:** `agentId`. For `REVERT` and `RECOVERY`: "sikto". (Live and rule)
+- **Who wants to merge:** `agentId`. The billing case shows `billing-ops-agent`, the id of the Mastra agent (#93). For `REVERT` and `RECOVERY`: "sikto". (Live and rule)
 - **production:** `targetEnvironment`. `sandbox` reads "production" next to the Simulated badge. (Rule)
 - **Plan v1:** `revision`. Each edit, leave out or put back adds one. (Live)
 - **4 steps:** Steps with `omitted` false. The list needs `stepCount`. (Missing in the list, F2)
@@ -47,16 +47,17 @@ This maps the design to the code on `main` (f77f388), so a mockup value can be r
 - **The agent wants:** `after`. (Live)
 - **Conflict:** `conflictJson.entries`: `snapshotValue`, `productionValue`, `plannedValue`. The money field gets the slabs, other fields one line each. (Live, F6)
 
-- **Hedra wallet:** `wallet.balanceUsd`, which the Hedra manifest already watches. The simulated record and the read snapshot do not exist yet. (Missing, #82)
+- **Hedra wallet:** `wallet.balanceUsd`, record `hedra / wallet / hedra_wallet` in `sandboxProduction`, $20.00 at the start. `runHedraAgent` without a key saves the read snapshot. (Live)
 
 ## What each button calls
 
 - **Open the Hedra campaign:** `runHedraAgent`, which works without a key (F1). It stages three steps that do not wait for each other.
-- **Open the billing incident:** `sandbox:seedScenario` with `double-billing`.
+- **Open the billing incident:** `runBillingAgent` with `stageWithMastra`. If it fails or is rate limited: `sandbox:seedScenario` with `double-billing`. (Missing, #93)
 - **Save step:** `changeSets:editStepInline`. Fields come from `EMAIL_EDITABLE_FIELDS` and `HEDRA_EDITABLE_FIELDS` in `@sikto/registry`.
 - **Leave out, Put it back:** `changeSets:toggleOmitStep` for each step (F4).
 - **Hold to approve, Approve:** `commitDagState:approveAndLock`. It returns `CONFLICT` when production changed.
 - **Leave it out, Run the agent again (conflict):** `changeSets:resolveConflict` with `DROP_STEP` or `RERUN_AGENT`.
+- **Force apply:** Nothing. `resolveConflict` refuses it for everyone, admins too, so the button is off and the page says why.
 - **Undo steps 1, 2:** `recovery:synthesizeRevertPr`.
 - **Check with Stripe, Check with Hedra:** `recovery:reconcileStep` on the first pull request, `RUN_RECONCILE_CHECK`.
 - **It went through, It was made:** The same, `CONFIRM_ALREADY_APPLIED`. The recovery closes.
@@ -68,6 +69,14 @@ This maps the design to the code on `main` (f77f388), so a mockup value can be r
 - **Hedra price:** With a key: `hedra:estimate`. Without: `HEDRA_FIXTURE_PRICE_SOURCE` in the registry.
 - **Cost of a step, cost of the plan:** Worked out in the web app from `argsJson` and the price source. The plan is the sum of the steps that are not left out. (Rule)
 - **Hedra with a key:** `approveAndLock` with `deferExecution`, then `hedra:executeApproved`. The result is `outputUrl`.
+
+## Who approves
+
+- **Sign in, or a name, in the header:** The WorkOS session (`useSiktoAuth`). Hidden when WorkOS is not configured. The name never goes to Convex.
+- **You approve as a visitor, You approve as {name}:** `useConvexAuth().isAuthenticated`, then the name from the session. (Rule)
+- **Approved by, in Audit:** `approvals[].actorId`. Today it is always `sandbox:<session>`, because sandbox mode ignores the identity. (Missing, #92)
+- **Role:** `approvals[].actorRole`: `approver` or `admin` for a signed-in person. (Missing, #92)
+- **Continue with WorkOS:** `/api/auth/sign-in` with `returnPathname`, so the person comes back to the page they left. The page after it belongs to WorkOS and is only a stand-in here.
 
 ## Audit
 
@@ -96,16 +105,19 @@ A step that was left out has no entry when the merge runs. A record that fails c
 - **F5** (#76) A merge does not change `sandboxProduction`. After the merge, use the step result, not that table.
 - **F6** (#77) When only the status changed, Convex also returns the amount with "(hash mismatch)" as its value. Hide that row.
 - **F7** (#78) `/audit` reads demo data stored in the browser. Read the bundle instead.
+- **F8** (#93) The plan that Mastra stages is not the seeded one: steps 2 and 3 do not wait for step 1, and the email carries `refund_reference` instead of `{{step_3.id}}`. Read both from the data. Pass the title of the seeded case to the run.
 
 **In Convex**
 
-- **Wallet** (#82) Add a simulated wallet record and save a read snapshot when the Hedra pull request opens. The planned value in the conflict is the cost of the plan. After one job is left out, the others can run. With a key, the simulated wallet is not used.
+- **Wallet** (#82, done) The planned value in the conflict is the cost of the plan. After one job is left out, the others can run. With a key, the simulated wallet is not used.
+- **Identity** (#92) In sandbox mode, store the WorkOS user id of a signed-in person on the approval.
 - **Error text** For a Hedra step `errorSummary` reads `hedra.hedra.audio.generate`, because the action name already holds the connector. The design shows it as it is today.
-- **B1** (#83) `approveAndLock` accepts a recovery while the step is still `PENDING_RECONCILE`, so the refund can be sent again before anyone knows what happened to the first one. The design keeps Approve off until the refund is settled. The server should refuse it too.
+- **B1** (#83, done) `approveAndLock` refuses a recovery while the step is still `PENDING_RECONCILE`. The design keeps Approve off until the step is settled.
 - **B2** No function returns the public key. `approvalPublicKeyHex` can work it out from the signing key. "Record verified in your browser" can check the hash links today, but not the signature.
 
 ## Left out on purpose
 
 - The production page shows one record: the charge, or the Hedra wallet. The subscription and the invoice exist in `sandboxProduction`, but the demo does not need them.
 - Edit is drawn for the video: quality, count and prompt. The same form serves the image and the voice-over. Model and duration can be edited in the data too.
+- Team workspaces with their own pull requests. Signing in puts a name on the approval; it does not open other data.
 - The seed `hedra-campaign` with five videos stays in the code but no screen uses it.
