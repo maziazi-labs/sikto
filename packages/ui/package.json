@@ -24,7 +24,7 @@
     "test": "vitest run",
     "build": "vite build && pnpm run build:types && pnpm run build:css && pnpm run build:demo && pnpm run build:ssr",
     "build:types": "tsc -p tsconfig.build.json",
-    "build:css": "tailwindcss -i src/styles.css -o dist/styles.css --minify && node -e 'const fs=require(\"node:fs\");const dirs=[\"ibm-plex-sans\",\"ibm-plex-mono\"].map((n)=>\"node_modules/@fontsource/\"+n+\"/files\");const css=fs.readFileSync(\"dist/styles.css\",\"utf8\").replace(/url\\(\\.\\/files\\/([^)]+)\\)/g,(match,file)=>{const path=dirs.map((d)=>d+\"/\"+file).find((p)=>fs.existsSync(p));return path?\"url(data:font/woff2;base64,\"+fs.readFileSync(path).toString(\"base64\")+\")\":match;});fs.writeFileSync(\"dist/styles.css\",css);'",
+    "build:css": "tailwindcss -i src/styles.css -o dist/styles.css --minify && node scripts/inline-fonts.mjs",
     "build:demo": "vite build --config vite.demo.config.ts",
     "build:ssr": "vite build --ssr demo/ssr-entry.tsx --outDir build/ssr",
     "check:purity": "node scripts/check-purity.mjs",
