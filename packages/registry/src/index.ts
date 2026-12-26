@@ -6,6 +6,7 @@
  *   @sikto/registry/linear
  *   @sikto/registry/github
  *   @sikto/registry/email
+ *   @sikto/registry/hedra
  */
 
 export * from "./types.js";
@@ -32,3 +33,31 @@ export {
   EMAIL_WATCHED_CAS_FIELDS,
   GMAIL_MESSAGE_ID_DOMAIN,
 } from "./connectors/email.js";
+export {
+  createFixtureHedraPriceSource,
+  createHedraManifest,
+  hedraManifest,
+  HEDRA_DEFAULT_DURATION_MS,
+  HEDRA_DEFAULT_MODELS,
+  HEDRA_DEFAULT_QUALITY_BY_MEDIA,
+  HEDRA_EDITABLE_FIELDS,
+  HEDRA_ESTIMATE_ENDPOINT,
+  HEDRA_FIXTURE_PRICE_SOURCE,
+  HEDRA_FIXTURE_PRICE_TABLE,
+  HEDRA_GENERATE_ACTIONS,
+  HEDRA_MANIFEST_VERSION,
+  HEDRA_MCP_TOOL_BINDINGS,
+  HEDRA_SIMULATED_PRICE_LABEL,
+} from "./connectors/hedra.js";
+export type {
+  HedraAction,
+  HedraBlastRadiusEstimate,
+  HedraFixturePriceModel,
+  HedraGenerateAction,
+  HedraManifestOptions,
+  HedraMediaKind,
+  HedraPriceQuote,
+  HedraPriceRequest,
+  HedraPriceSource,
+  HedraPricingSource,
+} from "./connectors/hedra.js";

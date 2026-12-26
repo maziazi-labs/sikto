@@ -32,6 +32,14 @@ import {
 
 import { emailManifest } from "./connectors/email.js";
 import { githubManifest } from "./connectors/github.js";
+import {
+  createHedraManifest,
+  hedraManifest,
+  HEDRA_DEFAULT_MODELS,
+  HEDRA_FIXTURE_PRICE_SOURCE,
+  type HedraPricingSource,
+  type HedraPriceSource,
+} from "./connectors/hedra.js";
 import { linearManifest } from "./connectors/linear.js";
 import { stripeManifest } from "./connectors/stripe.js";
 import {
@@ -182,13 +190,14 @@ export interface DoubleBillingSimulation {
   revertPr?: DoubleBillingRevertPr;
 }
 
-type ConnectorName = "stripe" | "linear" | "github" | "email";
+type ConnectorName = "stripe" | "linear" | "github" | "email" | "hedra";
 
 const MANIFESTS: Record<ConnectorName, ConnectorManifest> = {
   stripe: stripeManifest,
   linear: linearManifest,
   github: githubManifest,
   email: emailManifest,
+  hedra: hedraManifest,
 };
 
 interface StepDefinition {
@@ -326,9 +335,12 @@ function buildStepDefinitions(): StepDefinition[] {
   ];
 }
 
-function buildScenarioSteps(): ScenarioStep[] {
-  return buildStepDefinitions().map((definition) => {
-    const manifest = MANIFESTS[definition.connector];
+function buildScenarioSteps(
+  definitions: readonly StepDefinition[] = buildStepDefinitions(),
+  manifests: Record<ConnectorName, ConnectorManifest> = MANIFESTS,
+): ScenarioStep[] {
+  return definitions.map((definition) => {
+    const manifest = manifests[definition.connector];
     const evaluation = evaluateAction({
       manifest,
       action: definition.action,
@@ -737,3 +749,217 @@ export function createDoubleBillingScenario(
 
 /** Alias for callers that think of the simulator as an execution "run". */
 export const runDoubleBillingSimulation = createDoubleBillingScenario;
+
+export const HEDRA_CAMPAIGN_SCENARIO_ID = "hedra-campaign";
+export const HEDRA_CAMPAIGN_CHANGE_SET_ID = "cs_hedra_campaign_demo";
+export const HEDRA_CAMPAIGN_TITLE = "Hedra campaign: promo videos + voice-over";
+export const HEDRA_CAMPAIGN_ORG_ID = "demo-org";
+export const HEDRA_CAMPAIGN_DEFAULT_VIDEO_COUNT = 5;
+export const HEDRA_CAMPAIGN_DEFAULT_VIDEO_QUALITY = "fast";
+export const HEDRA_CAMPAIGN_DEFAULT_VIDEO_DURATION_MS = 4000;
+export const HEDRA_CAMPAIGN_DEFAULT_AUDIO_COUNT = 1;
+export const HEDRA_CAMPAIGN_DEFAULT_AUDIO_QUALITY = "standard";
+export const HEDRA_CAMPAIGN_DEFAULT_AUDIO_DURATION_MS = 15000;
+
+export interface HedraCampaignOptions {
+  revision?: number;
+  orgId?: string;
+  changeSetId?: string;
+  targetEnvironment?: ScenarioEnvironment;
+  /** Number of promo video jobs; editing it recomputes the total cost. */
+  videoCount?: number;
+  /** Video model quality tier; editing it recomputes the total cost. */
+  videoQuality?: string;
+  videoDurationMs?: number;
+  videoModel?: string;
+  audioCount?: number;
+  audioQuality?: string;
+  audioDurationMs?: number;
+  audioModel?: string;
+  /** Injected price source; defaults to the labelled fixture table. */
+  priceSource?: HedraPriceSource;
+}
+
+export interface HedraCampaignSimulation {
+  scenarioId: string;
+  changeSetId: string;
+  title: string;
+  kind: "NORMAL";
+  orgId: string;
+  targetEnvironment: ScenarioEnvironment;
+  revision: number;
+  planHash: string;
+  highestTier: ReversibilityTier;
+  estimatedCostUsd: number;
+  pricingSource: HedraPricingSource;
+  priceLabel: HedraPricingSource;
+  options: {
+    videoCount: number;
+    videoQuality: string;
+    videoDurationMs: number;
+    audioCount: number;
+    audioQuality: string;
+    audioDurationMs: number;
+  };
+  steps: ScenarioStep[];
+}
+
+function roundUsd(value: number): number {
+  return Math.round(value * 100) / 100;
+}
+
+function positiveCount(value: number | undefined, fallback: number): number {
+  return value !== undefined && Number.isFinite(value) && value >= 1
+    ? Math.floor(value)
+    : fallback;
+}
+
+function positiveDurationMs(value: number | undefined, fallback: number): number {
+  return value !== undefined && Number.isFinite(value) && value > 0
+    ? value
+    : fallback;
+}
+
+function buildHedraCampaignStepDefinitions(input: {
+  videoModel: string;
+  videoQuality: string;
+  videoDurationMs: number;
+  videoCount: number;
+  audioModel: string;
+  audioQuality: string;
+  audioDurationMs: number;
+  audioCount: number;
+}): StepDefinition[] {
+  const videoArgs = {
+    model: input.videoModel,
+    quality: input.videoQuality,
+    duration: input.videoDurationMs,
+    count: input.videoCount,
+    prompt:
+      "Promo video for the Sikto launch: an agent stages a risky checkout change, a reviewer edits the plan, and the commit lands behind the barrier.",
+  };
+  const audioArgs = {
+    model: input.audioModel,
+    quality: input.audioQuality,
+    duration: input.audioDurationMs,
+    count: input.audioCount,
+    prompt:
+      "Voice-over for the Sikto launch promo: \"You see the price before you approve. You see the diff before it runs. That is Sikto.\"",
+  };
+  return [
+    {
+      stepKey: "step_1",
+      connector: "hedra",
+      action: "hedra.video.generate",
+      dependsOnStepKeys: [],
+      args: videoArgs,
+      before: {},
+      after: videoArgs,
+    },
+    {
+      stepKey: "step_2",
+      connector: "hedra",
+      action: "hedra.audio.generate",
+      dependsOnStepKeys: ["step_1"],
+      args: audioArgs,
+      before: {},
+      after: audioArgs,
+    },
+  ];
+}
+
+/**
+ * Build and run the Hedra campaign scenario deterministically: an agent stages
+ * 5 promo video jobs plus 1 voice-over, and editing `videoCount` or
+ * `videoQuality` recomputes the total cost from the injected price source.
+ */
+export function createHedraCampaignScenario(
+  options: HedraCampaignOptions = {},
+): HedraCampaignSimulation {
+  const revision = options.revision ?? 1;
+  const orgId = options.orgId ?? HEDRA_CAMPAIGN_ORG_ID;
+  const changeSetId = options.changeSetId ?? HEDRA_CAMPAIGN_CHANGE_SET_ID;
+  const targetEnvironment = options.targetEnvironment ?? "production";
+  const videoCount = positiveCount(
+    options.videoCount,
+    HEDRA_CAMPAIGN_DEFAULT_VIDEO_COUNT,
+  );
+  const videoQuality =
+    options.videoQuality ?? HEDRA_CAMPAIGN_DEFAULT_VIDEO_QUALITY;
+  const videoDurationMs = positiveDurationMs(
+    options.videoDurationMs,
+    HEDRA_CAMPAIGN_DEFAULT_VIDEO_DURATION_MS,
+  );
+  const audioCount = positiveCount(
+    options.audioCount,
+    HEDRA_CAMPAIGN_DEFAULT_AUDIO_COUNT,
+  );
+  const audioQuality =
+    options.audioQuality ?? HEDRA_CAMPAIGN_DEFAULT_AUDIO_QUALITY;
+  const audioDurationMs = positiveDurationMs(
+    options.audioDurationMs,
+    HEDRA_CAMPAIGN_DEFAULT_AUDIO_DURATION_MS,
+  );
+  const priceSource = options.priceSource ?? HEDRA_FIXTURE_PRICE_SOURCE;
+  const manifests: Record<ConnectorName, ConnectorManifest> =
+    options.priceSource !== undefined
+      ? { ...MANIFESTS, hedra: createHedraManifest({ priceSource }) }
+      : MANIFESTS;
+
+  const steps = buildScenarioSteps(
+    buildHedraCampaignStepDefinitions({
+      videoModel: options.videoModel ?? HEDRA_DEFAULT_MODELS.video,
+      videoQuality,
+      videoDurationMs,
+      videoCount,
+      audioModel: options.audioModel ?? HEDRA_DEFAULT_MODELS.audio,
+      audioQuality,
+      audioDurationMs,
+      audioCount,
+    }),
+    manifests,
+  );
+  const order = orderCommitDag(
+    steps.map((step) => ({
+      stepKey: step.stepKey,
+      reversibilityTier: step.reversibilityTier,
+      dependsOnStepKeys: step.dependsOnStepKeys,
+    })),
+  );
+  const estimatedCostUsd = roundUsd(
+    steps.reduce(
+      (total, step) => total + (step.blastRadius.estimatedCostUsd ?? 0),
+      0,
+    ),
+  );
+  const planHash = computeScenarioPlanHash(steps, {
+    orgId,
+    changeSetId,
+    revision,
+    targetEnvironment,
+  });
+
+  return {
+    scenarioId: HEDRA_CAMPAIGN_SCENARIO_ID,
+    changeSetId,
+    title: HEDRA_CAMPAIGN_TITLE,
+    kind: "NORMAL",
+    orgId,
+    targetEnvironment,
+    revision,
+    planHash,
+    highestTier: order.highestTier,
+    estimatedCostUsd,
+    pricingSource: priceSource.source,
+    priceLabel: priceSource.source,
+    options: {
+      videoCount,
+      videoQuality,
+      videoDurationMs,
+      audioCount,
+      audioQuality,
+      audioDurationMs,
+    },
+    steps,
+  };
+}
