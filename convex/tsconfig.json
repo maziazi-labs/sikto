@@ -15,6 +15,7 @@
     "./commitDag.ts",
     "./commitDagState.ts",
     "./crons.ts",
+    "./hedra.ts",
     "./recovery.ts",
     "./sandbox.ts",
     "./sandboxCleanup.ts",
@@ -23,6 +24,7 @@
     "./lib/auth.ts",
     "./lib/changeSetOps.ts",
     "./lib/commitDagOps.ts",
+    "./lib/hedraClient.ts",
     "./lib/revertOps.ts",
     "./lib/sentryCapture.ts",
     "./_generated/**/*.ts"
