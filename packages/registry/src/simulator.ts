@@ -57,7 +57,13 @@ import type { BlastRadiusEstimate } from "./types.js";
 
 export const DOUBLE_BILLING_SCENARIO_ID = "double-billing-incident";
 export const DOUBLE_BILLING_CHANGE_SET_ID = "cs_double_billing_demo";
-export const DOUBLE_BILLING_ORG_ID = "demo-org";
+/**
+ * Tenant id shared by every deterministic scenario. It mirrors
+ * `DEMO_ORG_ID` in `convex/lib/auth.ts`; the registry package cannot import
+ * from the Convex app layer, so this is the registry's single definition.
+ */
+export const DEMO_ORG_ID = "demo-org";
+export const DOUBLE_BILLING_ORG_ID = DEMO_ORG_ID;
 export const DOUBLE_BILLING_TITLE =
   "Downgrade Pro → Starter after double billing";
 export const DOUBLE_BILLING_REFUND_ULID = "01J9Z4M2Q3R5T7W9Y1B3D5F7H9";
@@ -753,7 +759,7 @@ export const runDoubleBillingSimulation = createDoubleBillingScenario;
 export const HEDRA_CAMPAIGN_SCENARIO_ID = "hedra-campaign";
 export const HEDRA_CAMPAIGN_CHANGE_SET_ID = "cs_hedra_campaign_demo";
 export const HEDRA_CAMPAIGN_TITLE = "Hedra campaign: promo videos + voice-over";
-export const HEDRA_CAMPAIGN_ORG_ID = "demo-org";
+export const HEDRA_CAMPAIGN_ORG_ID = DEMO_ORG_ID;
 export const HEDRA_CAMPAIGN_DEFAULT_VIDEO_COUNT = 5;
 export const HEDRA_CAMPAIGN_DEFAULT_VIDEO_QUALITY = "fast";
 export const HEDRA_CAMPAIGN_DEFAULT_VIDEO_DURATION_MS = 4000;
