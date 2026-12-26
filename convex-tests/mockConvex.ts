@@ -11,13 +11,21 @@ interface QueryBuilder {
   unique(): Promise<Row | null>;
 }
 
+export interface MockQueryInitializer {
+  order(direction: "asc" | "desc"): QueryBuilder;
+  collect(): Promise<Row[]>;
+  first(): Promise<Row | null>;
+  take(count: number): Promise<Row[]>;
+  withIndex(name: string, fn?: (q: QueryBuilder) => unknown): QueryBuilder;
+}
+
 export interface MockConvexCtx {
   db: {
     get(id: string): Promise<Row | null>;
     insert(table: string, doc: Record<string, unknown>): Promise<string>;
     patch(id: string, patch: Record<string, unknown>): Promise<void>;
     delete(id: string): Promise<void>;
-    query(table: string): { withIndex(name: string, fn?: (q: QueryBuilder) => unknown): QueryBuilder };
+    query(table: string): MockQueryInitializer;
   };
   auth: {
     getUserIdentity(): Promise<AuthIdentityLike | null>;
@@ -114,11 +122,24 @@ export function createMockCtx(
         }
       },
       query(table) {
+        const initial = () => createBuilder(() => tables[table] ?? []);
         return {
           withIndex(_name, fn) {
             const builder = createBuilder(() => tables[table] ?? []);
             fn?.(builder);
             return builder;
+          },
+          order(direction) {
+            return initial().order(direction);
+          },
+          collect() {
+            return initial().collect();
+          },
+          first() {
+            return initial().first();
+          },
+          take(count) {
+            return initial().take(count);
           },
         };
       },

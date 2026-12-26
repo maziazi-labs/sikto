@@ -8,6 +8,7 @@ import { recordAuditEvent } from "./lib/auditOps";
 import {
   assertActorCanAccessChangeSet,
   assertSandboxDemoControl,
+  DEMO_ORG_ID,
   resolveActorContext,
   type ActorContext,
 } from "./lib/auth";
@@ -25,6 +26,10 @@ import {
   saveReadSnapshotCore,
   stageStepCore,
 } from "./lib/changeSetOps";
+import {
+  assertSandboxChangeSetLimit,
+  assertSandboxStepLimit,
+} from "./sandboxCleanup";
 
 const approvalChannelValidator = v.union(
   v.literal("web_ui"),
@@ -216,6 +221,9 @@ export const createDraft = mutation({
     demoSessionId: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
+    if (args.orgId === DEMO_ORG_ID) {
+      await assertSandboxChangeSetLimit(ctx, args.demoSessionId);
+    }
     return await createDraftCore(ctx, args);
   },
 });
@@ -238,6 +246,13 @@ export const stageStep = mutation({
     demoSessionId: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
+    const changeSet = await loadChangeSetOrThrow(ctx, args.changeSetId);
+    if (changeSet.orgId === DEMO_ORG_ID) {
+      // Authorize before the limit check so an invalid session gets the
+      // isolation error, not a quota message.
+      await authorizeChangeSet(ctx, changeSet, args.demoSessionId);
+      await assertSandboxStepLimit(ctx, changeSet.sessionId);
+    }
     return await stageStepCore(ctx, args);
   },
 });
