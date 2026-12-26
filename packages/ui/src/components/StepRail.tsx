@@ -3,6 +3,8 @@ import { Fragment, useEffect, useMemo, useState } from "react";
 import { cx } from "../lib/cx";
 import { formatTimestamp, formatUsd } from "../lib/format";
 import {
+  blockedDependencies,
+  blockedStepKeys,
   describeRecoveryFinished,
   describeStepSystem,
   describeStepTitle,
@@ -244,6 +246,8 @@ export function StepRail(props: StepRailProps) {
     [estimateHedra, steps],
   );
 
+  const blocked = useMemo(() => blockedStepKeys(steps), [steps]);
+
   const recoveryNote =
     kind === "RECOVERY" ? describeRecoveryFinished(parentSteps ?? []) : null;
 
@@ -368,6 +372,20 @@ export function StepRail(props: StepRailProps) {
     const draft = drafts[step.stepKey] ?? {};
     const busy = busyKey === step.stepKey;
     const warning = step.lossyWarning ?? describeStepWarning(step);
+    const omittedDependencies = blockedDependencies(steps, step.stepKey);
+    const dependencyBlocked = !step.omitted && blocked.has(step.stepKey);
+    const cannotRestore =
+      Boolean(step.omitted) && omittedDependencies.length > 0;
+    const blockedLabel = omittedDependencies.join(", ");
+    const stateLabel = step.omitted
+      ? "Left out"
+      : dependencyBlocked
+        ? "Not run"
+        : statusLabel(step);
+    const stateClass =
+      step.omitted || dependencyBlocked
+        ? "text-ink-muted"
+        : statusClass(step);
 
     return (
       <li
@@ -393,9 +411,9 @@ export function StepRail(props: StepRailProps) {
               <span className="text-support text-ink-muted">{system}</span>
               <span
                 data-testid={`step-status-${step.stepKey}`}
-                className={cx("text-support font-medium", statusClass(step))}
+                className={cx("text-support font-medium", stateClass)}
               >
-                {statusLabel(step)}
+                {stateLabel}
               </span>
             </div>
 
@@ -467,6 +485,23 @@ export function StepRail(props: StepRailProps) {
                 This step is left out of the plan and is not paid for.
               </p>
             ) : null}
+            {cannotRestore ? (
+              <p
+                data-testid={`step-blocked-${step.stepKey}`}
+                className="text-support text-ink-muted"
+              >
+                Put {blockedLabel} back first.
+              </p>
+            ) : null}
+            {dependencyBlocked ? (
+              <p
+                data-testid={`step-blocked-${step.stepKey}`}
+                className="text-support text-ink-muted"
+              >
+                Put {blockedLabel} back to run this step. The merge will skip
+                it until then.
+              </p>
+            ) : null}
 
             {canEdit || canOmit ? (
               <div className="flex flex-wrap items-center gap-2">
@@ -482,7 +517,12 @@ export function StepRail(props: StepRailProps) {
                 {canOmit ? (
                   <button
                     type="button"
-                    disabled={busy}
+                    disabled={busy || cannotRestore}
+                    title={
+                      cannotRestore
+                        ? `Put ${blockedLabel} back first.`
+                        : undefined
+                    }
                     onClick={() => {
                       void toggleOmitted(step);
                     }}

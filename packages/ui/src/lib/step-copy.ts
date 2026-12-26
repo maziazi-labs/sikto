@@ -603,6 +603,7 @@ export interface CostableStep {
   action: string;
   args?: Record<string, unknown>;
   omitted?: boolean;
+  dependsOnStepKeys?: readonly string[];
   estimatedCostUsd?: number;
   priceLabel?: StepPriceLabel;
 }
@@ -662,18 +663,21 @@ export interface PlanCostSummary {
 }
 
 /**
- * Total cost of the steps that are not left out, and the label for it. The
- * label is `Hedra estimate` only when every priced step came from Hedra
- * estimates; a mixed or fixture plan stays `Simulated`.
+ * Total cost of the steps that are not left out, and the label for it. A
+ * step that waits for a left-out step is skipped by the merge, so it is not
+ * paid for and not counted. The label is `Hedra estimate` only when every
+ * priced step came from Hedra estimates; a mixed or fixture plan stays
+ * `Simulated`.
  */
 export function summarizePlanCost(
   steps: readonly CostableStep[],
   estimateHedra?: HedraStepPriceEstimator,
 ): PlanCostSummary {
+  const blocked = blockedStepKeys(steps);
   let total = 0;
   const labels: StepPriceLabel[] = [];
   for (const step of steps) {
-    if (step.omitted) continue;
+    if (blocked.has(step.stepKey)) continue;
     const cost = estimateStepCost(step, estimateHedra);
     if (!cost) continue;
     total += cost.costUsd;
@@ -735,6 +739,59 @@ export function omitStepOrder(
   stepKey: string,
 ): string[] {
   return [...dependentStepKeys(steps, stepKey), stepKey];
+}
+
+/**
+ * Steps that will not run: every left-out step and every step that waits for
+ * one, directly or transitively. A merge skips these, so they are not paid
+ * for.
+ */
+export function blockedStepKeys(steps: readonly DependentStep[]): Set<string> {
+  const blocked = new Set<string>();
+  for (const step of steps) {
+    if (step.omitted) blocked.add(step.stepKey);
+  }
+  let grew = true;
+  while (grew) {
+    grew = false;
+    for (const step of steps) {
+      if (blocked.has(step.stepKey)) continue;
+      if (
+        (step.dependsOnStepKeys ?? []).some((key) => blocked.has(key))
+      ) {
+        blocked.add(step.stepKey);
+        grew = true;
+      }
+    }
+  }
+  return blocked;
+}
+
+/**
+ * Left-out dependencies (direct or transitive) of a step, the deepest
+ * left-out ancestor first. Empty when the step can run or be put back.
+ */
+export function blockedDependencies(
+  steps: readonly DependentStep[],
+  stepKey: string,
+): string[] {
+  const target = steps.find((step) => step.stepKey === stepKey);
+  if (!target) return [];
+  const visit = (key: string, trail: Set<string>): string[] => {
+    if (trail.has(key)) return [];
+    const dependency = steps.find((step) => step.stepKey === key);
+    if (!dependency) return [];
+    const nextTrail = new Set(trail);
+    nextTrail.add(key);
+    const ancestors = (dependency.dependsOnStepKeys ?? []).flatMap((parent) =>
+      visit(parent, nextTrail),
+    );
+    return dependency.omitted ? [...ancestors, key] : ancestors;
+  };
+  const found = (target.dependsOnStepKeys ?? []).flatMap((dependency) =>
+    visit(dependency, new Set()),
+  );
+  return [...new Set(found)];
 }
 
 /* -------------------------------------------------------------------------- */

@@ -309,6 +309,78 @@ describe("StepRail", () => {
     expect(screen.getByTestId("plan-details")).toHaveTextContent("hash-2");
   });
 
+  it("keeps Put it back disabled until the step it waits for is restored, and does not charge it", () => {
+    const steps = [
+      step({
+        stepKey: "step_1",
+        orderIndex: 1,
+        connector: "hedra",
+        action: "hedra.video.generate",
+        reversibilityTier: "IRREVERSIBLE_OUTBOX",
+        omitted: true,
+        args: { quality: "fast", duration: 4000, count: 5, prompt: "video" },
+      }),
+      step({
+        stepKey: "step_2",
+        orderIndex: 2,
+        connector: "hedra",
+        action: "hedra.audio.generate",
+        reversibilityTier: "IRREVERSIBLE_OUTBOX",
+        omitted: true,
+        dependsOnStepKeys: ["step_1"],
+        args: { quality: "standard", duration: 15000, count: 1, prompt: "audio" },
+      }),
+      step({
+        stepKey: "step_3",
+        orderIndex: 3,
+        connector: "hedra",
+        action: "hedra.image.generate",
+        reversibilityTier: "IRREVERSIBLE_OUTBOX",
+        dependsOnStepKeys: ["step_2"],
+        args: { quality: "medium", duration: 4000, count: 1, prompt: "image" },
+      }),
+    ];
+    const { rerender } = render(
+      <StepRail steps={steps} onEditStep={vi.fn()} />,
+    );
+
+    expect(screen.getByTestId("step-rail")).toHaveAttribute(
+      "data-plan-cost",
+      "0.00",
+    );
+    const second = document.querySelector('[data-step-key="step_2"]') as HTMLElement;
+    expect(
+      within(second).getByRole("button", { name: "Put it back" }),
+    ).toBeDisabled();
+    expect(within(second).getByTestId("step-blocked-step_2")).toHaveTextContent(
+      "Put step_1 back first.",
+    );
+    const third = document.querySelector('[data-step-key="step_3"]') as HTMLElement;
+    expect(within(third).getByTestId("step-status-step_3")).toHaveTextContent(
+      "Not run",
+    );
+    expect(within(third).getByTestId("step-blocked-step_3")).toHaveTextContent(
+      "Put step_1, step_2 back to run this step. The merge will skip it until then.",
+    );
+
+    rerender(
+      <StepRail
+        steps={steps.map((entry) =>
+          entry.stepKey === "step_1" ? { ...entry, omitted: false } : entry,
+        )}
+        onEditStep={vi.fn()}
+      />,
+    );
+    const first = document.querySelector('[data-step-key="step_1"]') as HTMLElement;
+    expect(within(first).getByTestId("step-status-step_1")).not.toHaveTextContent(
+      "Left out",
+    );
+    expect(screen.getByTestId("step-rail")).toHaveAttribute(
+      "data-plan-cost",
+      "10.00",
+    );
+  });
+
   it("updates the step cost and the plan total after a saved edit", async () => {
     const user = userEvent.setup();
     const baseArgs = {

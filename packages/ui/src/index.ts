@@ -122,6 +122,8 @@ export { cx } from "./lib/cx";
 export { formatTimestamp, formatUsd, splitSubstitutions, truncateHash } from "./lib/format";
 
 export {
+  blockedDependencies,
+  blockedStepKeys,
   createStepPriceEstimator,
   dependentStepKeys,
   describeRecoveryFinished,

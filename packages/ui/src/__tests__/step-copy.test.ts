@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  blockedDependencies,
+  blockedStepKeys,
   createStepPriceEstimator,
   dependentStepKeys,
   describeRecoveryFinished,
@@ -268,6 +270,22 @@ describe("step-copy cost", () => {
     const leftOut: CostableStep = { ...hedraVideo, omitted: true };
     expect(summarizePlanCost([leftOut, hedraAudio])).toEqual({
       totalUsd: 0.3,
+      label: "Simulated",
+    });
+  });
+
+  it("does not charge a step that waits for a left-out step", () => {
+    const leftOut: CostableStep = { ...hedraVideo, omitted: true };
+    const waiting: CostableStep = {
+      ...hedraAudio,
+      dependsOnStepKeys: ["step_1"],
+    };
+    expect(blockedStepKeys([leftOut, waiting]).has("step_2")).toBe(true);
+    expect(blockedDependencies([leftOut, waiting], "step_2")).toEqual([
+      "step_1",
+    ]);
+    expect(summarizePlanCost([leftOut, waiting])).toEqual({
+      totalUsd: 0,
       label: "Simulated",
     });
   });
