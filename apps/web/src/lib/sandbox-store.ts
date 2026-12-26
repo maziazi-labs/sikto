@@ -237,9 +237,25 @@ function toDagStep(step: SandboxStep): DagStep {
     ...(step.productionResourceId
       ? { productionResourceId: step.productionResourceId }
       : {}),
+    ...(step.hedraJobId ? { hedraJobId: step.hedraJobId } : {}),
+    ...(step.hedraJobStatus ? { hedraJobStatus: step.hedraJobStatus } : {}),
+    ...(step.outputUrl ? { outputUrl: step.outputUrl } : {}),
+    ...(step.outputContentType
+      ? { outputContentType: step.outputContentType }
+      : {}),
     dependsOnStepKeys: [...step.dependsOnStepKeys],
     ...(step.errorSummary ? { errorSummary: step.errorSummary } : {}),
     ...(step.sentryEventId ? { sentryEventId: step.sentryEventId } : {}),
+    args: cloneJson(step.args),
+    diff: cloneJson(step.diff),
+    omitted: step.omitted,
+    ...(step.lossyWarning ? { lossyWarning: step.lossyWarning } : {}),
+    ...(step.editableFields
+      ? { editableFields: [...step.editableFields] }
+      : {}),
+    ...(step.blastRadius?.estimatedCostUsd !== undefined
+      ? { estimatedCostUsd: step.blastRadius.estimatedCostUsd }
+      : {}),
   };
 }
 
@@ -268,6 +284,8 @@ function toBundle(record: SandboxChangeSet): ChangeSetBundle {
         : {}),
     })) as AuditLedgerEntry[],
     conflicts: record.conflicts,
+    readSnapshots: [],
+    approvals: [],
   };
 }
 
@@ -560,7 +578,7 @@ export class SandboxStore {
     });
 
     for (const step of record.steps) {
-      step.status = "STAGED";
+      step.status = step.omitted ? "SKIPPED" : "STAGED";
       step.productionResourceId = undefined;
       step.errorSummary = undefined;
       step.sentryEventId = undefined;
@@ -582,6 +600,17 @@ export class SandboxStore {
         (candidate) => candidate.stepKey === execution.stepKey,
       );
       if (!step) continue;
+      // A left-out step never runs, and neither does a step that waits for it.
+      if (step.omitted) continue;
+      const dependenciesSucceeded = step.dependsOnStepKeys.every(
+        (dependency) =>
+          record.steps.find((candidate) => candidate.stepKey === dependency)
+            ?.status === "SUCCEEDED",
+      );
+      if (!dependenciesSucceeded) {
+        step.status = "SKIPPED";
+        continue;
+      }
       step.status = execution.status as StepStatus;
       if (execution.status === "SUCCEEDED") {
         step.productionResourceId =
@@ -612,17 +641,20 @@ export class SandboxStore {
       }
     }
 
-    if (record.simulatedFailureStepKey) {
+    const failedStep =
+      record.simulatedFailureStepKey !== null
+        ? record.steps.find(
+            (step) => step.stepKey === record.simulatedFailureStepKey,
+          )
+        : undefined;
+    if (failedStep?.status === "FAILED") {
       record.status = "PARTIAL_FAILED";
-      record.sentEmails = simulation.sentEmails;
+      record.sentEmails = this.buildSentEmails(record, simulation);
       record.duplicateEmails = simulation.duplicateEmails;
       record.updatedAt = Date.now();
       this.appendAudit(record, "STEP_FAILED", {
         stepKey: record.simulatedFailureStepKey,
-        sentryEventId:
-          record.steps.find(
-            (step) => step.stepKey === record.simulatedFailureStepKey,
-          )?.sentryEventId ?? null,
+        sentryEventId: failedStep.sentryEventId ?? null,
       });
       this.spawnRecoveryPr(record);
       this.emit({ changeSetId, type: "CHANGESET_STATUS" });
@@ -862,9 +894,10 @@ export class SandboxStore {
     simulation: DoubleBillingSimulation,
   ): SentEmail[] {
     const liveId = DOUBLE_BILLING_REFUND_LIVE_ID;
+    const emailSteps = record.steps.filter((step) => step.connector === "email");
     const emails: SentEmail[] = [];
-    for (const step of record.steps) {
-      if (step.omitted || step.connector !== "email") continue;
+    for (const step of emailSteps) {
+      if (step.omitted || step.status !== "SUCCEEDED") continue;
       const to = typeof step.args.to === "string" ? step.args.to : "";
       const subject =
         typeof step.args.subject === "string" ? step.args.subject : "";
@@ -878,7 +911,9 @@ export class SandboxStore {
           .replaceAll("{{step_3}}", liveId),
       });
     }
-    return emails.length > 0 ? emails : simulation.sentEmails;
+    // With an email step in the plan, its own status decides: a left-out or
+    // skipped email is never sent.
+    return emailSteps.length > 0 ? emails : simulation.sentEmails;
   }
 
   private appendAudit(

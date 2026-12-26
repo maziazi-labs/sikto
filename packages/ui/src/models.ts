@@ -62,6 +62,50 @@ export interface DagStep {
   dependsOnStepKeys: string[];
   errorSummary?: string;
   sentryEventId?: string;
+  /** Staged arguments of the step (parsed `argsJson`). */
+  args?: Record<string, unknown>;
+  /** Field-level diff of this step, relative to the step itself. */
+  diff?: SemanticDiffEntry[];
+  /** Whether the step is left out of the plan. */
+  omitted?: boolean;
+  /** Lossy warning of the step, e.g. the Stripe processing fee. */
+  lossyWarning?: string;
+  /** Fields a reviewer may edit inline. */
+  editableFields?: string[];
+  /** Estimated cost in USD for this step, when the backend stores one. */
+  estimatedCostUsd?: number;
+  /** Direct Sentry issue URL for `sentryEventId`. */
+  sentryUrl?: string;
+}
+
+/** One read-set snapshot captured when the agent looked at production. */
+export interface ReadSnapshot {
+  connector: string;
+  resourceType: string;
+  resourceId: string;
+  watchedFields: string[];
+  /** JSON object of watched `field.path -> value` pairs. */
+  watchedValuesJson: string;
+  fieldHash: string;
+  etagOrUpdatedAt?: string;
+  capturedAt: number;
+}
+
+/** One approval event recorded for a change set. */
+export interface ApprovalEvent {
+  orgId?: string;
+  changeSetId?: string;
+  revision: number;
+  planHash: string;
+  actorId: string;
+  actorRole: string;
+  decision: "APPROVE" | "REJECT" | "EDIT";
+  channel?: string;
+  signature?: string;
+  jti?: string;
+  issuedAt?: number;
+  expiresAt?: number;
+  createdAt?: number;
 }
 
 /** A single hash-chained audit ledger entry. */
