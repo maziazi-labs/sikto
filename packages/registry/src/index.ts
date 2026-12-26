@@ -48,6 +48,12 @@ export {
   HEDRA_MANIFEST_VERSION,
   HEDRA_MCP_TOOL_BINDINGS,
   HEDRA_SIMULATED_PRICE_LABEL,
+  HEDRA_TOOL_DEFINITIONS,
+  HEDRA_TOOL_NAME_BY_ACTION,
+  HEDRA_TOOL_SCHEMA,
+  HEDRA_MAX_GENERATION_COUNT,
+  buildHedraToolDefinitions,
+  validateHedraToolArguments,
 } from "./connectors/hedra.js";
 export type {
   HedraAction,
@@ -56,6 +62,8 @@ export type {
   HedraGenerateAction,
   HedraManifestOptions,
   HedraMediaKind,
+  HedraOpenAiFunctionTool,
+  HedraToolValidationResult,
   HedraPriceQuote,
   HedraPriceRequest,
   HedraPriceSource,
