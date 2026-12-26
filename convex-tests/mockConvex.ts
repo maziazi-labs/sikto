@@ -4,6 +4,7 @@ type Row = Record<string, unknown> & { _id: string };
 
 interface QueryBuilder {
   eq(field: string, value: unknown): QueryBuilder;
+  lt(field: string, value: unknown): QueryBuilder;
   order(direction: "asc" | "desc"): QueryBuilder;
   collect(): Promise<Row[]>;
   first(): Promise<Row | null>;
@@ -34,19 +35,28 @@ export interface MockConvexCtx {
 }
 
 function createBuilder(rows: () => Row[]): QueryBuilder {
-  const conditions: Array<[string, unknown]> = [];
+  const conditions: Array<(row: Row) => boolean> = [];
   let direction: "asc" | "desc" = "asc";
 
   const resolve = (): Row[] => {
     const filtered = rows().filter((row) =>
-      conditions.every(([field, value]) => row[field] === value),
+      conditions.every((condition) => condition(row)),
     );
     return direction === "desc" ? [...filtered].reverse() : filtered;
   };
 
   const builder: QueryBuilder = {
     eq(field, value) {
-      conditions.push([field, value]);
+      conditions.push((row) => row[field] === value);
+      return builder;
+    },
+    lt(field, value) {
+      conditions.push(
+        (row) =>
+          typeof row[field] === "number" &&
+          typeof value === "number" &&
+          (row[field] as number) < value,
+      );
       return builder;
     },
     order(next) {

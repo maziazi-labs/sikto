@@ -67,6 +67,7 @@ export default defineSchema({
     createdAt: v.number(),
   })
     .index("by_org_status", ["orgId", "status"])
+    .index("by_org_created", ["orgId", "createdAt"])
     .index("by_session", ["sessionId"])
     .index("by_parent", ["parentChangeSetId"]),
 

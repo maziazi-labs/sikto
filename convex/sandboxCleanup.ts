@@ -168,15 +168,12 @@ export async function cleanupExpiredSandboxDataCore(
     sandboxProduction: 0,
   };
 
-  const expiredChangeSets = (
-    await ctx.db
-      .query("changeSets")
-      .withIndex("by_org_status", (q) => q.eq("orgId", DEMO_ORG_ID))
-      .collect()
-  )
-    .filter((changeSet) => changeSet.createdAt < cutoff)
-    .sort((a, b) => a.createdAt - b.createdAt)
-    .slice(0, MAX_CLEANUP_CHANGE_SETS_PER_RUN);
+  const expiredChangeSets = await ctx.db
+    .query("changeSets")
+    .withIndex("by_org_created", (q) =>
+      q.eq("orgId", DEMO_ORG_ID).lt("createdAt", cutoff),
+    )
+    .take(MAX_CLEANUP_CHANGE_SETS_PER_RUN);
 
   for (const changeSet of expiredChangeSets) {
     const changeSetId = changeSet._id;
@@ -236,7 +233,9 @@ export async function cleanupExpiredSandboxDataCore(
     result.changeSets++;
   }
 
-  const expiredProductionRows = (await loadSandboxProductionRows(ctx))
+  const expiredProductionRows = (
+    await loadSandboxProductionRows(ctx, MAX_CLEANUP_PRODUCTION_ROWS_PER_RUN)
+  )
     .filter((row) => sandboxProductionTimestamp(row) < cutoff)
     .sort(
       (a, b) =>
@@ -254,16 +253,18 @@ export async function cleanupExpiredSandboxDataCore(
 /**
  * `sandboxProduction` is added by issue #33. Query it defensively so this
  * cleanup works before the table exists (the query throws, is caught, and the
- * rest of the cleanup continues) and after it lands.
+ * rest of the cleanup continues) and after it lands. `take(limit)` bounds the
+ * read; a Convex table query yields rows in creation order, oldest first.
  */
 async function loadSandboxProductionRows(
   ctx: MutationCtx,
+  limit: number,
 ): Promise<GenericRow[]> {
   const db = ctx.db as unknown as {
-    query(tableName: string): { collect(): Promise<GenericRow[]> };
+    query(tableName: string): { take(count: number): Promise<GenericRow[]> };
   };
   try {
-    return await db.query(SANDBOX_PRODUCTION_TABLE).collect();
+    return await db.query(SANDBOX_PRODUCTION_TABLE).take(limit);
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     console.warn(
