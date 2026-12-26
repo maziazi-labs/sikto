@@ -131,8 +131,18 @@ function ConvexHome() {
   const data = useConvexSiktoData(selectedId, demoSessionId || undefined);
   const record = data.record;
   const seededRef = useRef<string | null>(null);
+  const mountedRef = useRef(true);
+  const activeSessionRef = useRef(demoSessionId);
+  activeSessionRef.current = demoSessionId;
   const [seedError, setSeedError] = useState<string | null>(null);
   const [seeding, setSeeding] = useState(false);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
 
   // First visit (or after "Reset sandbox"): seed the visitor's session with
   // the double-billing scenario. The session is empty for a brand-new
@@ -147,21 +157,17 @@ function ConvexHome() {
     if (seededRef.current === demoSessionId) return;
     seededRef.current = demoSessionId;
     setSeeding(true);
-    let cancelled = false;
     void data.transport
       .seedScenario(demoSessionId, "double-billing")
       .then((changeSetId) => {
-        if (cancelled) return;
+        if (!mountedRef.current || activeSessionRef.current !== demoSessionId) return;
         setSelectedId(changeSetId);
       })
       .catch((cause: unknown) => {
-        if (cancelled) return;
+        if (!mountedRef.current || activeSessionRef.current !== demoSessionId) return;
         setSeedError(cause instanceof Error ? cause.message : String(cause));
         setSeeding(false);
       });
-    return () => {
-      cancelled = true;
-    };
   }, [
     data.loading,
     data.items.length,
