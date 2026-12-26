@@ -178,6 +178,21 @@ export const approveAndLock = mutation({
     if (steps.every((step) => step.omitted)) {
       throw new Error("Change set has no active steps to commit.");
     }
+    // A Recovery PR must not resend a failed paid step before its first
+    // attempt is settled. Settlement happens in `recovery:reconcileStep`.
+    if (changeSet.kind === "RECOVERY") {
+      const unsettledSteps = steps.filter(
+        (step) =>
+          !step.omitted && step.reconciliationStatus === "PENDING_RECONCILE",
+      );
+      if (unsettledSteps.length > 0) {
+        throw new Error(
+          `Recovery PR has unsettled step(s) still PENDING_RECONCILE: ${unsettledSteps
+            .map((step) => step.stepKey)
+            .join(", ")}. Settle the step first before approving.`,
+        );
+      }
+    }
 
     // CAS pre-flight against the visitor's live production tab before locking.
     // Drift aborts to CONFLICT with no approval signature and no dispatch.
