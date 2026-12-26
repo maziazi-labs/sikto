@@ -22,6 +22,13 @@ export const SANDBOX_RETENTION_MS = 24 * 60 * 60 * 1000;
 export const MAX_SANDBOX_OPEN_CHANGE_SETS = 5;
 /** At most this many steps across all change sets of one `demoSessionId`. */
 export const MAX_SANDBOX_STEPS = 30;
+/**
+ * Deletion cap per hourly cleanup run, oldest first. A backlog drains over
+ * the next runs instead of one mutation approaching Convex's read/write limit.
+ */
+export const MAX_CLEANUP_CHANGE_SETS_PER_RUN = 100;
+/** Deletion cap for `sandboxProduction` rows per hourly cleanup run. */
+export const MAX_CLEANUP_PRODUCTION_ROWS_PER_RUN = 100;
 /** Introduced by issue #33; queried only when the deployed schema has it. */
 export const SANDBOX_PRODUCTION_TABLE = "sandboxProduction";
 
@@ -140,8 +147,10 @@ export interface CleanupExpiredSandboxDataResult {
 type GenericRow = { _id: string } & Record<string, unknown>;
 
 /**
- * Delete every Sandbox Mode change set created before `cutoff` together with
- * its steps, read-set snapshots, policy verdicts, approval events, and audit
+ * Delete Sandbox Mode change sets created before `cutoff` (oldest first, at
+ * most `MAX_CLEANUP_CHANGE_SETS_PER_RUN` per run) together with their steps,
+ * read-set snapshots, policy verdicts, approval events, and audit rows, plus
+ * at most `MAX_CLEANUP_PRODUCTION_ROWS_PER_RUN` expired `sandboxProduction`
  * rows. Workspace Mode change sets are excluded by the `orgId` index and never
  * touched.
  */
@@ -159,13 +168,17 @@ export async function cleanupExpiredSandboxDataCore(
     sandboxProduction: 0,
   };
 
-  const sandboxChangeSets = await ctx.db
-    .query("changeSets")
-    .withIndex("by_org_status", (q) => q.eq("orgId", DEMO_ORG_ID))
-    .collect();
+  const expiredChangeSets = (
+    await ctx.db
+      .query("changeSets")
+      .withIndex("by_org_status", (q) => q.eq("orgId", DEMO_ORG_ID))
+      .collect()
+  )
+    .filter((changeSet) => changeSet.createdAt < cutoff)
+    .sort((a, b) => a.createdAt - b.createdAt)
+    .slice(0, MAX_CLEANUP_CHANGE_SETS_PER_RUN);
 
-  for (const changeSet of sandboxChangeSets) {
-    if (changeSet.createdAt >= cutoff) continue;
+  for (const changeSet of expiredChangeSets) {
     const changeSetId = changeSet._id;
 
     const steps = await ctx.db
@@ -223,8 +236,14 @@ export async function cleanupExpiredSandboxDataCore(
     result.changeSets++;
   }
 
-  for (const row of await loadSandboxProductionRows(ctx)) {
-    if (sandboxProductionTimestamp(row) >= cutoff) continue;
+  const expiredProductionRows = (await loadSandboxProductionRows(ctx))
+    .filter((row) => sandboxProductionTimestamp(row) < cutoff)
+    .sort(
+      (a, b) =>
+        sandboxProductionTimestamp(a) - sandboxProductionTimestamp(b),
+    )
+    .slice(0, MAX_CLEANUP_PRODUCTION_ROWS_PER_RUN);
+  for (const row of expiredProductionRows) {
     await deleteGenericRow(ctx, row._id);
     result.sandboxProduction++;
   }

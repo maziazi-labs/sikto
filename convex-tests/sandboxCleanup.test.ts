@@ -6,6 +6,8 @@ import * as changeSets from "../convex/changeSets.js";
 import * as sandbox from "../convex/sandbox.js";
 import * as sandboxCleanup from "../convex/sandboxCleanup.js";
 import {
+  MAX_CLEANUP_CHANGE_SETS_PER_RUN,
+  MAX_CLEANUP_PRODUCTION_ROWS_PER_RUN,
   MAX_SANDBOX_OPEN_CHANGE_SETS,
   MAX_SANDBOX_STEPS,
   SANDBOX_RETENTION_MS,
@@ -284,6 +286,40 @@ describe("sandboxCleanup:cleanupExpiredSandboxData", () => {
 
     expect(result.changeSets).toBe(0);
     expect(ctx.tables.changeSets).toHaveLength(1);
+  });
+
+  it("caps deletions per run and drains the backlog on the next run", async () => {
+    const ctx = createMockCtx();
+    const expiredAt = NOW - SANDBOX_RETENTION_MS - HOUR_MS;
+    for (let i = 0; i <= MAX_CLEANUP_CHANGE_SETS_PER_RUN; i++) {
+      const changeSetId = await createDraft(
+        ctx,
+        sandboxDraftArgs(`visitor-batch-${i}`),
+      );
+      await ctx.db.patch(changeSetId, { createdAt: expiredAt + i });
+    }
+    for (let i = 0; i <= MAX_CLEANUP_PRODUCTION_ROWS_PER_RUN; i++) {
+      const id = await ctx.db.insert("sandboxProduction", {
+        demoSessionId: `visitor-batch-${i}`,
+      });
+      ctx.tables.sandboxProduction.find(
+        (row) => row._id === id,
+      )!._creationTime = expiredAt + i;
+    }
+
+    const first = await cleanup(ctx, {});
+    expect(first.changeSets).toBe(MAX_CLEANUP_CHANGE_SETS_PER_RUN);
+    expect(first.sandboxProduction).toBe(
+      MAX_CLEANUP_PRODUCTION_ROWS_PER_RUN,
+    );
+    expect(ctx.tables.changeSets).toHaveLength(1);
+    expect(ctx.tables.sandboxProduction).toHaveLength(1);
+
+    const second = await cleanup(ctx, {});
+    expect(second.changeSets).toBe(1);
+    expect(second.sandboxProduction).toBe(1);
+    expect(ctx.tables.changeSets).toHaveLength(0);
+    expect(ctx.tables.sandboxProduction).toHaveLength(0);
   });
 });
 
