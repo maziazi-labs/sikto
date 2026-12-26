@@ -63,6 +63,37 @@ export const HEDRA_DEFAULT_QUALITY_BY_MEDIA: Readonly<
 };
 export const HEDRA_ESTIMATE_ENDPOINT = "POST /v3/models/{model}/estimate";
 
+/** OpenAI-compatible function tool definition for the Hedra campaign agent. */
+export interface HedraOpenAiFunctionTool {
+  type: "function";
+  function: {
+    name: string;
+    description: string;
+    parameters: {
+      type: "object";
+      properties: Record<
+        string,
+        {
+          type: "string" | "number" | "integer";
+          description: string;
+          enum?: string[];
+          minimum?: number;
+        }
+      >;
+      required: string[];
+      additionalProperties: false;
+    };
+  };
+}
+
+/** Stable tool name for each canonical Hedra action. */
+export const HEDRA_TOOL_NAME_BY_ACTION: Readonly<Record<HedraAction, string>> = {
+  "hedra.video.generate": "hedra_video_generate",
+  "hedra.image.generate": "hedra_image_generate",
+  "hedra.audio.generate": "hedra_audio_generate",
+  "hedra.models.estimate": "hedra_models_estimate",
+};
+
 export interface HedraFixturePriceModel {
   /** `second` multiplies the rate by `duration / 1000`; `job` charges once. */
   readonly unit: "second" | "job";
@@ -412,5 +443,111 @@ export function createHedraManifest(
 }
 
 export const hedraManifest: ConnectorManifest = createHedraManifest();
+
+function mediaForHedraAction(action: HedraAction): HedraMediaKind | undefined {
+  switch (action) {
+    case "hedra.video.generate":
+      return "video";
+    case "hedra.image.generate":
+      return "image";
+    case "hedra.audio.generate":
+      return "audio";
+    default:
+      return undefined;
+  }
+}
+
+function qualityEnum(media: HedraMediaKind): string[] {
+  const qualities = new Set<string>();
+  for (const model of Object.values(HEDRA_FIXTURE_PRICE_TABLE[media])) {
+    for (const quality of Object.keys(model.prices)) qualities.add(quality);
+  }
+  return [...qualities];
+}
+
+/**
+ * OpenAI-compatible `tools` array generated from the Hedra connector manifest.
+ * Tool names are the stable sanitized action names; the agent resolves them
+ * back to canonical actions and always stages them, never executes them.
+ */
+export function buildHedraToolDefinitions(
+  manifest: ConnectorManifest = hedraManifest,
+): HedraOpenAiFunctionTool[] {
+  return Object.entries(manifest.actions).map(([action, spec]) => {
+    const typedAction = action as HedraAction;
+    const media = mediaForHedraAction(typedAction);
+    const isEstimate = typedAction === "hedra.models.estimate";
+    const properties: HedraOpenAiFunctionTool["function"]["parameters"]["properties"] = {
+      model: {
+        type: "string",
+        description: media
+          ? `Hedra ${media} model id (e.g. ${HEDRA_DEFAULT_MODELS[media]}).`
+          : "Hedra model id.",
+      },
+    };
+    const required: string[] = [];
+    if (media) {
+      properties.quality = {
+        type: "string",
+        description: `Quality tier for the ${media} model.`,
+        enum: qualityEnum(media),
+      };
+      properties.duration = {
+        type: "number",
+        description: "Media duration in milliseconds.",
+        minimum: 1,
+      };
+      properties.count = {
+        type: "integer",
+        description: "Number of assets to generate.",
+        minimum: 1,
+      };
+      properties.prompt = {
+        type: "string",
+        description: `Prompt describing the ${media} to generate.`,
+      };
+      required.push("prompt");
+    } else {
+      properties.quality = {
+        type: "string",
+        description: "Quality tier to price.",
+      };
+      properties.duration = {
+        type: "number",
+        description: "Media duration in milliseconds.",
+        minimum: 1,
+      };
+      properties.count = {
+        type: "integer",
+        description: "Number of assets to price.",
+        minimum: 1,
+      };
+      required.push("model");
+    }
+    const modeLabel = spec.mode === "READ" ? "Estimate" : "Generate";
+    const lossyNote = spec.lossyWarning ? ` ${spec.lossyWarning}` : "";
+    return {
+      type: "function" as const,
+      function: {
+        name: HEDRA_TOOL_NAME_BY_ACTION[typedAction],
+        description: isEstimate
+          ? `Price a Hedra request without executing it. Staged as a ${modeLabel} step in one Sikto Business PR.${lossyNote}`
+          : `Plan a Hedra ${media ?? "media"} generation. The call is staged as a ${modeLabel} step in one Sikto Business PR and is never executed until a reviewer approves the PR.${lossyNote}`,
+        parameters: {
+          type: "object" as const,
+          properties,
+          required,
+          additionalProperties: false as const,
+        },
+      },
+    };
+  });
+}
+
+export const HEDRA_TOOL_DEFINITIONS: readonly HedraOpenAiFunctionTool[] =
+  buildHedraToolDefinitions(hedraManifest);
+
+/** Alias for callers that refer to the manifest tool schema. */
+export const HEDRA_TOOL_SCHEMA = HEDRA_TOOL_DEFINITIONS;
 
 export default hedraManifest;

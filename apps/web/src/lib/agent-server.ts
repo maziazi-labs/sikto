@@ -12,6 +12,11 @@
  * With no `OPENAI_API_KEY` the agent uses a deterministic mock model, which
  * keeps `npx sikto demo`, local dev, and CI keyless. Runs are limited to 10
  * per hour per client.
+ *
+ * `runHedraAgent` is the Hedra campaign agent: with a visitor key it calls
+ * Hedra's OpenAI-compatible chat completions endpoint and stages every tool
+ * call as one step of a single Business PR; without a key it runs the
+ * deterministic scripted agent labelled `Scripted agent`.
  */
 
 import { createServerFn } from "@tanstack/react-start";
@@ -24,6 +29,11 @@ import {
 } from "@sikto/registry";
 
 import { runMastraBillingAgent, type MastraRunResult } from "./agent-run";
+import {
+  runHedraAgent as runHedraAgentCore,
+  type RunHedraAgentInput,
+  type RunHedraAgentResult,
+} from "./hedra-agent";
 import { clientKey, createRateLimiter } from "./rate-limit";
 
 export interface RunBillingAgentInput {
@@ -163,4 +173,41 @@ export const runBillingAgent = createServerFn({ method: "POST" })
       sentEmails: scenario.sentEmails,
       ...(mastra ? { mastra } : {}),
     };
+  });
+
+function normalizeHedraAgentInput(input: unknown): RunHedraAgentInput {
+  const value =
+    typeof input === "object" && input !== null
+      ? (input as Record<string, unknown>)
+      : {};
+  const demoSessionId =
+    typeof value.demoSessionId === "string"
+      ? value.demoSessionId.slice(0, 128)
+      : "";
+  const brief = typeof value.brief === "string" ? value.brief.slice(0, 4000) : "";
+  const apiKey =
+    typeof value.apiKey === "string" && value.apiKey.trim().length > 0
+      ? value.apiKey.trim()
+      : undefined;
+  return {
+    demoSessionId,
+    brief,
+    ...(apiKey ? { apiKey } : {}),
+  };
+}
+
+/**
+ * Run the Hedra campaign agent. With an `apiKey` it calls Hedra's
+ * OpenAI-compatible `POST /v3/chat/completions` and stages every tool call
+ * into one Business PR; without a key it runs the deterministic scripted
+ * agent. The key is never stored.
+ */
+export const runHedraAgent = createServerFn({ method: "POST" })
+  .validator((input: unknown) => normalizeHedraAgentInput(input))
+  .handler(async ({ data }): Promise<RunHedraAgentResult> => {
+    const decision = agentRateLimiter.consume(
+      clientKey(new Headers(getRequestHeaders() as HeadersInit)),
+    );
+    if (!decision.allowed) throw new RateLimitedError(decision.retryAfterMs);
+    return await runHedraAgentCore(data);
   });
