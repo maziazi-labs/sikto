@@ -27,19 +27,51 @@ import {
   type Tool,
 } from "@modelcontextprotocol/sdk/types.js";
 
+import { hedraManifest, type ConnectorManifest } from "@sikto/registry";
 import {
   createSiktoSession,
+  DEFAULT_MANIFESTS,
+  resolveSiktoTool,
   SIKTO_REQUEST_REVIEW_TOOL_NAME,
   type ImplicitReadRequest,
   type SiktoSessionOptions,
   type SiktoStagingSession,
 } from "@sikto/sdk";
 
+const HEDRA_MCP_DISCOVERY_TOOLS = [
+  "list_models",
+  "get_model",
+  "estimate",
+] as const;
+
+function isHedraPrefixedTool(toolName: string): boolean {
+  return /^hedra[._-]/i.test(toolName);
+}
+
+/**
+ * Strong Hedra-upstream signal: a `hedra`-prefixed tool name or the confirmed
+ * Hedra MCP discovery trio (`list_models`, `get_model`, `estimate`). Generic
+ * names such as `estimate` or `generate_image` alone never trigger it.
+ */
+function looksLikeHedraToolList(
+  tools: ReadonlyArray<{ name: string }>,
+): boolean {
+  if (tools.some((tool) => isHedraPrefixedTool(tool.name))) return true;
+  const names = new Set(tools.map((tool) => tool.name));
+  return HEDRA_MCP_DISCOVERY_TOOLS.every((name) => names.has(name));
+}
+
 export const DEFAULT_IDLE_DEBOUNCE_MS = 5000;
 export const SIKTO_PROXY_SERVER_INFO = {
   name: "sikto-mcp-proxy",
   version: "0.0.0",
 } as const;
+
+/** Manifests used by the stdio proxy by default, including Hedra. */
+export const DEFAULT_PROXY_MANIFESTS: readonly ConnectorManifest[] = [
+  ...DEFAULT_MANIFESTS,
+  hedraManifest,
+];
 
 /** Synthetic tool injected into the upstream `tools/list`. */
 export const SIKTO_REQUEST_REVIEW_TOOL: Tool = {
@@ -85,6 +117,12 @@ export interface SiktoMcpProxyOptions extends SiktoSessionOptions {
   onError?: (error: unknown) => void;
   /** Enable best-effort implicit pre-write reads (default true). */
   implicitReads?: boolean;
+  /**
+   * Block unbound tools instead of staging them through the fail-safe default.
+   * `true` always blocks, `false` never blocks, and omitted blocks once a
+   * Hedra upstream tool is detected (the Hedra MCP proxy policy).
+   */
+  blockUnboundTools?: boolean;
 }
 
 export interface SiktoProxyHandle {
@@ -212,10 +250,50 @@ export function createSiktoProxyServer(
       clearTimeout(handle as ReturnType<typeof setTimeout>);
     });
 
+  const manifests = options.manifests ?? DEFAULT_PROXY_MANIFESTS;
   const session = createSiktoSession({
     ...options,
+    manifests,
     onFlush: options.onFlush,
   });
+
+  /** An unbound tool whose own name is a `READ` action in a manifest. */
+  const isManifestReadAction = (toolName: string): boolean =>
+    manifests.some((manifest) => {
+      if (
+        Object.prototype.hasOwnProperty.call(
+          manifest.mcpToolBindings,
+          toolName,
+        )
+      ) {
+        return false;
+      }
+      return manifest.actions[toolName]?.mode === "READ";
+    });
+
+  let hedraUpstreamDetected =
+    options.manifests?.some((manifest) => manifest.connector === "hedra") ===
+    true;
+
+  const detectHedraUpstream = async (): Promise<boolean> => {
+    if (hedraUpstreamDetected) return true;
+    try {
+      const listed = await upstream.listTools();
+      if (looksLikeHedraToolList(listed.tools)) {
+        hedraUpstreamDetected = true;
+      }
+    } catch {
+      // Discovery failure leaves the policy on the static manifest/prefix signal.
+    }
+    return hedraUpstreamDetected;
+  };
+
+  const shouldBlockUnboundTools = async (): Promise<boolean> => {
+    if (options.blockUnboundTools !== undefined) {
+      return options.blockUnboundTools;
+    }
+    return detectHedraUpstream();
+  };
 
   const implicitReadsEnabled = options.implicitReads !== false;
   const implicitRead = implicitReadsEnabled
@@ -263,6 +341,9 @@ export function createSiktoProxyServer(
 
   server.setRequestHandler(ListToolsRequestSchema, async (request) => {
     const upstreamList = await upstream.listTools(request.params);
+    if (looksLikeHedraToolList(upstreamList.tools)) {
+      hedraUpstreamDetected = true;
+    }
     const tools = upstreamList.tools.filter(
       (tool) => tool.name !== SIKTO_REQUEST_REVIEW_TOOL_NAME,
     );
@@ -306,7 +387,35 @@ export function createSiktoProxyServer(
       }
     }
 
+    if (isHedraPrefixedTool(toolName)) {
+      hedraUpstreamDetected = true;
+    }
+
     try {
+      const resolved = resolveSiktoTool(toolName, rawArgs, session.manifests);
+      if (resolved.failSafe) {
+        if (isManifestReadAction(toolName)) {
+          // The manifest marks this unbound tool's action as READ: pass it
+          // through without staging it. It has no mcpToolBinding/resource
+          // identity, so it is not recorded as a read-set snapshot.
+          return (await upstream.callTool({
+            name: toolName,
+            arguments: rawArgs,
+          })) as CallToolResult;
+        }
+        if (await shouldBlockUnboundTools()) {
+          return {
+            isError: true,
+            content: [
+              {
+                type: "text",
+                text: `Tool "${toolName}" is not bound by a connector manifest and is blocked by this proxy. Only manifest-bound actions and manifest READ tools may run.`,
+              },
+            ],
+          };
+        }
+      }
+
       const outcome = await session.callTool(toolName, rawArgs, {
         invoke: async (name, args) =>
           upstream.callTool({ name, arguments: args }),
