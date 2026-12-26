@@ -1,0 +1,107 @@
+<!doctype html>
+<!-- Generated from design/app.figcraft by scripts/build-design-html.mjs. Do not edit by hand. -->
+<html lang="en" class="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Audit / How the check works</title>
+<link rel="stylesheet" href="screens.css">
+</head>
+<!--
+  Screen: Audit / How the check works
+  Route: /audit
+  Live data for every value: design/DATA_MAP.md
+  The desktop and phone blocks are one page at two widths. Build them as one component.
+-->
+<body>
+<main data-view="desktop" class="hidden lg:block">
+  <div data-name="Audit / How the check works / 1440" class="relative w-full flex flex-col items-start bg-surface-canvas">
+    <header data-component="Header" data-variant="Size=Desktop, Page=Audit" class="self-stretch w-full min-h-[64px] flex flex-row gap-6 px-12 items-center bg-surface-canvas">
+      <a href="start-in-line.html" class="text-ink-primary text-body font-semibold leading-[1.5] whitespace-nowrap">Sikto</a>
+      <div data-name="Space" class="flex-1 w-full min-h-[1px] flex flex-row items-start"></div>
+      <a href="start-in-line.html" class="text-ink-muted text-review font-normal leading-[1.5] whitespace-nowrap">Start</a>
+      <a href="review-hedra-campaign-merged.html" class="text-ink-muted text-review font-normal leading-[1.5] whitespace-nowrap">Review</a>
+      <a href="audit-merged-without-a-conflict.html" class="text-ink-primary text-review font-medium leading-[1.5] whitespace-nowrap">Audit</a>
+      <a href="docs-default.html" class="text-ink-muted text-review font-normal leading-[1.5] whitespace-nowrap">Docs</a>
+      <div data-component="Tag" data-variant="Meaning=Simulated" class="flex flex-row py-1 px-2 items-center rounded-control border border-line-control border-dashed">
+        <p class="text-ink-muted text-support font-medium leading-[1.5] whitespace-nowrap">Simulated</p>
+      </div>
+      <a href="sign-in-your-account.html" class="text-ink-primary text-review font-normal leading-[1.5] whitespace-nowrap">Sign in</a>
+    </header>
+    <div data-name="Body" class="self-stretch w-full flex flex-col gap-6 pt-8 pr-12 pb-14 pl-12 items-start">
+      <div data-name="Head" class="w-full max-w-[800px] flex flex-col gap-1 items-start">
+        <button type="button" data-component="Text button" data-name="Back to the record" class="min-h-[44px] flex flex-row items-center text-left">
+          <span class="block text-ink-primary text-review font-medium leading-[1.5] whitespace-nowrap">Back to the record</span>
+        </button>
+        <h1 class="self-stretch w-full max-w-[800px] text-ink-primary text-headline-phone font-medium leading-[1.12] tracking-[-0.02em]">How the check works</h1>
+        <p class="self-stretch w-full max-w-[800px] text-ink-body text-body font-normal leading-[1.5]">Your browser does this itself. It does not trust what the server says.</p>
+      </div>
+      <div data-name="Points" class="w-full max-w-[800px] flex flex-col items-start">
+        <div data-name="Point 1" class="self-stretch w-full max-w-[800px] flex flex-row gap-4 py-3 items-start border-t border-line-hairline">
+          <p class="w-full max-w-[16px] text-ink-muted text-body font-medium leading-[1.5]">1</p>
+          <p class="flex-1 w-full text-ink-body text-body font-normal leading-[1.5]">Every entry has a hash of its own content and the hash of the entry before it.</p>
+        </div>
+        <div data-name="Point 2" class="self-stretch w-full max-w-[800px] flex flex-row gap-4 py-3 items-start border-t border-line-hairline">
+          <p class="w-full max-w-[16px] text-ink-muted text-body font-medium leading-[1.5]">2</p>
+          <p class="flex-1 w-full text-ink-body text-body font-normal leading-[1.5]">The browser works out each hash again and follows the links from the first entry to the last.</p>
+        </div>
+        <div data-name="Point 3" class="self-stretch w-full max-w-[800px] flex flex-row gap-4 py-3 items-start border-t border-line-hairline">
+          <p class="w-full max-w-[16px] text-ink-muted text-body font-medium leading-[1.5]">3</p>
+          <p class="flex-1 w-full text-ink-body text-body font-normal leading-[1.5]">It checks the signature on the approval against the exact plan that ran.</p>
+        </div>
+        <div data-name="Point 4" class="self-stretch w-full max-w-[800px] flex flex-row gap-4 py-3 items-start border-t border-line-hairline">
+          <p class="w-full max-w-[16px] text-ink-muted text-body font-medium leading-[1.5]">4</p>
+          <p class="flex-1 w-full text-ink-body text-body font-normal leading-[1.5]">If one entry was changed, removed or added, a link breaks and the page says where.</p>
+        </div>
+      </div>
+      <button type="button" data-goto="audit-check-failed.html" data-component="Button" data-variant="Kind=Secondary, State=Default" data-name="See a record that fails" class="min-h-[48px] flex flex-row gap-2 px-4 justify-center items-center rounded-control border border-line-control text-left">
+        <span class="block text-ink-primary text-body font-semibold leading-[1.5] whitespace-nowrap">See a record that fails</span>
+      </button>
+    </div>
+  </div>
+</main>
+<main data-view="phone" class="lg:hidden">
+  <div data-name="Audit / How the check works / 390" class="relative w-full flex flex-col items-start bg-surface-canvas">
+    <header data-component="Header" data-variant="Size=Phone, Page=Audit" class="self-stretch w-full min-h-[64px] flex flex-row gap-6 px-4 items-center bg-surface-canvas">
+      <a href="start-in-line.html" class="text-ink-primary text-body font-semibold leading-[1.5] whitespace-nowrap">Sikto</a>
+      <div data-name="Space" class="flex-1 w-full min-h-[1px] flex flex-row items-start"></div>
+      <div data-component="Tag" data-variant="Meaning=Simulated" class="flex flex-row py-1 px-2 items-center rounded-control border border-line-control border-dashed">
+        <p class="text-ink-muted text-support font-medium leading-[1.5] whitespace-nowrap">Simulated</p>
+      </div>
+      <a href="menu-open.html" class="text-ink-primary text-review font-medium leading-[1.5] whitespace-nowrap">Menu</a>
+    </header>
+    <div data-name="Body" class="self-stretch w-full flex flex-col gap-6 pt-4 pr-4 pb-10 pl-4 items-start">
+      <div data-name="Head" class="self-stretch w-full max-w-[358px] flex flex-col gap-1 items-start">
+        <button type="button" data-component="Text button" data-name="Back to the record" class="min-h-[44px] flex flex-row items-center text-left">
+          <span class="block text-ink-primary text-review font-medium leading-[1.5] whitespace-nowrap">Back to the record</span>
+        </button>
+        <h1 class="self-stretch w-full max-w-[358px] text-ink-primary text-headline-phone font-medium leading-[1.12] tracking-[-0.02em]">How the check works</h1>
+        <p class="self-stretch w-full max-w-[358px] text-ink-body text-body font-normal leading-[1.5]">Your browser does this itself. It does not trust what the server says.</p>
+      </div>
+      <div data-name="Points" class="self-stretch w-full max-w-[358px] flex flex-col items-start">
+        <div data-name="Point 1" class="self-stretch w-full max-w-[358px] flex flex-row gap-4 py-3 items-start border-t border-line-hairline">
+          <p class="w-full max-w-[16px] text-ink-muted text-body font-medium leading-[1.5]">1</p>
+          <p class="flex-1 w-full text-ink-body text-body font-normal leading-[1.5]">Every entry has a hash of its own content and the hash of the entry before it.</p>
+        </div>
+        <div data-name="Point 2" class="self-stretch w-full max-w-[358px] flex flex-row gap-4 py-3 items-start border-t border-line-hairline">
+          <p class="w-full max-w-[16px] text-ink-muted text-body font-medium leading-[1.5]">2</p>
+          <p class="flex-1 w-full text-ink-body text-body font-normal leading-[1.5]">The browser works out each hash again and follows the links from the first entry to the last.</p>
+        </div>
+        <div data-name="Point 3" class="self-stretch w-full max-w-[358px] flex flex-row gap-4 py-3 items-start border-t border-line-hairline">
+          <p class="w-full max-w-[16px] text-ink-muted text-body font-medium leading-[1.5]">3</p>
+          <p class="flex-1 w-full text-ink-body text-body font-normal leading-[1.5]">It checks the signature on the approval against the exact plan that ran.</p>
+        </div>
+        <div data-name="Point 4" class="self-stretch w-full max-w-[358px] flex flex-row gap-4 py-3 items-start border-t border-line-hairline">
+          <p class="w-full max-w-[16px] text-ink-muted text-body font-medium leading-[1.5]">4</p>
+          <p class="flex-1 w-full text-ink-body text-body font-normal leading-[1.5]">If one entry was changed, removed or added, a link breaks and the page says where.</p>
+        </div>
+      </div>
+      <button type="button" data-goto="audit-check-failed.html" data-component="Button" data-variant="Kind=Secondary, State=Default" data-name="See a record that fails" class="min-h-[48px] flex flex-row gap-2 px-4 justify-center items-center rounded-control border border-line-control text-left">
+        <span class="block text-ink-primary text-body font-semibold leading-[1.5] whitespace-nowrap">See a record that fails</span>
+      </button>
+    </div>
+  </div>
+</main>
+<script src="screens.js"></script>
+</body>
+</html>
