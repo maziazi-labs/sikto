@@ -23,6 +23,7 @@ import { internalAction } from "./_generated/server";
 import type { ActionCtx } from "./_generated/server";
 import type { Doc, Id } from "./_generated/dataModel";
 import { computeChangeSetPlan } from "./lib/changeSetOps";
+import { simulateHedraStepDispatch } from "./lib/hedraClient";
 import { captureStepFailure } from "./lib/sentryCapture";
 import {
   STUCK_COMMIT_WATCHDOG_MS,
@@ -67,6 +68,10 @@ const markSucceededRef = makeFunctionReference<
     idempotencyKey: string;
     productionResourceId: string;
     productionOutputJson: string;
+    hedraJobId?: string;
+    hedraJobStatus?: string;
+    outputUrl?: string;
+    outputContentType?: string;
   },
   { ok: true }
 >("commitDagState:markStepSucceeded");
@@ -370,14 +375,36 @@ export const execute = internalAction({
         if (step.symbolicHandle) {
           binding.handles[step.symbolicHandle] = outcome.productionResourceId;
         }
-        await ctx.runMutation(markSucceededRef, {
-          changeSetId: args.changeSetId,
-          executionRunId: args.executionRunId,
-          stepKey: step.stepKey,
-          idempotencyKey,
-          productionResourceId: outcome.productionResourceId,
-          productionOutputJson: outcome.productionOutputJson,
-        });
+        if (step.connector === "hedra") {
+          const simulated = simulateHedraStepDispatch({
+            stepKey: step.stepKey,
+            action: step.action,
+            idempotencyKey,
+            resolvedArgs,
+            productionResourceId: outcome.productionResourceId,
+          });
+          await ctx.runMutation(markSucceededRef, {
+            changeSetId: args.changeSetId,
+            executionRunId: args.executionRunId,
+            stepKey: step.stepKey,
+            idempotencyKey,
+            productionResourceId: outcome.productionResourceId,
+            productionOutputJson: simulated.productionOutputJson,
+            hedraJobId: simulated.hedraJobId,
+            hedraJobStatus: simulated.hedraJobStatus,
+            outputUrl: simulated.outputUrl,
+            outputContentType: simulated.outputContentType,
+          });
+        } else {
+          await ctx.runMutation(markSucceededRef, {
+            changeSetId: args.changeSetId,
+            executionRunId: args.executionRunId,
+            stepKey: step.stepKey,
+            idempotencyKey,
+            productionResourceId: outcome.productionResourceId,
+            productionOutputJson: outcome.productionOutputJson,
+          });
+        }
         statusByKey.set(step.stepKey, "SUCCEEDED");
       } catch (error) {
         failed = true;
@@ -412,8 +439,9 @@ export const execute = internalAction({
         executionRunId: args.executionRunId,
         executionError: failureMessage,
       });
-      // Dependents of the failed step were SKIPPED above, so the Recovery PR
-      // carries only the failed step: the outbox email can never fire twice.
+      // Dependents of the failed step were SKIPPED above; recovery carries the
+      // failed step plus unsent non-email dependents, while the outbox email
+      // is never copied, so it can never fire twice.
       const recovery = await ctx.runMutation(spawnRecoveryRef, {
         parentChangeSetId: args.changeSetId,
         ...(firstFailedStepKey !== undefined

@@ -12,11 +12,26 @@ export interface CommitDagLiveViewProps {
   className?: string;
 }
 
+type OutputPreviewKind = "image" | "video" | "audio" | "link";
+
+function outputPreviewKind(step: DagStep): OutputPreviewKind {
+  const contentType = (step.outputContentType ?? "").toLowerCase();
+  if (contentType.startsWith("image/")) return "image";
+  if (contentType.startsWith("video/")) return "video";
+  if (contentType.startsWith("audio/")) return "audio";
+  const path = (step.outputUrl ?? "").toLowerCase().split(/[?#]/)[0] ?? "";
+  if (/\.(png|jpe?g|gif|webp|avif|svg)$/.test(path)) return "image";
+  if (/\.(mp4|webm|mov|m4v)$/.test(path)) return "video";
+  if (/\.(mp3|wav|ogg|m4a)$/.test(path)) return "audio";
+  return "link";
+}
+
 /**
  * Live view of the commit DAG.
  *
- * Shows the execution status of every step and the symbolic-to-production
- * resolution (`staged://stripe/refund/01J…` → `re_live_9918`).
+ * Shows the execution status of every step, the symbolic-to-production
+ * resolution (`staged://stripe/refund/01J…` → `re_live_9918`), and the
+ * generated output preview for media steps (Hedra video/image/audio).
  */
 export function CommitDagLiveView(props: CommitDagLiveViewProps) {
   const { steps, resolutions = [], className } = props;
@@ -54,6 +69,7 @@ export function CommitDagLiveView(props: CommitDagLiveViewProps) {
       <ol className="divide-y divide-zinc-200 dark:divide-zinc-800">
         {ordered.map((step) => {
           const resolution = resolutionByStep.get(step.stepKey);
+          const previewKind = step.outputUrl ? outputPreviewKind(step) : undefined;
           return (
             <li key={step.stepKey} className="flex flex-col gap-1.5 px-4 py-3">
               <div className="flex flex-wrap items-center gap-2">
@@ -88,6 +104,58 @@ export function CommitDagLiveView(props: CommitDagLiveViewProps) {
                     {resolution?.to ?? step.productionResourceId ?? "pending"}
                   </span>
                 </p>
+              ) : null}
+
+              {step.hedraJobId ? (
+                <p className="font-mono text-[11px] text-zinc-500 dark:text-zinc-400">
+                  job {step.hedraJobId}
+                  {step.hedraJobStatus ? ` · ${step.hedraJobStatus}` : ""}
+                </p>
+              ) : null}
+
+              {step.outputUrl && previewKind ? (
+                <figure
+                  data-output-url={step.outputUrl}
+                  data-output-kind={previewKind}
+                  className="flex flex-col gap-1.5 rounded-md border border-zinc-200 bg-zinc-50 p-2 dark:border-zinc-800 dark:bg-zinc-900"
+                >
+                  {previewKind === "image" ? (
+                    <img
+                      src={step.outputUrl}
+                      alt={`${step.stepKey} output`}
+                      loading="lazy"
+                      className="max-h-64 w-auto rounded object-contain"
+                    />
+                  ) : null}
+                  {previewKind === "video" ? (
+                    <video
+                      src={step.outputUrl}
+                      controls
+                      preload="metadata"
+                      aria-label={`${step.stepKey} output`}
+                      className="max-h-64 w-full rounded"
+                    />
+                  ) : null}
+                  {previewKind === "audio" ? (
+                    <audio
+                      src={step.outputUrl}
+                      controls
+                      preload="metadata"
+                      aria-label={`${step.stepKey} output`}
+                      className="w-full"
+                    />
+                  ) : null}
+                  <figcaption className="truncate font-mono text-[11px] text-zinc-500 dark:text-zinc-400">
+                    <a
+                      href={step.outputUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="underline decoration-zinc-400 underline-offset-2 hover:text-zinc-700 dark:hover:text-zinc-200"
+                    >
+                      {step.outputUrl}
+                    </a>
+                  </figcaption>
+                </figure>
               ) : null}
 
               {step.errorSummary ? (

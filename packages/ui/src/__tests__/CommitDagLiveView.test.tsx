@@ -79,4 +79,73 @@ describe("CommitDagLiveView", () => {
     expect(screen.getAllByText("depends on step_1")).toHaveLength(2);
     expect(screen.getByText("waiting for provider")).toBeInTheDocument();
   });
+
+  it("shows image and video output previews with their URLs", () => {
+    const mediaSteps: DagStep[] = [
+      {
+        stepKey: "step_1",
+        orderIndex: 1,
+        connector: "hedra",
+        action: "hedra.video.generate",
+        reversibilityTier: "IRREVERSIBLE_OUTBOX",
+        status: "SUCCEEDED",
+        dependsOnStepKeys: [],
+        hedraJobId: "job_video_1",
+        hedraJobStatus: "COMPLETED",
+        outputUrl: "https://cdn.example/output.mp4",
+        outputContentType: "video/mp4",
+      },
+      {
+        stepKey: "step_2",
+        orderIndex: 2,
+        connector: "hedra",
+        action: "hedra.image.generate",
+        reversibilityTier: "IRREVERSIBLE_OUTBOX",
+        status: "SUCCEEDED",
+        dependsOnStepKeys: ["step_1"],
+        hedraJobId: "job_image_1",
+        hedraJobStatus: "COMPLETED",
+        outputUrl: "https://cdn.example/cover.png",
+        outputContentType: "image/png",
+      },
+    ];
+    const { container } = render(
+      <CommitDagLiveView steps={mediaSteps} />,
+    );
+
+    const video = container.querySelector("video");
+    expect(video).not.toBeNull();
+    expect(video?.getAttribute("src")).toBe("https://cdn.example/output.mp4");
+    const image = container.querySelector("img");
+    expect(image).not.toBeNull();
+    expect(image?.getAttribute("src")).toBe("https://cdn.example/cover.png");
+    expect(
+      container.querySelector('[data-output-kind="video"]')?.getAttribute("data-output-url"),
+    ).toBe("https://cdn.example/output.mp4");
+    expect(
+      container.querySelector('[data-output-kind="image"]')?.getAttribute("data-output-url"),
+    ).toBe("https://cdn.example/cover.png");
+    expect(screen.getByText("https://cdn.example/output.mp4")).toBeInTheDocument();
+    expect(screen.getByText("https://cdn.example/cover.png")).toBeInTheDocument();
+  });
+
+  it("infers the preview kind from the URL when no content type is set", () => {
+    const { container } = render(
+      <CommitDagLiveView
+        steps={[
+          {
+            stepKey: "step_1",
+            orderIndex: 1,
+            connector: "hedra",
+            action: "hedra.image.generate",
+            reversibilityTier: "IRREVERSIBLE_OUTBOX",
+            status: "SUCCEEDED",
+            dependsOnStepKeys: [],
+            outputUrl: "https://cdn.example/generated.jpg",
+          },
+        ]}
+      />,
+    );
+    expect(container.querySelector('img[src="https://cdn.example/generated.jpg"]')).not.toBeNull();
+  });
 });

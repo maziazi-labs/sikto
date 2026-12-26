@@ -76,6 +76,10 @@ interface ConvexStepDoc {
   omitted: boolean;
   status: StepStatus;
   productionResourceId?: string;
+  hedraJobId?: string;
+  hedraJobStatus?: string;
+  outputUrl?: string;
+  outputContentType?: string;
   errorSummary?: string;
   sentryEventId?: string;
 }
@@ -254,6 +258,12 @@ function toDagStep(step: ConvexStepDoc): DagStep {
     ...(step.symbolicHandle ? { symbolicHandle: step.symbolicHandle } : {}),
     ...(step.productionResourceId
       ? { productionResourceId: step.productionResourceId }
+      : {}),
+    ...(step.hedraJobId ? { hedraJobId: step.hedraJobId } : {}),
+    ...(step.hedraJobStatus ? { hedraJobStatus: step.hedraJobStatus } : {}),
+    ...(step.outputUrl ? { outputUrl: step.outputUrl } : {}),
+    ...(step.outputContentType
+      ? { outputContentType: step.outputContentType }
       : {}),
     dependsOnStepKeys: [...step.dependsOnStepKeys],
     ...(step.errorSummary ? { errorSummary: step.errorSummary } : {}),

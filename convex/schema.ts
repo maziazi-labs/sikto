@@ -121,6 +121,14 @@ export default defineSchema({
     dispatchedAt: v.optional(v.number()),
     productionResourceId: v.optional(v.string()),
     productionOutputJson: v.optional(v.string()),
+    /** Hedra v3 job id when the step dispatched a live generation. */
+    hedraJobId: v.optional(v.string()),
+    /** Last observed Hedra job status (`IN_QUEUE`, `COMPLETED`, `FAILED`, ...). */
+    hedraJobStatus: v.optional(v.string()),
+    /** Output URL of the generated asset (live Hedra output or sandbox placeholder). */
+    outputUrl: v.optional(v.string()),
+    /** MIME type of the output, used by the DAG view to choose a preview. */
+    outputContentType: v.optional(v.string()),
     errorSummary: v.optional(v.string()),
     sentryEventId: v.optional(v.string()),
   }).index("by_changeSet_order", ["changeSetId", "orderIndex"]),
