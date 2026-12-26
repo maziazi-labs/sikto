@@ -1,9 +1,13 @@
-import { useEffect, useState } from "react";
+import * as Dialog from "@radix-ui/react-dialog";
+import { useRef, useState } from "react";
 
 import { cx } from "../lib/cx";
+import { formatUsd } from "../lib/format";
 import type { ConflictRow } from "../models";
 import { useOptionalSiktoTransport } from "../transport";
 import type { ConflictResolution } from "../types";
+import { Button } from "./Button";
+import { Tag } from "./Tag";
 
 export interface ThreeWayConflictModalProps {
   /** Renders the modal only when `true`. */
@@ -16,7 +20,7 @@ export interface ThreeWayConflictModalProps {
   resourceLabel?: string;
   /** Conflicting fields with snapshot, production, and planned values. */
   rows: ConflictRow[];
-  /** `Force Apply` is reserved for workspace admins. */
+  /** Accepted from existing callers; Force Apply stays off for everyone. */
   canForceApply?: boolean;
   /** Called with the reviewer resolution. */
   onResolve?: (resolution: ConflictResolution) => void | Promise<void>;
@@ -26,12 +30,33 @@ export interface ThreeWayConflictModalProps {
   className?: string;
 }
 
+const MONEY_FIELD = /amount|balanceUsd|cost|price/i;
+
+function isMoneyField(field: string): boolean {
+  return MONEY_FIELD.test(field);
+}
+
+function formatValue(value: string, field: string): string {
+  if (!isMoneyField(field) || value.includes("$")) return value;
+  const numeric = Number(value);
+  if (value.trim() === "" || !Number.isFinite(numeric)) return value;
+  return formatUsd(field.includes("amount_refunded") ? numeric / 100 : numeric);
+}
+
+function isHashMismatchRow(row: ConflictRow): boolean {
+  return [row.snapshotAgentValue, row.productionValue, row.agentPlanValue].some(
+    (value) => value.includes("(hash mismatch)"),
+  );
+}
+
 /**
- * 3-way business merge conflict modal.
+ * 3-way business merge conflict dialog.
  *
- * Shows the agent snapshot, the current production value, and the agent plan
- * side by side, and offers the three reviewer resolutions: drop the step,
- * re-run the agent with fresh state, or force apply (admin only).
+ * Shows what the agent saw, what production says now, and what the agent
+ * wants as three slabs. The production slab slips out of line. Force Apply is
+ * always off: `changeSets:resolveConflict` accepts only `DROP_STEP` and
+ * `RERUN_AGENT`. Radix Dialog owns focus entry, focus trapping, Escape and
+ * focus return.
  */
 export function ThreeWayConflictModal(props: ThreeWayConflictModalProps) {
   const {
@@ -41,7 +66,6 @@ export function ThreeWayConflictModal(props: ThreeWayConflictModalProps) {
     connector,
     resourceLabel,
     rows,
-    canForceApply = false,
     onResolve,
     onRerunAgent,
     onClose,
@@ -51,25 +75,27 @@ export function ThreeWayConflictModal(props: ThreeWayConflictModalProps) {
   const transport = useOptionalSiktoTransport();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const openerRef = useRef<HTMLElement | null>(null);
 
-  useEffect(() => {
-    if (!open || !onClose) {
-      return;
-    }
-    function handleKeyDown(event: KeyboardEvent) {
-      if (event.key === "Escape") {
-        onClose?.();
-      }
-    }
-    window.addEventListener("keydown", handleKeyDown);
-    return () => {
-      window.removeEventListener("keydown", handleKeyDown);
-    };
-  }, [onClose, open]);
+  const visibleRows = rows.filter((row) => !isHashMismatchRow(row));
+  const primaryRow =
+    visibleRows.find((row) => isMoneyField(row.field)) ?? visibleRows[0];
+  const secondaryRows = primaryRow
+    ? visibleRows.filter((row) => row !== primaryRow)
+    : [];
+  const isWallet =
+    connector === "hedra" ||
+    visibleRows.some((row) => row.field.includes("wallet.balanceUsd"));
 
-  if (!open) {
-    return null;
-  }
+  const title = isWallet
+    ? "The Hedra wallet changed"
+    : "Production already refunded this charge";
+  const stopped = isWallet
+    ? "The merge stopped. No job started."
+    : "The merge stopped. Nothing was sent.";
+  const fieldPath = primaryRow
+    ? `${resourceLabel ?? connector ?? ""} ${primaryRow.field}`.trim()
+    : (resourceLabel ?? stepKey);
 
   async function resolve(resolution: ConflictResolution) {
     setBusy(true);
@@ -105,141 +131,174 @@ export function ThreeWayConflictModal(props: ThreeWayConflictModalProps) {
     }
   }
 
-  const titleId = `sikto-conflict-${changeSetId}-${stepKey}`;
+  const dropTitle = isWallet ? "Leave out the video" : "Leave out the refund";
+  const dropResult = isWallet
+    ? "Keep the other steps. They can still run after you approve again."
+    : "Keep the other steps. The email that waits for the refund is left out too.";
+  const rerunResult = isWallet
+    ? "It reads the wallet as it is now and opens a new version."
+    : "It reads production as it is now and opens a new version.";
+  const forceTitle = isWallet ? "Run every job anyway" : "Send the refund anyway";
+  const forceResult = isWallet
+    ? "This demo keeps it off, because the wallet cannot pay for every job."
+    : "This demo keeps it off, because Stripe already has this refund.";
 
   return (
-    <div
-      className={cx(
-        "fixed inset-0 z-50 flex items-center justify-center bg-zinc-950/60 p-4",
-        className,
-      )}
+    <Dialog.Root
+      open={open}
+      onOpenChange={(nextOpen) => {
+        if (!nextOpen) onClose?.();
+      }}
     >
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby={titleId}
-        className="flex max-h-[90vh] w-full max-w-3xl flex-col overflow-hidden rounded-xl border border-zinc-200 bg-white shadow-xl dark:border-zinc-800 dark:bg-zinc-950"
-      >
-        <header className="flex items-start justify-between gap-4 border-b border-zinc-200 px-5 py-3 dark:border-zinc-800">
-          <div>
-            <h2
-              id={titleId}
-              className="text-sm font-semibold tracking-tight text-zinc-900 dark:text-zinc-100"
-            >
-              3-way business merge conflict
-            </h2>
-            <p className="mt-0.5 font-mono text-[11px] text-zinc-500 dark:text-zinc-400">
-              {connector ? `${connector} · ` : ""}
-              {resourceLabel ?? stepKey} · {stepKey}
-            </p>
+      <Dialog.Portal>
+        <Dialog.Overlay className="fixed inset-0 z-50 bg-surface-scrim" />
+        <Dialog.Content
+          onOpenAutoFocus={() => {
+            openerRef.current =
+              document.activeElement instanceof HTMLElement
+                ? document.activeElement
+                : null;
+          }}
+          onCloseAutoFocus={(event) => {
+            event.preventDefault();
+            openerRef.current?.focus();
+          }}
+          className={cx(
+            "fixed inset-0 z-50 flex flex-col overflow-y-auto bg-surface-raised text-ink-body focus:outline-none",
+            "sm:inset-auto sm:left-1/2 sm:top-1/2 sm:max-h-[90vh] sm:w-[min(1440px,calc(100vw-2rem))] sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-panel sm:border sm:border-line-hairline",
+            className,
+          )}
+        >
+          <header className="flex flex-wrap items-start justify-between gap-4 border-b border-line-hairline px-4 py-4 sm:px-12 sm:py-6">
+            <div>
+              <Dialog.Title className="text-title font-semibold tracking-tight text-ink-primary">
+                {title}
+              </Dialog.Title>
+              <Dialog.Description className="mt-2 text-review">
+                {stopped}
+              </Dialog.Description>
+              <p className="mt-1 font-mono text-support text-ink-muted">
+                {fieldPath}
+              </p>
+            </div>
+            {onClose ? (
+              <Dialog.Close asChild>
+                <Button variant="secondary">Decide later</Button>
+              </Dialog.Close>
+            ) : null}
+          </header>
+
+          <div className="flex flex-1 flex-col gap-8 px-4 py-6 sm:px-12 sm:py-8">
+            {primaryRow ? (
+              <div className="grid grid-cols-1 gap-6 sm:grid-cols-3 sm:gap-4">
+                <div className="flex flex-col gap-2">
+                  <span className="text-support font-medium text-ink-body">
+                    When the agent looked
+                  </span>
+                  <div className="bg-ink-primary px-6 py-8 text-ink-on-slab">
+                    <p className="break-words font-mono text-value-phone font-semibold">
+                      {formatValue(primaryRow.snapshotAgentValue, primaryRow.field)}
+                    </p>
+                  </div>
+                </div>
+                <div
+                  className="ml-6 flex flex-col gap-2 sm:ml-0 sm:mt-12"
+                  data-slab="production"
+                >
+                  <span className="flex items-center gap-2 text-support font-medium text-role-production">
+                    Production now <Tag tone="production" />
+                  </span>
+                  <div className="bg-role-production px-6 py-8 text-ink-on-slab">
+                    <p className="break-words font-mono text-value-phone font-semibold">
+                      {formatValue(primaryRow.productionValue, primaryRow.field)}
+                    </p>
+                  </div>
+                </div>
+                <div className="flex flex-col gap-2">
+                  <span className="text-support font-medium text-role-agent">
+                    The agent wants
+                  </span>
+                  <div className="bg-role-agent px-6 py-8 text-ink-on-slab">
+                    <p className="break-words font-mono text-value-phone font-semibold">
+                      {formatValue(primaryRow.agentPlanValue, primaryRow.field)}
+                    </p>
+                  </div>
+                </div>
+              </div>
+            ) : null}
+
+            {secondaryRows.length > 0 ? (
+              <ul className="space-y-2 text-support">
+                {secondaryRows.map((row) => (
+                  <li key={row.field} className="font-mono text-ink-body">
+                    <span className="font-medium text-ink-primary">{row.field}</span>
+                    {": "}
+                    {[
+                      formatValue(row.snapshotAgentValue, row.field),
+                      formatValue(row.productionValue, row.field),
+                      formatValue(row.agentPlanValue, row.field),
+                    ].join(" · ")}
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+
+            <div className="grid grid-cols-1 gap-6 sm:grid-cols-3 sm:gap-4">
+              <section className="flex flex-col gap-4 border-t border-line-hairline pt-4">
+                <div>
+                  <h3 className="text-body font-semibold text-ink-primary">
+                    {dropTitle}
+                  </h3>
+                  <p className="mt-2 text-review">{dropResult}</p>
+                </div>
+                <Button
+                  variant="secondary"
+                  disabled={busy}
+                  onClick={() => {
+                    void resolve("DROP_STEP");
+                  }}
+                >
+                  Drop Step
+                </Button>
+              </section>
+              <section className="flex flex-col gap-4 border-t border-line-hairline pt-4">
+                <div>
+                  <h3 className="text-body font-semibold text-ink-primary">
+                    Let the agent plan again
+                  </h3>
+                  <p className="mt-2 text-review">{rerunResult}</p>
+                </div>
+                <Button
+                  variant="secondary"
+                  disabled={busy}
+                  onClick={() => {
+                    void rerunAgent();
+                  }}
+                >
+                  Re-run Agent
+                </Button>
+              </section>
+              <section className="flex flex-col gap-4 border-t border-line-hairline pt-4">
+                <div>
+                  <h3 className="text-body font-semibold text-ink-primary">
+                    {forceTitle}
+                  </h3>
+                  <p className="mt-2 text-review">{forceResult}</p>
+                </div>
+                <Button variant="danger" disabled>
+                  Force Apply
+                </Button>
+              </section>
+            </div>
+
+            {error ? (
+              <p className="text-review text-role-permanent" role="alert">
+                {error}
+              </p>
+            ) : null}
           </div>
-          {onClose ? (
-            <button
-              type="button"
-              onClick={onClose}
-              aria-label="Close conflict dialog"
-              className="rounded-md px-2 py-1 text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
-            >
-              ✕
-            </button>
-          ) : null}
-        </header>
-
-        <div className="overflow-auto px-5 py-4">
-          <table className="w-full table-fixed border-collapse text-left">
-            <thead>
-              <tr className="border-b border-zinc-200 dark:border-zinc-800">
-                <th scope="col" className="w-1/5 pb-2 text-[11px] font-semibold uppercase tracking-wide text-zinc-500 dark:text-zinc-400">
-                  Field
-                </th>
-                <th scope="col" className="w-[26%] pb-2 text-[11px] font-semibold uppercase tracking-wide text-zinc-500 dark:text-zinc-400">
-                  Snapshot saat Agent Run
-                </th>
-                <th scope="col" className="w-[26%] pb-2 text-[11px] font-semibold uppercase tracking-wide text-zinc-500 dark:text-zinc-400">
-                  Produksi Saat Ini
-                </th>
-                <th scope="col" className="w-[26%] pb-2 text-[11px] font-semibold uppercase tracking-wide text-zinc-500 dark:text-zinc-400">
-                  Rencana Agent
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((row) => (
-                <tr key={row.field} className="border-b border-zinc-100 last:border-0 dark:border-zinc-900">
-                  <th scope="row" className="py-2 pr-3 align-top font-mono text-[11px] font-medium text-zinc-600 dark:text-zinc-300">
-                    {row.field}
-                  </th>
-                  <td className="py-2 pr-3 align-top font-mono text-[12px] text-zinc-500 dark:text-zinc-400">
-                    {row.snapshotAgentValue}
-                  </td>
-                  <td
-                    className={cx(
-                      "py-2 pr-3 align-top font-mono text-[12px]",
-                      row.drifted
-                        ? "font-semibold text-red-700 dark:text-red-300"
-                        : "text-zinc-600 dark:text-zinc-300",
-                    )}
-                  >
-                    {row.productionValue}
-                    {row.drifted ? (
-                      <span className="ml-1 rounded bg-red-500/10 px-1 py-px text-[10px] font-medium uppercase tracking-wide text-red-700 dark:text-red-300">
-                        berubah
-                      </span>
-                    ) : null}
-                  </td>
-                  <td className="py-2 align-top font-mono text-[12px] text-zinc-900 dark:text-zinc-100">
-                    {row.agentPlanValue}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-
-          {error ? (
-            <p className="mt-3 text-[12px] text-red-600 dark:text-red-400" role="alert">
-              {error}
-            </p>
-          ) : null}
-        </div>
-
-        <footer className="flex flex-wrap items-center justify-end gap-2 border-t border-zinc-200 bg-zinc-50/70 px-5 py-3 dark:border-zinc-800 dark:bg-zinc-900/40">
-          <button
-            type="button"
-            disabled={busy}
-            onClick={() => {
-              void resolve("DROP_STEP");
-            }}
-            className="rounded-md border border-zinc-300 bg-white px-3 py-1.5 text-[12px] font-medium text-zinc-800 hover:bg-zinc-100 disabled:cursor-not-allowed disabled:opacity-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100 dark:hover:bg-zinc-800"
-          >
-            Drop Step
-          </button>
-          <button
-            type="button"
-            disabled={busy}
-            onClick={() => {
-              void rerunAgent();
-            }}
-            className="rounded-md border border-zinc-300 bg-white px-3 py-1.5 text-[12px] font-medium text-zinc-800 hover:bg-zinc-100 disabled:cursor-not-allowed disabled:opacity-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100 dark:hover:bg-zinc-800"
-          >
-            Re-run Agent
-          </button>
-          <button
-            type="button"
-            disabled={busy || !canForceApply}
-            title={
-              canForceApply
-                ? "Apply the agent plan on top of production drift"
-                : "Force Apply requires the admin role"
-            }
-            onClick={() => {
-              void resolve("FORCE_APPLY");
-            }}
-            className="rounded-md bg-red-600 px-3 py-1.5 text-[12px] font-medium text-white hover:bg-red-500 disabled:cursor-not-allowed disabled:opacity-40"
-          >
-            Force Apply (Admin Only)
-          </button>
-        </footer>
-      </div>
-    </div>
+        </Dialog.Content>
+      </Dialog.Portal>
+    </Dialog.Root>
   );
 }
