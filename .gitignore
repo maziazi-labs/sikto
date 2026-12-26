@@ -43,7 +43,6 @@ Thumbs.db
 !/AGENTS.md
 !/CLAUDE.md
 !/hackathon.md
-!/DESIGN.md
 
 # Structured official directories (skills, GitHub templates, public docs, package READMEs)
 !.agents/**/*.md
