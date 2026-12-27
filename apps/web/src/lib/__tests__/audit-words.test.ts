@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { describeAudit, type AuditStep } from "../audit-words";
+import { approvedByLine, describeAudit, type AuditStep } from "../audit-words";
 
 const step = (
   orderIndex: number,
@@ -89,5 +89,42 @@ describe("describeAudit", () => {
       "Reopened the support issue",
       "SOMETHING_NEW",
     ]);
+  });
+});
+
+describe("approvedByLine", () => {
+  const approval = (actorId: string) => ({
+    decision: "APPROVE",
+    jti: "approval:cs",
+    createdAt: 10,
+    actorId,
+  });
+
+  it("names the signed-in person from the session", () => {
+    expect(
+      approvedByLine(
+        [approval("user_01KDEMO7R2")],
+        { id: "user_01KDEMO7R2", name: "Dana Reyes" },
+      ),
+    ).toBe("Approved by Dana Reyes");
+  });
+
+  it("shows another account's id", () => {
+    expect(
+      approvedByLine(
+        [approval("user_other")],
+        { id: "user_01KDEMO7R2", name: "Dana Reyes" },
+      ),
+    ).toBe("Approved by user_other");
+  });
+
+  it("keeps the visitor label for sandbox approvals", () => {
+    expect(approvedByLine([approval("sandbox:visitor-a")])).toBe(
+      "Approved by a visitor",
+    );
+  });
+
+  it("says when nothing was approved yet", () => {
+    expect(approvedByLine([])).toBe("Not approved yet");
   });
 });

@@ -28,6 +28,25 @@ export interface AuditApproval {
   decision: string;
   jti: string;
   createdAt: number;
+  actorId?: string;
+}
+
+/** Who approved, resolved from the approval actor and the signed-in session. */
+export function approvedByLine(
+  approvals: readonly AuditApproval[],
+  user: { id: string; name: string | null } | null = null,
+): string {
+  const approval = [...approvals]
+    .reverse()
+    .find((item) => item.decision === "APPROVE");
+  if (!approval) return "Not approved yet";
+  if (user && approval.actorId === user.id && user.name) {
+    return `Approved by ${user.name}`;
+  }
+  if (approval.actorId?.startsWith("sandbox:")) {
+    return "Approved by a visitor";
+  }
+  return `Approved by ${approval.actorId}`;
 }
 
 interface StepWords {

@@ -8,6 +8,7 @@ import { Button } from "@sikto/ui";
 
 import { MessagePage } from "../components/message-page";
 import {
+  approvedByLine,
   describeAudit,
   type AuditApproval,
   type AuditLane,
@@ -70,20 +71,6 @@ function pickAuditChangeSet(
   if (!list || list.length === 0) return undefined;
   const byAge = [...list].sort((a, b) => a.createdAt - b.createdAt);
   return byAge.find((item) => item.status === "OPEN") ?? list[0];
-}
-
-function approvedByLine(
-  approvals: ApprovalDoc[],
-  user: { id: string; name: string | null } | null = null,
-): string {
-  const approval = [...approvals]
-    .reverse()
-    .find((item) => item.decision === "APPROVE");
-  if (!approval) return "Not approved yet";
-  if (user && approval.actorId === user.id && user.name) {
-    return `Approved by ${user.name}`;
-  }
-  return `Approved by ${approval.actorId}`;
 }
 
 /** Time of day, the same for everyone who reads the record. */
