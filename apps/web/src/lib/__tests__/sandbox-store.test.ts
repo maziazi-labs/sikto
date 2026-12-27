@@ -101,6 +101,30 @@ describe("SandboxStore deterministic PR inbox flow", () => {
       "SUCCEEDED",
     );
   });
+
+  it("skips a left-out step and the steps that wait for it when merging", async () => {
+    const store = new SandboxStore();
+    store.updateStep(DEMO_ID, "step_3", { omitted: true });
+    await store.approveAndLock(DEMO_ID, store.get(DEMO_ID).changeSet.planHash);
+    const record = store.getRecord(DEMO_ID);
+    expect(record.status).toBe("MERGED");
+    const refund = record.steps.find((step) => step.stepKey === "step_3");
+    const email = record.steps.find((step) => step.stepKey === "step_4");
+    expect(refund?.omitted).toBe(true);
+    expect(refund?.productionResourceId).toBeUndefined();
+    expect(email?.status).toBe("SKIPPED");
+    expect(record.sentEmails).toHaveLength(0);
+  });
+
+  it("does not fail a merge when the failed step is left out", async () => {
+    const store = new SandboxStore();
+    store.toggleFailure(DEMO_ID, "step_3");
+    store.updateStep(DEMO_ID, "step_3", { omitted: true });
+    await store.approveAndLock(DEMO_ID, store.get(DEMO_ID).changeSet.planHash);
+    const record = store.getRecord(DEMO_ID);
+    expect(record.status).toBe("MERGED");
+    expect(record.recoveryPr).toBeUndefined();
+  });
 });
 
 describe("signed audit ledger", () => {

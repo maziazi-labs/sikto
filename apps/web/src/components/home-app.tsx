@@ -23,6 +23,14 @@ function SandboxHome({ initialChangeSetId }: { initialChangeSetId?: string }) {
   const [selectedId, setSelectedId] = useState<string | undefined>(initialChangeSetId);
   const data = useSandboxSiktoData(selectedId);
   const record = data.record;
+  const parentRecord = (() => {
+    if (!record?.parentChangeSetId) return undefined;
+    try {
+      return data.transport.getRecord(record.parentChangeSetId);
+    } catch {
+      return undefined;
+    }
+  })();
 
   const homeData = useMemo<HomeData>(
     () => ({
@@ -41,6 +49,9 @@ function SandboxHome({ initialChangeSetId }: { initialChangeSetId?: string }) {
       })),
       simulatedDrift: record?.simulatedDrift ?? false,
       simulatedFailureStepKey: record?.simulatedFailureStepKey ?? null,
+      ...(parentRecord
+        ? { recoverySteps: parentRecord.steps }
+        : {}),
       ...(record?.recoveryPr
         ? {
             recovery: {

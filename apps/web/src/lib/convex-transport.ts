@@ -17,6 +17,7 @@ import { makeFunctionReference } from "convex/server";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 
 import type {
+  ApprovalEvent,
   AuditLedgerEntry,
   ChangeSetBundle,
   ChangeSetFilter,
@@ -26,6 +27,7 @@ import type {
   ConflictRow,
   DagStep,
   PrInboxItem,
+  ReadSnapshot,
   ReconcileDecision,
   ReversibilityTier,
   SemanticDiffEntry,
@@ -36,6 +38,7 @@ import type {
   StepStatus,
   TargetEnvironment,
 } from "@sikto/ui";
+import { omitStepOrder } from "@sikto/ui";
 
 import { sandboxStore, sandboxTransport } from "./sandbox-store";
 import type { SandboxChangeSet, SandboxStep } from "./sandbox-store";
@@ -92,10 +95,39 @@ interface ConvexAuditDoc {
   timestamp: number;
 }
 
+interface ConvexReadSnapshotDoc {
+  connector: string;
+  resourceType: string;
+  resourceId: string;
+  watchedFields: string[];
+  watchedValuesJson: string;
+  fieldHash: string;
+  etagOrUpdatedAt?: string;
+  capturedAt: number;
+}
+
+interface ConvexApprovalDoc {
+  orgId?: string;
+  changeSetId?: string;
+  revision: number;
+  planHash: string;
+  actorId: string;
+  actorRole: string;
+  decision: "APPROVE" | "REJECT" | "EDIT";
+  channel?: string;
+  signature?: string;
+  jti?: string;
+  issuedAt?: number;
+  expiresAt?: number;
+  createdAt?: number;
+}
+
 interface ConvexBundleDoc {
   changeSet: ConvexChangeSetDoc;
   steps: ConvexStepDoc[];
   auditEntries: ConvexAuditDoc[];
+  readSnapshots?: ConvexReadSnapshotDoc[];
+  approvals?: ConvexApprovalDoc[];
 }
 
 type ListArgs = {
@@ -251,6 +283,7 @@ function toInboxItem(
 }
 
 function toDagStep(step: ConvexStepDoc): DagStep {
+  const diff = readStepDiff(step);
   return {
     stepKey: step.stepKey,
     orderIndex: step.orderIndex,
@@ -271,6 +304,9 @@ function toDagStep(step: ConvexStepDoc): DagStep {
     dependsOnStepKeys: [...step.dependsOnStepKeys],
     ...(step.errorSummary ? { errorSummary: step.errorSummary } : {}),
     ...(step.sentryEventId ? { sentryEventId: step.sentryEventId } : {}),
+    args: parseJson<Record<string, unknown>>(step.argsJson, {}),
+    diff,
+    omitted: step.omitted,
   };
 }
 
@@ -338,6 +374,47 @@ function toConflictRows(doc: ConvexChangeSetDoc): ConflictRow[] {
   }));
 }
 
+function toReadSnapshot(snapshot: ConvexReadSnapshotDoc): ReadSnapshot {
+  return {
+    connector: snapshot.connector,
+    resourceType: snapshot.resourceType,
+    resourceId: snapshot.resourceId,
+    watchedFields: [...snapshot.watchedFields],
+    watchedValuesJson: snapshot.watchedValuesJson,
+    fieldHash: snapshot.fieldHash,
+    ...(snapshot.etagOrUpdatedAt !== undefined
+      ? { etagOrUpdatedAt: snapshot.etagOrUpdatedAt }
+      : {}),
+    capturedAt: snapshot.capturedAt,
+  };
+}
+
+function toApprovalEvent(approval: ConvexApprovalDoc): ApprovalEvent {
+  return {
+    ...(approval.orgId !== undefined ? { orgId: approval.orgId } : {}),
+    ...(approval.changeSetId !== undefined
+      ? { changeSetId: approval.changeSetId }
+      : {}),
+    revision: approval.revision,
+    planHash: approval.planHash,
+    actorId: approval.actorId,
+    actorRole: approval.actorRole,
+    decision: approval.decision,
+    ...(approval.channel !== undefined ? { channel: approval.channel } : {}),
+    ...(approval.signature !== undefined
+      ? { signature: approval.signature }
+      : {}),
+    ...(approval.jti !== undefined ? { jti: approval.jti } : {}),
+    ...(approval.issuedAt !== undefined ? { issuedAt: approval.issuedAt } : {}),
+    ...(approval.expiresAt !== undefined
+      ? { expiresAt: approval.expiresAt }
+      : {}),
+    ...(approval.createdAt !== undefined
+      ? { createdAt: approval.createdAt }
+      : {}),
+  };
+}
+
 function toBundle(bundle: ConvexBundleDoc): ChangeSetBundle {
   return {
     changeSet: {
@@ -356,6 +433,9 @@ function toBundle(bundle: ConvexBundleDoc): ChangeSetBundle {
       }),
     ),
     conflicts: toConflictRows(bundle.changeSet),
+    // F3: snapshots and approvals must reach the screen, not be dropped here.
+    readSnapshots: (bundle.readSnapshots ?? []).map(toReadSnapshot),
+    approvals: (bundle.approvals ?? []).map(toApprovalEvent),
   };
 }
 
@@ -497,6 +577,25 @@ export class ConvexTransport implements SiktoTransport {
       return sandboxTransport.updateStepArgs(changeSetId, stepKey, patch);
     }
     if (patch.omitted !== undefined) {
+      // F4: Convex refuses to leave out a step that other steps wait for.
+      // Omit the waiting steps first (leaves first), then the chosen step.
+      if (patch.omitted) {
+        const order = omitStepOrder(this.runtime.bundle?.steps ?? [], stepKey);
+        for (const candidate of order) {
+          if (candidate === stepKey) continue;
+          const waiting = this.runtime.bundle?.steps.find(
+            (entry) => entry.stepKey === candidate,
+          );
+          if (waiting?.omitted) continue;
+          await this.runtime.invokeMutation(toggleOmitStepRef, {
+            changeSetId,
+            stepKey: candidate,
+            omitted: true,
+            channel: "web_ui",
+            demoSessionId: this.listArgs.demoSessionId,
+          });
+        }
+      }
       const result = await this.runtime.invokeMutation(toggleOmitStepRef, {
         changeSetId,
         stepKey,

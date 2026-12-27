@@ -62,6 +62,9 @@ export type { Slab, SlabsProps } from "./components/Slabs";
 export { CommitDagLiveView } from "./components/CommitDagLiveView";
 export type { CommitDagLiveViewProps } from "./components/CommitDagLiveView";
 
+export { StepRail } from "./components/StepRail";
+export type { StepRailProps } from "./components/StepRail";
+
 export { RecoveryPrBanner } from "./components/RecoveryPrBanner";
 export type {
   AmbiguousStep,
@@ -94,11 +97,13 @@ export type {
 } from "./transport";
 
 export type {
+  ApprovalEvent,
   AuditLedgerEntry,
   ConflictRow,
   DagStep,
   HandleResolution,
   PrInboxItem,
+  ReadSnapshot,
   SemanticDiffEntry,
 } from "./models";
 
@@ -118,3 +123,41 @@ export type {
 
 export { cx } from "./lib/cx";
 export { formatTimestamp, formatUsd, splitSubstitutions, truncateHash } from "./lib/format";
+
+export {
+  blockedDependencies,
+  blockedStepKeys,
+  createStepPriceEstimator,
+  dependentStepKeys,
+  describeRecoveryFinished,
+  describeStepSystem,
+  describeStepTitle,
+  describeStepWarning,
+  editableFieldsForStep,
+  estimateStepCost,
+  hedraMediaFor,
+  hedraStepPriceInput,
+  isEmailStep,
+  isHedraStep,
+  omitStepOrder,
+  presentStepValues,
+  resolveStepReferences,
+  simulatedHedraStepPriceEstimator,
+  stepNumber,
+  summarizePlanCost,
+} from "./lib/step-copy";
+export type {
+  CostableStep,
+  DependentStep,
+  HedraMedia,
+  HedraPriceSourceLike,
+  HedraStepPriceEstimator,
+  HedraStepPriceInput,
+  PlanCostSummary,
+  PresentStepValuesInput,
+  StepCopyStep,
+  StepCostEstimate,
+  StepPriceLabel,
+  StepReferenceSource,
+  StepValueLine,
+} from "./lib/step-copy";
