@@ -150,11 +150,12 @@ jobs:
       use-self-hosted: ${{ !inputs.force-github-runner }}
       working-directory: apps/web
       container-image: mirror.gcr.io/library/node:22-bookworm-slim
-      # VITE_CONVEX_URL is a public client value inlined at build time.
+      # VITE_CONVEX_URL and VITE_SENTRY_ORG_SLUG are public client values
+      # inlined at build time; the Sentry org slug is public.
       build-command: >-
         corepack enable &&
         pnpm install --frozen-lockfile &&
-        VITE_CONVEX_URL=https://enchanted-dove-416.convex.cloud pnpm run build
+        VITE_CONVEX_URL=https://enchanted-dove-416.convex.cloud VITE_SENTRY_ORG_SLUG=sikto pnpm run build
       health-url: ${{ github.event_name != 'pull_request' && 'https://sikto-web.maziazi.workers.dev' || '' }}
     secrets:
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
