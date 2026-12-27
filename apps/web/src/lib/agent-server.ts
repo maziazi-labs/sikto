@@ -11,7 +11,9 @@
  *
  * With no `OPENAI_API_KEY` the agent uses a deterministic mock model, which
  * keeps `npx sikto demo`, local dev, and CI keyless. Runs are limited to 10
- * per hour per client.
+ * per hour per client, shared with the Hedra agent; a failed, rate-limited or
+ * unpushed run opens the seeded case instead, so the visitor always sees a
+ * pull request.
  *
  * `runHedraAgent` is the Hedra campaign agent: with a visitor key it calls
  * Hedra's OpenAI-compatible chat completions endpoint and stages every tool
@@ -28,7 +30,7 @@ import {
   type DoubleBillingSimulation,
 } from "@sikto/registry";
 
-import { runMastraBillingAgent, type MastraRunResult } from "./agent-run";
+import { openBillingCase, type MastraRunResult } from "./agent-run";
 import {
   runHedraAgent as runHedraAgentCore,
   type RunHedraAgentInput,
@@ -137,17 +139,21 @@ export const runBillingAgent = createServerFn({ method: "POST" })
       const decision = agentRateLimiter.consume(
         clientKey(new Headers(getRequestHeaders() as HeadersInit)),
       );
-      if (!decision.allowed) throw new RateLimitedError(decision.retryAfterMs);
-      const run = await runMastraBillingAgent({
+      const opened = await openBillingCase({
         ...(data.demoSessionId ? { demoSessionId: data.demoSessionId } : {}),
+        ...(decision.allowed
+          ? {}
+          : { rateLimitRetryAfterMs: decision.retryAfterMs }),
       });
       mastra = {
-        mode: run.mode,
-        durationMs: run.durationMs,
-        stepKeys: run.changeSet.steps.map((step) => step.stepKey),
-        planHash: run.pushed?.planHash ?? run.changeSet.planHash,
-        ...(run.pushed ? { changeSetId: run.pushed.changeSetId } : {}),
-        ...(run.pushSkippedReason ? { pushSkippedReason: run.pushSkippedReason } : {}),
+        mode: opened.mode,
+        durationMs: opened.durationMs,
+        stepKeys: opened.stepKeys,
+        planHash: opened.planHash,
+        ...(opened.changeSetId ? { changeSetId: opened.changeSetId } : {}),
+        ...(opened.fallbackReason
+          ? { pushSkippedReason: opened.fallbackReason }
+          : {}),
       };
     }
 

@@ -4,6 +4,7 @@ import { Button, type ReconcileDecision } from "@sikto/ui";
 
 import { runBillingAgent } from "../lib/agent-server";
 import { useConvexSiktoData } from "../lib/convex-transport";
+import { openBillingPr } from "../lib/use-open-case";
 import { useDemoSessionId, useSandboxSiktoData } from "../lib/use-sandbox";
 import { type HomeData, type RunAgentSummary } from "./home-screen";
 import { ReviewScreen } from "./review-screen";
@@ -161,11 +162,12 @@ function ConvexHome({ initialChangeSetId }: { initialChangeSetId?: string }) {
     if (initialChangeSetId) setSelectedId(initialChangeSetId);
   }, [initialChangeSetId]);
 
-  // First visit (or after "Reset sandbox"): seed the visitor's session with
-  // the double-billing scenario. The session is empty for a brand-new
-  // `demoSessionId`, so exactly one seed is issued per session. A failed seed
-  // is not retried automatically (no tight loop): the error stays visible
-  // until the visitor retries.
+  // First visit (or after "Reset sandbox"): open the visitor's double-billing
+  // case with the Mastra agent. A run that cannot push is seeded by the
+  // server; a failed request is seeded here, so the visitor still sees a pull
+  // request. The session is empty for a brand-new `demoSessionId`, so exactly
+  // one run is issued per session. A failed seed is not retried automatically
+  // (no tight loop): the error stays visible until the visitor retries.
   useEffect(() => {
     if (!demoSessionId) return;
     if (data.loading) return;
@@ -174,8 +176,11 @@ function ConvexHome({ initialChangeSetId }: { initialChangeSetId?: string }) {
     if (seededRef.current === demoSessionId) return;
     seededRef.current = demoSessionId;
     setSeeding(true);
-    void data.transport
-      .seedScenario(demoSessionId, "double-billing")
+    void openBillingPr(demoSessionId)
+      .then(
+        (openedId) =>
+          openedId ?? data.transport.seedScenario(demoSessionId, "double-billing"),
+      )
       .then((changeSetId) => {
         if (!mountedRef.current || activeSessionRef.current !== demoSessionId) return;
         setSelectedId(changeSetId);

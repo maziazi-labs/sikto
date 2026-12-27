@@ -1,6 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
+import { createDoubleBillingScenario } from "@sikto/registry";
 
 import {
+  openBillingCase,
   pushChangeSetToConvex,
   runMastraBillingAgent,
   type ConvexStagingApi,
@@ -22,6 +24,10 @@ function fakeApi() {
       changeSetId: "cs_convex_1",
       status: "OPEN" as const,
       planHash: "convex-plan-hash",
+    }),
+    seedScenario: record("seedScenario", {
+      changeSetId: "cs_seeded_1",
+      planHash: "seeded-plan-hash",
     }),
   };
   return { api, calls };
@@ -128,6 +134,107 @@ describe("runMastraBillingAgent (mock model, no OPENAI_API_KEY)", () => {
     expect(result.pushed).toBeUndefined();
     expect(result.pushSkippedReason).toMatch(/CONVEX_URL/);
     expect(result.changeSet.steps).toHaveLength(4);
+  });
+
+  it("uses the title of the seeded case, in memory and in Convex", async () => {
+    const { api, calls } = fakeApi();
+    const seededTitle = createDoubleBillingScenario().title;
+
+    const result = await runMastraBillingAgent({}, {}, api);
+
+    expect(result.changeSet.title).toBe(seededTitle);
+    expect(calls.find((c) => c.fn === "createDraft")?.args.title).toBe(seededTitle);
+  });
+});
+
+describe("openBillingCase", () => {
+  it("opens the Mastra pull request when the run pushed", async () => {
+    const { api, calls } = fakeApi();
+
+    const opened = await openBillingCase({ demoSessionId: "visitor-7", api });
+
+    expect(opened).toMatchObject({
+      source: "mastra",
+      changeSetId: "cs_convex_1",
+      planHash: "convex-plan-hash",
+      stepKeys: ["step_1", "step_2", "step_3", "step_4"],
+    });
+    expect(calls.map((c) => c.fn)).not.toContain("seedScenario");
+  });
+
+  it("seeds the double-billing case when the run throws", async () => {
+    const { api, calls } = fakeApi();
+
+    const opened = await openBillingCase({
+      demoSessionId: "visitor-7",
+      api,
+      runAgent: async () => {
+        throw new Error("model quota exhausted");
+      },
+    });
+
+    expect(opened).toMatchObject({
+      source: "seeded",
+      changeSetId: "cs_seeded_1",
+      stepKeys: ["step_1", "step_2", "step_3", "step_4"],
+    });
+    expect(opened.fallbackReason).toMatch(/model quota exhausted/);
+    expect(calls.find((c) => c.fn === "seedScenario")?.args).toEqual({
+      demoSessionId: "visitor-7",
+      scenario: "double-billing",
+    });
+    expect(calls.map((c) => c.fn)).toEqual(["seedScenario"]);
+  });
+
+  it("seeds without calling the agent when the shared limit is reached", async () => {
+    const { api, calls } = fakeApi();
+    const runAgent = vi.fn(async () => {
+      throw new Error("the agent must not run when rate limited");
+    });
+
+    const opened = await openBillingCase({
+      demoSessionId: "judges-room",
+      api,
+      rateLimitRetryAfterMs: 30_000,
+      runAgent,
+    });
+
+    expect(runAgent).not.toHaveBeenCalled();
+    expect(opened).toMatchObject({
+      source: "seeded",
+      changeSetId: "cs_seeded_1",
+    });
+    expect(opened.fallbackReason).toMatch(/Rate limit reached/);
+    expect(calls.map((c) => c.fn)).toEqual(["seedScenario"]);
+  });
+
+  it("seeds the double-billing case when the run pushed nothing", async () => {
+    const { api, calls } = fakeApi();
+
+    const opened = await openBillingCase({
+      demoSessionId: "visitor-7",
+      api,
+      runAgent: async () => {
+        const base = await runMastraBillingAgent({}, {});
+        return base;
+      },
+    });
+
+    expect(opened).toMatchObject({
+      source: "seeded",
+      changeSetId: "cs_seeded_1",
+    });
+    expect(opened.fallbackReason).toMatch(/CONVEX_URL/);
+    expect(calls.map((c) => c.fn)).toEqual(["seedScenario"]);
+  });
+
+  it("keeps the plan in memory and says why when Convex is not configured", async () => {
+    const opened = await openBillingCase({ env: {} });
+
+    expect(opened.source).toBe("unstaged");
+    expect(opened.changeSetId).toBeUndefined();
+    expect(opened.fallbackReason).toMatch(/CONVEX_URL/);
+    expect(opened.stepKeys).toEqual(["step_1", "step_2", "step_3", "step_4"]);
   });
 });
 
