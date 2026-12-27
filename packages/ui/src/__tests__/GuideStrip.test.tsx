@@ -100,9 +100,8 @@ describe("GuideStrip", () => {
     );
   });
 
-  it("advances to step 4 when production changes or the approve runs", () => {
+  it("advances to step 4 when the approve runs or settles a conflict", () => {
     const events: SiktoRealtimeEvent["type"][] = [
-      "CHANGESET_STATUS",
       "CONFLICT",
       "HANDLE_RESOLVED",
     ];
@@ -139,12 +138,32 @@ describe("GuideStrip", () => {
     );
 
     act(() => {
-      fake.emit({ changeSetId: "cs_2", type: "CHANGESET_STATUS" });
+      fake.emit({ changeSetId: "cs_2", type: "CONFLICT" });
       fake.emit({
         changeSetId: "cs_2",
         stepKey: "step_2",
         type: "STEP_STATUS",
       });
+    });
+
+    expect(screen.getByTestId("guide-strip")).toHaveAttribute(
+      "data-guide-current",
+      "2",
+    );
+  });
+
+  it("does not jump to step 4 on demo-control status events", () => {
+    const fake = createFakeTransport();
+    render(
+      <GuideStrip
+        changeSetId="cs_1"
+        status="OPEN"
+        transport={fake.transport}
+      />,
+    );
+
+    act(() => {
+      fake.emit({ changeSetId: "cs_1", type: "CHANGESET_STATUS" });
     });
 
     expect(screen.getByTestId("guide-strip")).toHaveAttribute(
@@ -212,19 +231,22 @@ describe("GuideStrip", () => {
   });
 
   it("starts further along when the plan or production already changed", () => {
-    const { unmount } = render(
+    const { rerender } = render(
+      <GuideStrip changeSetId="cs_1" status="OPEN" />,
+    );
+    rerender(
       <GuideStrip changeSetId="cs_1" status="OPEN" revision={2} />,
     );
     expect(screen.getByTestId("guide-strip")).toHaveAttribute(
       "data-guide-current",
       "3",
     );
-    unmount();
 
-    render(
+    rerender(
       <GuideStrip
         changeSetId="cs_1"
         status="OPEN"
+        revision={2}
         productionChanged
       />,
     );

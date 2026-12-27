@@ -1,4 +1,10 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type ReactNode,
+} from "react";
 
 import { cx } from "../lib/cx";
 import type { SiktoRealtimeEvent, SiktoTransport } from "../transport";
@@ -42,6 +48,8 @@ export interface GuideStripProps {
   className?: string;
 }
 
+const HIDDEN_EVENT = "sikto:guide-hidden";
+
 function readHidden(): boolean {
   if (typeof window === "undefined") return false;
   try {
@@ -51,13 +59,24 @@ function readHidden(): boolean {
   }
 }
 
-function writeHidden(): void {
+function subscribeHidden(listener: () => void): () => void {
+  if (typeof window === "undefined") return () => {};
+  window.addEventListener(HIDDEN_EVENT, listener);
+  return () => window.removeEventListener(HIDDEN_EVENT, listener);
+}
+
+function getServerHiddenSnapshot(): boolean {
+  return false;
+}
+
+function hideForSession(): void {
   if (typeof window === "undefined") return;
   try {
     window.sessionStorage.setItem(GUIDE_HIDDEN_STORAGE_KEY, "1");
   } catch {
     // Private mode or a full quota: the in-memory state still hides it.
   }
+  window.dispatchEvent(new Event(HIDDEN_EVENT));
 }
 
 function settledStep(
@@ -75,7 +94,6 @@ function stepForEvent(event: SiktoRealtimeEvent): number | null {
     case "STEP_STATUS":
     case "AUDIT_APPENDED":
       return 3;
-    case "CHANGESET_STATUS":
     case "CONFLICT":
     case "HANDLE_RESOLVED":
       return 4;
@@ -121,8 +139,9 @@ function controlHint(index: number, scenario: GuideScenario): string | null {
  *
  * Step 1 is done when a pull request is open, so the strip starts at step 2.
  * A matching transport event advances it: an edit or leave-out completes step
- * 2 (`STEP_STATUS`), and a production change or approve completes step 3
- * (`CHANGESET_STATUS`, `CONFLICT` or `HANDLE_RESOLVED`). The visitor can hide
+ * 2 (`STEP_STATUS` or `AUDIT_APPENDED`), and an approve or merge completes
+ * step 3 (`CONFLICT` or `HANDLE_RESOLVED`). A reactive `productionChanged`
+ * signal completes step 3 as soon as production changes. The visitor can hide
  * it for the rest of the browser session. On a 390 px phone it collapses to
  * the current step and its count; step 3 links to the production page opened
  * through the QR code and names the record to change in each case.
@@ -140,14 +159,16 @@ export function GuideStrip(props: GuideStripProps) {
     className,
   } = props;
 
-  const [hidden, setHidden] = useState(false);
+  const storedHidden = useSyncExternalStore(
+    subscribeHidden,
+    readHidden,
+    getServerHiddenSnapshot,
+  );
+  const [hiddenInMemory, setHiddenInMemory] = useState(false);
   const [step, setStep] = useState(() =>
     settledStep(revision, productionChanged, status),
   );
-
-  useEffect(() => {
-    setHidden(readHidden());
-  }, []);
+  const hidden = hiddenInMemory || storedHidden;
 
   const changeSetRef = useRef(changeSetId);
   useEffect(() => {
@@ -180,8 +201,8 @@ export function GuideStrip(props: GuideStripProps) {
   const currentIndex = Math.min(Math.max(step, 1), total) - 1;
 
   function hide() {
-    writeHidden();
-    setHidden(true);
+    setHiddenInMemory(true);
+    hideForSession();
   }
 
   function stepLabel(index: number): ReactNode {
