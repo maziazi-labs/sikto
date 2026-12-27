@@ -712,30 +712,34 @@ export function StepRail(props: StepRailProps) {
           <Fragment key={step.stepKey}>
             {index === firstIrreversibleIndex ? (
               <li
-                role="separator"
-                aria-label="Point of no return"
                 data-testid="step-rail-barrier"
-                className="flex items-center gap-3 bg-surface-canvas px-4 py-2"
+                className="bg-surface-canvas px-4 py-2"
               >
-                <span
-                  aria-hidden="true"
-                  className="h-1 flex-1"
-                  style={{
-                    backgroundImage:
-                      "repeating-linear-gradient(135deg, var(--ds-role-permanent) 0 2px, transparent 2px 7px)",
-                  }}
-                />
-                <span className="shrink-0 text-support font-semibold text-role-permanent">
-                  {BARRIER_LABEL}
-                </span>
-                <span
-                  aria-hidden="true"
-                  className="h-1 flex-1"
-                  style={{
-                    backgroundImage:
-                      "repeating-linear-gradient(135deg, var(--ds-role-permanent) 0 2px, transparent 2px 7px)",
-                  }}
-                />
+                <div
+                  role="separator"
+                  aria-label="Point of no return"
+                  className="flex items-center gap-3"
+                >
+                  <span
+                    aria-hidden="true"
+                    className="h-1 flex-1"
+                    style={{
+                      backgroundImage:
+                        "repeating-linear-gradient(135deg, var(--ds-role-permanent) 0 2px, transparent 2px 7px)",
+                    }}
+                  />
+                  <span className="shrink-0 text-support font-semibold text-role-permanent">
+                    {BARRIER_LABEL}
+                  </span>
+                  <span
+                    aria-hidden="true"
+                    className="h-1 flex-1"
+                    style={{
+                      backgroundImage:
+                        "repeating-linear-gradient(135deg, var(--ds-role-permanent) 0 2px, transparent 2px 7px)",
+                    }}
+                  />
+                </div>
               </li>
             ) : null}
             {renderStep(step, index)}

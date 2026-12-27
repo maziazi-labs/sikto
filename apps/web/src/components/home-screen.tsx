@@ -190,14 +190,14 @@ export function HomeScreen({
         </p>
       ) : null}
 
-      <main className="space-y-4">
+      <div className="space-y-4">
 
           {bundle ? (
             <>
-              <section className="rounded-xl border border-zinc-200 bg-white p-4 shadow-sm">
+              <section className="rounded-panel border border-line-hairline bg-surface-raised p-4">
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div className="min-w-0">
-                    <h2 className="truncate text-lg font-semibold text-zinc-900">
+                    <h2 className="truncate text-title font-medium leading-tight tracking-[-0.01em] text-ink-primary">
                       {bundle.changeSet.title}
                     </h2>
                     <p className="mt-1 font-mono text-[11px] text-ink-muted">
@@ -223,7 +223,7 @@ export function HomeScreen({
                     <button
                       type="button"
                       onClick={() => setConflictOpen(true)}
-                      className="rounded-md border border-red-300 px-3 py-1.5 text-xs font-medium text-red-700 hover:bg-red-50"
+                      className="inline-flex min-h-11 items-center rounded-control border border-role-production bg-surface-raised px-3 text-support font-medium text-role-production hover:bg-surface-hover"
                     >
                       Resolve conflict
                     </button>
@@ -232,7 +232,7 @@ export function HomeScreen({
                     <button
                       type="button"
                       onClick={() => actions.onSelect(data.revert!.changeSetId)}
-                      className="rounded-md border border-violet-300 px-3 py-1.5 text-xs font-medium text-violet-700 hover:bg-violet-50"
+                      className="inline-flex min-h-11 items-center rounded-control border border-line-control bg-surface-raised px-3 text-support font-medium text-ink-primary hover:bg-surface-hover"
                     >
                       Open Revert PR
                     </button>
@@ -241,7 +241,7 @@ export function HomeScreen({
                     <button
                       type="button"
                       onClick={() => actions.onOpenRecovery?.(data.recovery!.changeSetId)}
-                      className="rounded-md border border-amber-300 px-3 py-1.5 text-xs font-medium text-amber-800 hover:bg-amber-50"
+                      className="inline-flex min-h-11 items-center rounded-control border border-line-control bg-surface-raised px-3 text-support font-medium text-ink-primary hover:bg-surface-hover"
                     >
                       Open Recovery PR
                     </button>
@@ -275,18 +275,21 @@ export function HomeScreen({
               ) : null}
 
               {data.recovery && !isRecovery ? (
-                <section className="rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-xs text-amber-900">
+                <section className="rounded-panel border border-role-production/50 bg-surface-raised px-4 py-3 text-support text-ink-body">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <span>
-                      <strong>Recovery PR spawned:</strong>{" "}
-                      {data.recovery.failedStepKey} failed, dependent email skipped.
+                      <strong className="font-semibold text-role-production">
+                        Recovery PR opened:
+                      </strong>{" "}
+                      {data.recovery.failedStepKey} failed; its dependent steps are
+                      skipped.
                     </span>
                     {sentryEventId ? (
                       <a
                         href={buildSentryIssueUrl(sentryEventId)}
                         target="_blank"
                         rel="noreferrer noopener"
-                        className="rounded-md bg-red-500/10 px-2 py-0.5 font-medium text-red-700 ring-1 ring-inset ring-red-500/25 hover:bg-red-500/20"
+                        className="inline-flex min-h-11 items-center rounded-control border border-line-control bg-surface-raised px-3 text-support font-medium text-ink-primary hover:bg-surface-hover"
                       >
                         View Sentry issue ↗
                       </a>
@@ -390,11 +393,11 @@ export function HomeScreen({
               />
             </>
           ) : (
-            <p className="rounded-xl border border-dashed border-zinc-300 bg-white px-4 py-10 text-center text-sm text-zinc-500">
-              Select a Business PR to review its semantic diff.
+            <p className="rounded-panel border border-dashed border-line-control bg-surface-canvas px-4 py-10 text-center text-support text-ink-muted">
+              Select a Business PR to review its changes.
             </p>
           )}
-      </main>
+      </div>
         {bundle ? (
           <div className="fixed inset-x-0 bottom-0 z-40 border-t border-line-hairline bg-surface-canvas/95 backdrop-blur">
             <div className="mx-auto flex w-full max-w-6xl flex-wrap items-center gap-2 px-4 py-3">

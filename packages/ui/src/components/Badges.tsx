@@ -11,34 +11,29 @@ import type {
 import { TIER_LABEL, TIER_SHORT_LABEL } from "../types";
 
 const BADGE_BASE =
-  "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium leading-4 ring-1 ring-inset whitespace-nowrap";
+  "inline-flex items-center gap-1 rounded-full border border-line-hairline px-2 py-0.5 text-support font-medium leading-5 whitespace-nowrap";
 
 const STATUS_CLASS: Record<ChangeSetStatus, string> = {
-  DRAFTING: "bg-zinc-500/10 text-zinc-600 ring-zinc-500/20 dark:text-zinc-400",
-  OPEN: "bg-blue-500/10 text-blue-700 ring-blue-500/25 dark:text-blue-300",
-  CONFLICT: "bg-red-500/10 text-red-700 ring-red-500/25 dark:text-red-300",
-  APPROVED: "bg-violet-500/10 text-violet-700 ring-violet-500/25 dark:text-violet-300",
-  COMMITTING: "bg-amber-500/10 text-amber-700 ring-amber-500/25 dark:text-amber-300",
-  MERGED: "bg-emerald-500/10 text-emerald-700 ring-emerald-500/25 dark:text-emerald-300",
-  PARTIAL_FAILED:
-    "bg-orange-500/10 text-orange-700 ring-orange-500/25 dark:text-orange-300",
-  REJECTED: "bg-zinc-500/10 text-zinc-500 ring-zinc-500/20 dark:text-zinc-400",
+  DRAFTING: "text-ink-muted",
+  OPEN: "text-role-agent",
+  CONFLICT: "text-role-production",
+  APPROVED: "text-ink-primary",
+  COMMITTING: "text-role-agent",
+  MERGED: "text-ink-primary",
+  PARTIAL_FAILED: "text-role-permanent",
+  REJECTED: "text-ink-muted",
 };
 
 const KIND_CLASS: Record<ChangeSetKind, string> = {
-  NORMAL: "bg-slate-500/10 text-slate-700 ring-slate-500/25 dark:text-slate-300",
-  REVERT: "bg-violet-500/10 text-violet-700 ring-violet-500/25 dark:text-violet-300",
-  RECOVERY:
-    "bg-amber-500/10 text-amber-700 ring-amber-500/25 dark:text-amber-300",
+  NORMAL: "text-ink-body",
+  REVERT: "text-ink-primary",
+  RECOVERY: "text-role-production",
 };
 
 const TIER_CLASS: Record<ReversibilityTier, string> = {
-  REVERSIBLE:
-    "bg-emerald-500/10 text-emerald-700 ring-emerald-500/25 dark:text-emerald-300",
-  NATIVE_DRAFT:
-    "bg-sky-500/10 text-sky-700 ring-sky-500/25 dark:text-sky-300",
-  IRREVERSIBLE_OUTBOX:
-    "bg-red-500/10 text-red-700 ring-red-500/25 dark:text-red-300",
+  REVERSIBLE: "text-ink-body",
+  NATIVE_DRAFT: "text-role-agent",
+  IRREVERSIBLE_OUTBOX: "text-role-permanent",
 };
 
 export interface StatusBadgeProps {
@@ -86,21 +81,16 @@ export function TierBadge({ tier, short = false, className }: TierBadgeProps) {
 }
 
 const STEP_STATUS_CLASS: Record<StepStatus, string> = {
-  DRAFTING: "bg-zinc-500/10 text-zinc-600 ring-zinc-500/20 dark:text-zinc-400",
-  STAGED: "bg-slate-500/10 text-slate-700 ring-slate-500/25 dark:text-slate-300",
-  POLICY_CHECKED:
-    "bg-slate-500/10 text-slate-700 ring-slate-500/25 dark:text-slate-300",
-  APPROVED: "bg-violet-500/10 text-violet-700 ring-violet-500/25 dark:text-violet-300",
-  PRECONDITION_VERIFIED:
-    "bg-indigo-500/10 text-indigo-700 ring-indigo-500/25 dark:text-indigo-300",
-  DISPATCHING:
-    "bg-blue-500/10 text-blue-700 ring-blue-500/25 dark:text-blue-300",
-  SUCCEEDED:
-    "bg-emerald-500/10 text-emerald-700 ring-emerald-500/25 dark:text-emerald-300",
-  AMBIGUOUS:
-    "bg-amber-500/10 text-amber-700 ring-amber-500/25 dark:text-amber-300",
-  FAILED: "bg-red-500/10 text-red-700 ring-red-500/25 dark:text-red-300",
-  SKIPPED: "bg-zinc-500/10 text-zinc-400 ring-zinc-500/20 dark:text-zinc-500",
+  DRAFTING: "text-ink-muted",
+  STAGED: "text-ink-body",
+  POLICY_CHECKED: "text-ink-body",
+  APPROVED: "text-ink-primary",
+  PRECONDITION_VERIFIED: "text-role-agent",
+  DISPATCHING: "text-role-agent",
+  SUCCEEDED: "text-ink-primary",
+  AMBIGUOUS: "text-role-production",
+  FAILED: "text-role-permanent",
+  SKIPPED: "text-ink-muted",
 };
 
 export interface StepStatusBadgeProps {
@@ -133,16 +123,16 @@ export function RevisionChip({ revision, previousRevision, className }: Revision
   return (
     <span
       className={cx(
-        "inline-flex items-center gap-1 rounded-md bg-zinc-100 px-1.5 py-0.5 font-mono text-[11px] leading-4 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-200",
+        "inline-flex items-center gap-1 rounded-control bg-surface-raised px-1.5 py-0.5 font-mono text-support leading-5 text-ink-body",
         className,
       )}
       data-revision={revision}
     >
       {moved ? (
         <>
-          <span className="text-zinc-400 line-through">v{previousRevision}</span>
+          <span className="text-ink-muted line-through">v{previousRevision}</span>
           <span aria-hidden="true">→</span>
-          <span className="font-semibold text-amber-600 dark:text-amber-300">v{revision}</span>
+          <span className="font-semibold text-role-production">v{revision}</span>
         </>
       ) : (
         <span className="font-semibold">v{revision}</span>
@@ -162,7 +152,7 @@ export function PlanHashChip({ planHash, className, children }: PlanHashChipProp
   return (
     <span
       className={cx(
-        "inline-flex items-center gap-1 rounded-md bg-zinc-100 px-1.5 py-0.5 font-mono text-[11px] leading-4 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300",
+        "inline-flex items-center gap-1 rounded-control bg-surface-raised px-1.5 py-0.5 font-mono text-support leading-5 text-ink-muted",
         className,
       )}
       title={planHash}
@@ -183,7 +173,7 @@ export function SignatureBadge({ verified, className }: SignatureBadgeProps) {
     <span
       className={cx(
         BADGE_BASE,
-        "bg-emerald-500/10 text-emerald-700 ring-emerald-500/25 dark:text-emerald-300",
+        "text-ink-primary",
         className,
       )}
       data-verified="true"
@@ -194,7 +184,7 @@ export function SignatureBadge({ verified, className }: SignatureBadgeProps) {
     <span
       className={cx(
         BADGE_BASE,
-        "bg-red-500/10 text-red-700 ring-red-500/25 dark:text-red-300",
+        "text-role-permanent",
         className,
       )}
       data-verified="false"
