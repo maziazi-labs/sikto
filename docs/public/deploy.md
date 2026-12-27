@@ -36,8 +36,19 @@ npx wrangler secret put WORKOS_API_KEY
 npx wrangler secret put WORKOS_COOKIE_PASSWORD
 ```
 
-Public values live in `apps/web/wrangler.jsonc` (`CONVEX_URL`). `VITE_CONVEX_URL` is inlined at build
-time by the `web-deploy` job.
+Convex deployment variables, set once on the production deployment (never committed):
+
+```bash
+npx convex env set SENTRY_DSN --prod
+npx convex env set SENTRY_ENVIRONMENT production --prod
+```
+
+Without `SENTRY_DSN` on the Convex deployment a failed step still gets an event id, but nothing is
+sent, so the Sentry link on the Recovery PR opens an empty search.
+
+Public values live in `apps/web/wrangler.jsonc` (`CONVEX_URL`). `VITE_CONVEX_URL` and
+`VITE_SENTRY_ORG_SLUG` (the public Sentry org slug, `sikto`) are inlined at build time by the
+`web-deploy` job.
 
 ## Convex
 
