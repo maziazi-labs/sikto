@@ -1,6 +1,8 @@
 /**
  * One run of the Billing Ops demo agent, end to end: Mastra agent behind
  * `withSikto`, then the staged change set written to Convex as a Business PR.
+ * When that run cannot open a PR, `openBillingCase` seeds the deterministic
+ * double-billing case instead.
  *
  * Kept free of TanStack Start so it can be tested directly. The server
  * function in `agent-server.ts` adds the request handling around it.
@@ -9,7 +11,10 @@
 import { ConvexHttpClient } from "convex/browser";
 import { makeFunctionReference } from "convex/server";
 import { runBillingAgentOnce, type BillingRunResult } from "@sikto/adapter-mastra";
-import { createDoubleBillingScenario } from "@sikto/registry";
+import {
+  createDoubleBillingScenario,
+  DOUBLE_BILLING_TITLE,
+} from "@sikto/registry";
 import type { StagedChangeSet, StagedReadSnapshot } from "@sikto/sdk";
 
 export const DEMO_ORG_ID = "demo-org";
@@ -17,6 +22,11 @@ export const DEFAULT_DEMO_SESSION_ID = "demo-session";
 
 interface Mutation<Args, Result> {
   (args: Args): Promise<Result>;
+}
+
+export interface SeedScenarioResult {
+  changeSetId: string;
+  planHash?: string;
 }
 
 /** The three Convex mutations that turn a staged plan into an OPEN PR. */
@@ -28,6 +38,11 @@ export interface ConvexStagingApi {
     Record<string, unknown>,
     { changeSetId: string; status: "OPEN"; planHash: string }
   >;
+  /** `sandbox:seedScenario`: the deterministic Double-Billing fallback case. */
+  seedScenario?: Mutation<
+    { demoSessionId: string; scenario: "double-billing" },
+    SeedScenarioResult
+  >;
 }
 
 const createDraftRef = makeFunctionReference<"mutation">("changeSets:createDraft");
@@ -38,6 +53,7 @@ const saveReadSnapshotRef = makeFunctionReference<"mutation">(
 const finalizeRef = makeFunctionReference<"mutation">(
   "changeSets:finalizeDraftToOpen",
 );
+const seedScenarioRef = makeFunctionReference<"mutation">("sandbox:seedScenario");
 
 /** Bind the staging mutations to a Convex deployment (Sandbox Mode only). */
 export function convexStagingApi(url: string): ConvexStagingApi {
@@ -51,6 +67,8 @@ export function convexStagingApi(url: string): ConvexStagingApi {
     stageStep: call(stageStepRef),
     saveReadSnapshot: call(saveReadSnapshotRef),
     finalizeDraftToOpen: call(finalizeRef),
+    seedScenario: (args) =>
+      client.mutation(seedScenarioRef, args as never) as Promise<SeedScenarioResult>,
   };
 }
 
@@ -246,11 +264,11 @@ export async function runMastraBillingAgent(
     model: env.OPENAI_MODEL,
     sentryDsn: env.SENTRY_DSN,
     ...(env.SENTRY_ENVIRONMENT ? { environment: env.SENTRY_ENVIRONMENT } : {}),
-    run: { sessionId: demoSessionId },
+    // The Mastra run wears the same title as the case the visitor knows.
+    run: { sessionId: demoSessionId, title: DOUBLE_BILLING_TITLE },
   });
 
-  const convexUrl = env.CONVEX_URL?.trim() || env.VITE_CONVEX_URL?.trim();
-  const staging = api ?? (convexUrl ? convexStagingApi(convexUrl) : undefined);
+  const staging = api ?? stagingApiFromEnv(env);
   if (!staging) {
     return {
       mode: run.mode,
@@ -265,5 +283,95 @@ export async function runMastraBillingAgent(
     durationMs: Date.now() - startedAt,
     changeSet: run.changeSet,
     pushed,
+  };
+}
+
+function stagingApiFromEnv(env: MastraRunEnv): ConvexStagingApi | undefined {
+  const convexUrl = env.CONVEX_URL?.trim() || env.VITE_CONVEX_URL?.trim();
+  return convexUrl ? convexStagingApi(convexUrl) : undefined;
+}
+
+export interface OpenBillingCaseOptions extends MastraRunInput {
+  env?: MastraRunEnv;
+  api?: ConvexStagingApi;
+  /** Denied decision of the shared 10-runs-per-hour limit: seed without the model. */
+  rateLimitRetryAfterMs?: number;
+  /** Test seam: replaces the Mastra run. */
+  runAgent?: () => Promise<MastraRunResult>;
+}
+
+export interface OpenedBillingCase {
+  /** `mastra` when the agent's own plan was pushed; `seeded` on fallback. */
+  source: "mastra" | "seeded";
+  changeSetId: string;
+  planHash: string;
+  stepKeys: string[];
+  mode: MastraRunResult["mode"];
+  durationMs: number;
+  /** Why the deterministic case was seeded instead of the agent's PR. */
+  fallbackReason?: string;
+}
+
+/**
+ * Open the Double-Billing case as one pull request.
+ *
+ * Runs the Mastra agent and pushes its plan to Convex. When the run fails or
+ * is rate limited (the 10-runs-per-hour limit shared with the Hedra agent), or
+ * comes back without a pushed change set, `sandbox:seedScenario` opens the
+ * deterministic case instead, so the visitor always lands on a pull request
+ * and never on an error page.
+ */
+export async function openBillingCase(
+  options: OpenBillingCaseOptions = {},
+): Promise<OpenedBillingCase> {
+  const startedAt = Date.now();
+  const demoSessionId = options.demoSessionId?.trim() || DEFAULT_DEMO_SESSION_ID;
+  const scenario = createDoubleBillingScenario();
+
+  let fallbackReason: string | undefined;
+  if (options.rateLimitRetryAfterMs !== undefined) {
+    fallbackReason = `Rate limit reached: 10 agent runs per hour. Try again in ${Math.ceil(options.rateLimitRetryAfterMs / 60_000)} minute(s).`;
+  } else {
+    try {
+      const run = await (
+        options.runAgent ??
+        (() => runMastraBillingAgent({ demoSessionId }, options.env, options.api))
+      )();
+      if (run.pushed) {
+        return {
+          source: "mastra",
+          changeSetId: run.pushed.changeSetId,
+          planHash: run.pushed.planHash,
+          stepKeys: run.pushed.stepKeys,
+          mode: run.mode,
+          durationMs: Date.now() - startedAt,
+        };
+      }
+      fallbackReason =
+        run.pushSkippedReason ?? "The agent run opened no pull request.";
+    } catch (error) {
+      fallbackReason = error instanceof Error ? error.message : String(error);
+    }
+  }
+
+  const staging = options.api ?? stagingApiFromEnv(options.env ?? process.env);
+  if (!staging?.seedScenario) {
+    throw new Error(
+      "CONVEX_URL is not set; the deterministic case could not be seeded.",
+    );
+  }
+  const seeded = await staging.seedScenario({
+    demoSessionId,
+    scenario: "double-billing",
+  });
+  return {
+    source: "seeded",
+    changeSetId: seeded.changeSetId,
+    planHash: seeded.planHash ?? scenario.planHash,
+    stepKeys: scenario.steps.map((step) => step.stepKey),
+    mode: "mock",
+    durationMs: Date.now() - startedAt,
+    fallbackReason:
+      fallbackReason ?? "The agent run opened no pull request.",
   };
 }

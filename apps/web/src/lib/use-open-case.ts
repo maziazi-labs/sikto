@@ -9,6 +9,25 @@ import { useDemoSessionId } from "./use-sandbox";
 
 export type CaseAction = "hedra" | "billing" | "rerun";
 
+/**
+ * Open the double-billing case with the Mastra agent. The server falls back
+ * to `sandbox:seedScenario` for a failed, rate-limited or unpushed run; this
+ * returns `undefined` so the caller seeds as well when the request itself
+ * failed, and the visitor still lands on a pull request.
+ */
+export async function openBillingPr(
+  demoSessionId: string,
+): Promise<string | undefined> {
+  try {
+    const result = await runBillingAgent({
+      data: { demoSessionId, stageWithMastra: true },
+    });
+    return result.mastra?.changeSetId;
+  } catch {
+    return undefined;
+  }
+}
+
 /** Opens one of the two demo cases and goes to its pull request. */
 export function useOpenCase(convex: ReturnType<typeof useConvex> | null) {
   const navigate = useNavigate();
@@ -63,6 +82,8 @@ export function useOpenCase(convex: ReturnType<typeof useConvex> | null) {
         },
         { sessionId: demoSessionId, demoSessionId },
       );
+      const openedId = await openBillingPr(demoSessionId);
+      if (openedId) return openedId;
       return transport.seedScenario(demoSessionId, "double-billing");
     });
 
