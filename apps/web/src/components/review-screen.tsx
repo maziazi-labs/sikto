@@ -1,5 +1,12 @@
 import { useMemo } from "react";
-import { PrInboxList, type SiktoTransport } from "@sikto/ui";
+import { useQuery } from "convex/react";
+import { makeFunctionReference } from "convex/server";
+import {
+  GuideStrip,
+  PrInboxList,
+  type GuideStripProps,
+  type SiktoTransport,
+} from "@sikto/ui";
 import { HEDRA_FIXTURE_PRICE_SOURCE } from "@sikto/registry";
 
 import {
@@ -11,6 +18,49 @@ import {
 import { useDemoSessionId } from "../lib/use-sandbox";
 import { DemoControls } from "./demo-controls";
 import { HomeScreen, type HomeActions, type HomeData } from "./home-screen";
+
+
+const productionForSessionRef = makeFunctionReference<
+  "query",
+  { demoSessionId: string },
+  Array<{
+    fields: Record<string, unknown>;
+    baseline: Record<string, unknown>;
+  }>
+>("sandboxProduction:getForSession");
+
+function productionDiffers(
+  records:
+    | Array<{
+        fields: Record<string, unknown>;
+        baseline: Record<string, unknown>;
+      }>
+    | undefined,
+): boolean {
+  return (records ?? []).some((record) =>
+    Object.entries(record.baseline).some(
+      ([field, value]) =>
+        JSON.stringify(value) !== JSON.stringify(record.fields[field]),
+    ),
+  );
+}
+
+function ConvexGuide({
+  demoSessionId,
+  productionChanged = false,
+  ...props
+}: GuideStripProps & { demoSessionId: string }) {
+  const records = useQuery(
+    productionForSessionRef,
+    demoSessionId ? { demoSessionId } : "skip",
+  );
+  return (
+    <GuideStrip
+      {...props}
+      productionChanged={productionChanged || productionDiffers(records)}
+    />
+  );
+}
 
 export interface ReviewScreenProps {
   transport: SiktoTransport;
@@ -76,8 +126,30 @@ export function ReviewScreen({
     />
   );
 
+  const guideProps: GuideStripProps | null = data.bundle
+    ? {
+        changeSetId: data.bundle.changeSet.changeSetId,
+        transport,
+        scenario:
+          step3?.connector === "hedra" ? "hedra" : "double-billing",
+        kind: data.bundle.changeSet.kind,
+        status: data.bundle.changeSet.status,
+        revision: data.bundle.changeSet.revision,
+        productionChanged: data.simulatedDrift,
+        productionUrl: convexUrl ? productionUrl : null,
+      }
+    : null;
+
   return (
     <div className="space-y-6 pb-28">
+      {guideProps ? (
+        convexUrl ? (
+          <ConvexGuide demoSessionId={demoSessionId} {...guideProps} />
+        ) : (
+          <GuideStrip {...guideProps} />
+        )
+      ) : null}
+
       <header className="space-y-1">
         <h1 className="text-[26px] font-semibold text-ink-primary">Review</h1>
         <p className="text-sm text-ink-muted">

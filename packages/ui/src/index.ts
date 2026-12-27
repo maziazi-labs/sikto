@@ -76,6 +76,9 @@ export type { MoneyValueProps } from "./components/MoneyValue";
 export { StepRail } from "./components/StepRail";
 export type { StepRailProps } from "./components/StepRail";
 
+export { GuideStrip, GUIDE_HIDDEN_STORAGE_KEY, GUIDE_STEPS } from "./components/GuideStrip";
+export type { GuideScenario, GuideStripProps } from "./components/GuideStrip";
+
 export { RecoveryPrBanner } from "./components/RecoveryPrBanner";
 export type {
   AmbiguousStep,
