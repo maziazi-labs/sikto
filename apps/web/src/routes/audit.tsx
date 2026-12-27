@@ -8,12 +8,14 @@ import { Button } from "@sikto/ui";
 
 import { MessagePage } from "../components/message-page";
 import {
+  approvedByLine,
   describeAudit,
   type AuditApproval,
   type AuditLane,
   type AuditStep,
   type AuditWords,
 } from "../lib/audit-words";
+import { displayName, useSiktoAuth } from "../lib/auth-client";
 import { linkButton } from "../lib/link-button";
 import { useDemoSessionId } from "../lib/use-sandbox";
 
@@ -69,15 +71,6 @@ function pickAuditChangeSet(
   if (!list || list.length === 0) return undefined;
   const byAge = [...list].sort((a, b) => a.createdAt - b.createdAt);
   return byAge.find((item) => item.status === "OPEN") ?? list[0];
-}
-
-function approvedByLine(approvals: ApprovalDoc[]): string {
-  const approval = [...approvals]
-    .reverse()
-    .find((item) => item.decision === "APPROVE");
-  if (!approval) return "Not approved yet";
-  if (approval.actorId.startsWith("sandbox:")) return "Approved by a visitor";
-  return `Approved by ${approval.actorId}`;
 }
 
 /** Time of day, the same for everyone who reads the record. */
@@ -179,6 +172,10 @@ function changeOneEntry(entries: AuditEntryDoc[]): AuditEntryDoc[] {
 }
 
 function AuditRecord({ bundle, number }: { bundle: AuditBundle; number: number }) {
+  const { user } = useSiktoAuth();
+  const approver = user
+    ? { id: user.id, name: displayName(user) }
+    : null;
   const [selected, setSelected] = useState<number | null>(null);
   const [showChangedCopy, setShowChangedCopy] = useState(false);
 
@@ -217,7 +214,7 @@ function AuditRecord({ bundle, number }: { bundle: AuditBundle; number: number }
             {bundle.changeSet.title}, #{number}
           </p>
           <p className="text-review text-ink-muted">
-            {approvedByLine(bundle.approvals)}
+            {approvedByLine(bundle.approvals, approver)}
           </p>
         </div>
         {chain.valid ? (
