@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from "react";
-import { Link } from "@tanstack/react-router";
+import { Link, useLocation } from "@tanstack/react-router";
 
 import { Tag } from "@sikto/ui";
 
-import { useSiktoAuth } from "../lib/auth-client";
+import { displayName, useSiktoAuth } from "../lib/auth-client";
 import { HEDRA_KEY_STORAGE_KEY, readHedraKey } from "../lib/hedra-key";
 
 const PAGES = [
@@ -62,14 +62,15 @@ function Wordmark({ onClick }: { onClick?: () => void }) {
 }
 
 export function AppHeader() {
-  const { workosConfigured, loading, user, signIn, signOut } = useSiktoAuth();
+  const { workosConfigured, loading, user, signOut } = useSiktoAuth();
+  const location = useLocation();
   const menuRef = useRef<HTMLDialogElement>(null);
   const closeMenu = () => menuRef.current?.close();
 
-  const personName = user
-    ? [user.firstName, user.lastName].filter(Boolean).join(" ") || user.email
-    : null;
+  const personName = displayName(user);
   const showSignIn = workosConfigured && !loading && !user;
+  const returnPathname =
+    location.pathname === "/sign-in" ? "/" : location.href;
 
   return (
     <header className="bg-surface-canvas">
@@ -91,9 +92,13 @@ export function AppHeader() {
         <ModeTag />
         {personName ? (
           <div className="hidden items-center gap-6 text-review md:flex">
-            <span className="max-w-48 truncate text-ink-primary">
+            <Link
+              to="/account"
+              search={{ returnPathname }}
+              className="max-w-48 truncate text-ink-primary hover:underline"
+            >
               {personName}
-            </span>
+            </Link>
             <button
               type="button"
               onClick={() => void signOut()}
@@ -103,13 +108,13 @@ export function AppHeader() {
             </button>
           </div>
         ) : showSignIn ? (
-          <button
-            type="button"
-            onClick={() => signIn("/")}
-            className="hidden min-h-11 text-review text-ink-primary hover:underline md:block"
+          <Link
+            to="/sign-in"
+            search={{ returnPathname }}
+            className="hidden min-h-11 items-center text-review text-ink-primary hover:underline md:flex"
           >
             Sign in
-          </button>
+          </Link>
         ) : null}
         <button
           type="button"
@@ -149,24 +154,34 @@ export function AppHeader() {
             </Link>
           ))}
           {personName ? (
-            <button
-              type="button"
-              onClick={() => void signOut()}
+            <>
+              <Link
+                to="/account"
+                search={{ returnPathname }}
+                onClick={closeMenu}
+                className={MENU_ROW}
+              >
+                {personName}
+              </Link>
+              <button
+                type="button"
+                onClick={() => void signOut()}
+                className={MENU_ROW}
+              >
+                Sign out
+              </button>
+            </>
+          ) : showSignIn ? (
+            <Link
+              to="/sign-in"
+              search={{ returnPathname }}
+              onClick={closeMenu}
               className={MENU_ROW}
             >
-              Sign out
-            </button>
-          ) : showSignIn ? (
-            <button type="button" onClick={() => signIn("/")} className={MENU_ROW}>
               Sign in
-            </button>
+            </Link>
           ) : null}
         </nav>
-        {personName ? (
-          <p className="px-4 pt-4 text-support text-ink-muted">
-            Signed in as {personName}
-          </p>
-        ) : null}
       </dialog>
     </header>
   );

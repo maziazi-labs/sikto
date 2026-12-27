@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useConvexAuth } from "convex/react";
 
 import {
   Button,
@@ -25,7 +26,7 @@ import {
 } from "@sikto/ui";
 import { HEDRA_FIXTURE_PRICE_SOURCE } from "@sikto/registry";
 
-import { useSiktoAuth } from "../lib/auth-client";
+import { displayName, useSiktoAuth } from "../lib/auth-client";
 import {
   describeHedraPlanCost,
   type HedraEstimateSummary,
@@ -104,6 +105,25 @@ function errorMessage(cause: unknown): string {
   return cause instanceof Error ? cause.message : String(cause);
 }
 
+function ApproveAsVisitor() {
+  return (
+    <span data-testid="approve-as" className="text-support text-ink-muted">
+      You approve as a visitor
+    </span>
+  );
+}
+
+function ConvexApproveAs({ name }: { name: string | null }) {
+  const { isAuthenticated } = useConvexAuth();
+  return (
+    <span data-testid="approve-as" className="text-support text-ink-muted">
+      {isAuthenticated && name
+        ? `You approve as ${name}`
+        : "You approve as a visitor"}
+    </span>
+  );
+}
+
 export function HomeScreen({
   transport,
   data,
@@ -113,7 +133,8 @@ export function HomeScreen({
   demoControls,
 }: HomeScreenProps) {
   const { bundle } = data;
-  const { role } = useSiktoAuth();
+  const { role, user } = useSiktoAuth();
+  const convexUrl = import.meta.env.VITE_CONVEX_URL as string | undefined;
   const [conflictOpen, setConflictOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
@@ -416,6 +437,11 @@ export function HomeScreen({
                 >
                   {label}
                 </Button>
+              )}
+              {convexUrl ? (
+                <ConvexApproveAs name={displayName(user)} />
+              ) : (
+                <ApproveAsVisitor />
               )}
               {bundle.changeSet.status === "MERGED" &&
               bundle.changeSet.kind !== "REVERT" ? (

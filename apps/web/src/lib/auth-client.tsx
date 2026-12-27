@@ -9,12 +9,31 @@ import {
   useAuth,
 } from "@workos/authkit-tanstack-react-start/client";
 import type { AuthBootstrapUserInfo } from "./auth-server";
+import { safeReturnPath } from "./redirect";
 
 export interface SiktoUser {
   id: string;
   email: string;
   firstName?: string | null;
   lastName?: string | null;
+}
+
+export function displayName(
+  user: SiktoUser | null | undefined,
+): string | null {
+  if (!user) return null;
+  return [user.firstName, user.lastName].filter(Boolean).join(" ") || user.email || null;
+}
+
+function currentPathname(): string {
+  if (typeof window === "undefined") return "/";
+  return `${window.location.pathname}${window.location.search}${window.location.hash}`;
+}
+
+function signInUrl(returnPathname: string): string {
+  return `/api/auth/sign-in?returnPathname=${encodeURIComponent(
+    safeReturnPath(returnPathname),
+  )}`;
 }
 
 export interface SiktoAuthContextValue {
@@ -33,11 +52,9 @@ const fallbackAuth: SiktoAuthContextValue = {
   user: null,
   role: null,
   permissions: [],
-  signIn: (returnPathname = "/") => {
+  signIn: (returnPathname = currentPathname()) => {
     if (typeof window !== "undefined") {
-      window.location.assign(
-        `/api/auth/sign-in?returnPathname=${encodeURIComponent(returnPathname)}`,
-      );
+      window.location.assign(signInUrl(returnPathname));
     }
   },
   signOut: async () => {},
@@ -97,10 +114,8 @@ function WorkOSAuthBridge({ children }: { children: ReactNode }) {
         : null,
       role: role ?? null,
       permissions: permissions ?? [],
-      signIn: (returnPathname = "/") => {
-        window.location.assign(
-          `/api/auth/sign-in?returnPathname=${encodeURIComponent(returnPathname)}`,
-        );
+      signIn: (returnPathname = currentPathname()) => {
+        window.location.assign(signInUrl(returnPathname));
       },
       signOut: async () => {
         await signOut({ returnTo: "/" });

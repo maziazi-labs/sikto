@@ -14,6 +14,7 @@ import {
   type AuditStep,
   type AuditWords,
 } from "../lib/audit-words";
+import { displayName, useSiktoAuth } from "../lib/auth-client";
 import { linkButton } from "../lib/link-button";
 import { useDemoSessionId } from "../lib/use-sandbox";
 
@@ -71,12 +72,17 @@ function pickAuditChangeSet(
   return byAge.find((item) => item.status === "OPEN") ?? list[0];
 }
 
-function approvedByLine(approvals: ApprovalDoc[]): string {
+function approvedByLine(
+  approvals: ApprovalDoc[],
+  user: { id: string; name: string | null } | null = null,
+): string {
   const approval = [...approvals]
     .reverse()
     .find((item) => item.decision === "APPROVE");
   if (!approval) return "Not approved yet";
-  if (approval.actorId.startsWith("sandbox:")) return "Approved by a visitor";
+  if (user && approval.actorId === user.id && user.name) {
+    return `Approved by ${user.name}`;
+  }
   return `Approved by ${approval.actorId}`;
 }
 
@@ -179,6 +185,10 @@ function changeOneEntry(entries: AuditEntryDoc[]): AuditEntryDoc[] {
 }
 
 function AuditRecord({ bundle, number }: { bundle: AuditBundle; number: number }) {
+  const { user } = useSiktoAuth();
+  const approver = user
+    ? { id: user.id, name: displayName(user) }
+    : null;
   const [selected, setSelected] = useState<number | null>(null);
   const [showChangedCopy, setShowChangedCopy] = useState(false);
 
@@ -217,7 +227,7 @@ function AuditRecord({ bundle, number }: { bundle: AuditBundle; number: number }
             {bundle.changeSet.title}, #{number}
           </p>
           <p className="text-review text-ink-muted">
-            {approvedByLine(bundle.approvals)}
+            {approvedByLine(bundle.approvals, approver)}
           </p>
         </div>
         {chain.valid ? (
