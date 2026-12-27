@@ -227,6 +227,15 @@ describe("openBillingCase", () => {
     expect(opened.fallbackReason).toMatch(/CONVEX_URL/);
     expect(calls.map((c) => c.fn)).toEqual(["seedScenario"]);
   });
+
+  it("keeps the plan in memory and says why when Convex is not configured", async () => {
+    const opened = await openBillingCase({ env: {} });
+
+    expect(opened.source).toBe("unstaged");
+    expect(opened.changeSetId).toBeUndefined();
+    expect(opened.fallbackReason).toMatch(/CONVEX_URL/);
+    expect(opened.stepKeys).toEqual(["step_1", "step_2", "step_3", "step_4"]);
+  });
 });
 
 describe("pushChangeSetToConvex", () => {

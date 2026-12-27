@@ -150,7 +150,7 @@ export const runBillingAgent = createServerFn({ method: "POST" })
         durationMs: opened.durationMs,
         stepKeys: opened.stepKeys,
         planHash: opened.planHash,
-        changeSetId: opened.changeSetId,
+        ...(opened.changeSetId ? { changeSetId: opened.changeSetId } : {}),
         ...(opened.fallbackReason
           ? { pushSkippedReason: opened.fallbackReason }
           : {}),

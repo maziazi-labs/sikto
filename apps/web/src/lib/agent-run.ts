@@ -301,9 +301,13 @@ export interface OpenBillingCaseOptions extends MastraRunInput {
 }
 
 export interface OpenedBillingCase {
-  /** `mastra` when the agent's own plan was pushed; `seeded` on fallback. */
-  source: "mastra" | "seeded";
-  changeSetId: string;
+  /**
+   * `mastra` when the agent's own plan was pushed; `seeded` on fallback;
+   * `unstaged` when no Convex deployment is configured and nothing opened.
+   */
+  source: "mastra" | "seeded" | "unstaged";
+  /** Absent when Convex is not configured: the plan stayed in memory. */
+  changeSetId?: string;
   planHash: string;
   stepKeys: string[];
   mode: MastraRunResult["mode"];
@@ -355,10 +359,20 @@ export async function openBillingCase(
   }
 
   const staging = options.api ?? stagingApiFromEnv(options.env ?? process.env);
+  const stepKeys = scenario.steps.map((step) => step.stepKey);
   if (!staging?.seedScenario) {
-    throw new Error(
-      "CONVEX_URL is not set; the deterministic case could not be seeded.",
-    );
+    // No Convex deployment to seed into: keep the plan in memory, as the
+    // agent-only path did before, and let the caller seed client-side.
+    return {
+      source: "unstaged",
+      planHash: scenario.planHash,
+      stepKeys,
+      mode: "mock",
+      durationMs: Date.now() - startedAt,
+      fallbackReason:
+        fallbackReason ??
+        "CONVEX_URL is not set; the deterministic case could not be seeded.",
+    };
   }
   const seeded = await staging.seedScenario({
     demoSessionId,
@@ -368,7 +382,7 @@ export async function openBillingCase(
     source: "seeded",
     changeSetId: seeded.changeSetId,
     planHash: seeded.planHash ?? scenario.planHash,
-    stepKeys: scenario.steps.map((step) => step.stepKey),
+    stepKeys,
     mode: "mock",
     durationMs: Date.now() - startedAt,
     fallbackReason:
