@@ -12,8 +12,9 @@ Tauri v2 static bundle (desktop).
 pnpm add @sikto/ui react react-dom
 ```
 
-`react` and `react-dom` (`^19`) are peer dependencies; the library itself ships
-zero runtime dependencies.
+`react` and `react-dom` (`^19`) are peer dependencies. At runtime the library
+uses two small MIT dependencies: `motion` for the conflict dialog and
+`number-flow` for rolling money digits.
 
 ## Transport contract
 

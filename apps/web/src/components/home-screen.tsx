@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 
 import {
+  Button,
+  HoldButton,
   KindBadge,
   PlanHashChip,
   RecoveryPrBanner,
@@ -9,8 +11,10 @@ import {
   StepRail,
   ThreeWayConflictModal,
   TierBadge,
+  approveLabel,
   createStepPriceEstimator,
   formatUsd,
+  needsHoldToApprove,
   summarizePlanCost,
   type ChangeSetBundle,
   type ConflictResolution,
@@ -142,6 +146,8 @@ export function HomeScreen({
   );
 
   const isRecovery = bundle?.changeSet.kind === "RECOVERY";
+  const needsHold = bundle ? needsHoldToApprove(bundle.steps) : false;
+  const label = approveLabel(bundle?.changeSet.status, needsHold);
   const canMerge =
     bundle !== undefined &&
     bundle.changeSet.status !== "MERGED" &&
@@ -392,14 +398,22 @@ export function HomeScreen({
         {bundle ? (
           <div className="fixed inset-x-0 bottom-0 z-40 border-t border-line-hairline bg-surface-canvas/95 backdrop-blur">
             <div className="mx-auto flex w-full max-w-6xl flex-wrap items-center gap-2 px-4 py-3">
-              <button
-                type="button"
-                disabled={busy || !canMerge}
-                onClick={() => void run(actions.onMerge, "Merge started.")}
-                className="inline-flex min-h-11 items-center justify-center rounded-control bg-ink-primary px-4 py-2 text-body font-medium text-ink-on-slab hover:bg-ink-body disabled:cursor-not-allowed disabled:opacity-40"
-              >
-                Merge
-              </button>
+              {needsHold ? (
+                <HoldButton
+                  disabled={busy || !canMerge}
+                  onConfirm={() => void run(actions.onMerge, "Merge started.")}
+                >
+                  {label}
+                </HoldButton>
+              ) : (
+                <Button
+                  variant="primary"
+                  disabled={busy || !canMerge}
+                  onClick={() => void run(actions.onMerge, "Merge started.")}
+                >
+                  {label}
+                </Button>
+              )}
               {bundle.changeSet.status === "MERGED" &&
               bundle.changeSet.kind !== "REVERT" ? (
                 <button

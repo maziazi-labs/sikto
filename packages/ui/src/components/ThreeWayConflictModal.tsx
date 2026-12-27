@@ -1,5 +1,12 @@
 import * as Dialog from "@radix-ui/react-dialog";
-import { useRef, useState } from "react";
+import {
+  AnimatePresence,
+  LazyMotion,
+  MotionConfig,
+  domMin,
+  m,
+} from "motion/react";
+import { useRef, useState, useSyncExternalStore } from "react";
 
 import { cx } from "../lib/cx";
 import { formatUsd } from "../lib/format";
@@ -38,6 +45,37 @@ const DEFAULT_ACTION_LABELS = {
   rerun: "Re-run Agent",
   force: "Force Apply",
 };
+
+/** `duration.base` and `easing.out` from `design/tokens.json`. */
+const BASE_DURATION_S = 0.26;
+const EASE_OUT: [number, number, number, number] = [0.22, 1, 0.36, 1];
+const MODAL_MOTION = {
+  initial: { opacity: 0, y: 12 },
+  animate: { opacity: 1, y: 0 },
+  exit: { opacity: 0, y: 12 },
+  transition: { duration: BASE_DURATION_S, ease: EASE_OUT },
+};
+
+const REDUCED_MOTION = "(prefers-reduced-motion: reduce)";
+
+function subscribeMotion(onChange: () => void): () => void {
+  if (typeof window === "undefined" || typeof window.matchMedia !== "function") {
+    return () => {};
+  }
+  const query = window.matchMedia(REDUCED_MOTION);
+  query.addEventListener?.("change", onChange);
+  return () => query.removeEventListener?.("change", onChange);
+}
+
+function motionAllowedNow(): boolean {
+  if (typeof window === "undefined" || typeof window.matchMedia !== "function") {
+    return false;
+  }
+  if (typeof Element === "undefined" || typeof Element.prototype.animate !== "function") {
+    return false;
+  }
+  return !window.matchMedia(REDUCED_MOTION).matches;
+}
 
 const MONEY_FIELD = /amount|balanceUsd|cost|price/i;
 
@@ -93,6 +131,11 @@ export function ThreeWayConflictModal(props: ThreeWayConflictModalProps) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const openerRef = useRef<HTMLElement | null>(null);
+  const motionAllowed = useSyncExternalStore(
+    subscribeMotion,
+    motionAllowedNow,
+    () => false,
+  );
 
   const visibleRows = rows.filter((row) => !isHashMismatchRow(row));
   const primaryRow =
@@ -176,26 +219,37 @@ export function ThreeWayConflictModal(props: ThreeWayConflictModalProps) {
     { title: forceTitle, result: forceResult, label: actionLabels.force },
   ];
 
-  return (
-    <Dialog.Root
-      open={open}
-      onOpenChange={(nextOpen) => {
-        if (!nextOpen) onClose?.();
-      }}
-    >
-      <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-50 bg-surface-scrim" />
-        <Dialog.Content
-          onOpenAutoFocus={() => {
-            openerRef.current =
-              document.activeElement instanceof HTMLElement
-                ? document.activeElement
-                : null;
-          }}
-          onCloseAutoFocus={(event) => {
-            event.preventDefault();
-            openerRef.current?.focus();
-          }}
+  const portal = open ? (
+    <Dialog.Portal key="conflict-modal" forceMount>
+      <Dialog.Overlay asChild forceMount>
+        <m.div
+          {...(motionAllowed
+            ? {
+                initial: { opacity: 0 },
+                animate: { opacity: 1 },
+                exit: { opacity: 0 },
+                transition: { duration: BASE_DURATION_S, ease: EASE_OUT },
+              }
+            : {})}
+          className="fixed inset-0 z-50 bg-surface-scrim"
+        />
+      </Dialog.Overlay>
+      <Dialog.Content
+        asChild
+        forceMount
+        onOpenAutoFocus={() => {
+          openerRef.current =
+            document.activeElement instanceof HTMLElement
+              ? document.activeElement
+              : null;
+        }}
+        onCloseAutoFocus={(event) => {
+          event.preventDefault();
+          openerRef.current?.focus();
+        }}
+      >
+        <m.div
+          {...(motionAllowed ? MODAL_MOTION : {})}
           className={cx(
             "fixed inset-x-0 bottom-0 top-16 z-50 flex flex-col overflow-y-auto border-t border-line-hairline bg-surface-canvas text-ink-body focus:outline-none",
             className,
@@ -285,8 +339,27 @@ export function ThreeWayConflictModal(props: ThreeWayConflictModalProps) {
               {error}
             </p>
           ) : null}
-        </Dialog.Content>
-      </Dialog.Portal>
-    </Dialog.Root>
+        </m.div>
+      </Dialog.Content>
+    </Dialog.Portal>
+  ) : null;
+
+  return (
+    <LazyMotion features={domMin}>
+      <MotionConfig reducedMotion="user">
+        <Dialog.Root
+          open={open}
+          onOpenChange={(nextOpen) => {
+            if (!nextOpen) onClose?.();
+          }}
+        >
+          {motionAllowed ? (
+            <AnimatePresence>{portal}</AnimatePresence>
+          ) : (
+            portal
+          )}
+        </Dialog.Root>
+      </MotionConfig>
+    </LazyMotion>
   );
 }

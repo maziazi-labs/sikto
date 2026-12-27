@@ -55,6 +55,8 @@
     "vitest": "^3.2.7"
   },
   "dependencies": {
-    "@radix-ui/react-dialog": "^1.3.7"
+    "@radix-ui/react-dialog": "^1.3.7",
+    "motion": "15.0.3",
+    "number-flow": "0.6.2"
   }
 }

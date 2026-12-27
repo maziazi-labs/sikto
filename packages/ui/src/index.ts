@@ -62,6 +62,17 @@ export type { Slab, SlabsProps } from "./components/Slabs";
 export { CommitDagLiveView } from "./components/CommitDagLiveView";
 export type { CommitDagLiveViewProps } from "./components/CommitDagLiveView";
 
+export {
+  HOLD_DURATION_MS,
+  HoldButton,
+  approveLabel,
+  needsHoldToApprove,
+} from "./components/HoldButton";
+export type { HoldButtonProps } from "./components/HoldButton";
+
+export { MoneyValue } from "./components/MoneyValue";
+export type { MoneyValueProps } from "./components/MoneyValue";
+
 export { StepRail } from "./components/StepRail";
 export type { StepRailProps } from "./components/StepRail";
 
