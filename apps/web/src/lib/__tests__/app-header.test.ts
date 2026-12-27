@@ -1,8 +1,14 @@
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 
 const mocks = vi.hoisted(() => ({
+  location: {
+    href: "/review?changeSetId=cs_1",
+    pathname: "/review",
+    searchStr: "?changeSetId=cs_1",
+    hash: "",
+  },
   auth: {
     workosConfigured: false,
     loading: false,
@@ -38,12 +44,7 @@ vi.mock("../auth-client", () => ({
 vi.mock("@tanstack/react-router", async () => {
   const React = await import("react");
   return {
-    useLocation: () => ({
-      href: "/review?changeSetId=cs_1",
-      pathname: "/review",
-      searchStr: "?changeSetId=cs_1",
-      hash: "",
-    }),
+    useLocation: () => mocks.location,
     Link: ({
       to,
       search,
@@ -88,6 +89,17 @@ const baseAuth = {
   signOut: async () => {},
 };
 
+const reviewLocation = {
+  href: "/review?changeSetId=cs_1",
+  pathname: "/review",
+  searchStr: "?changeSetId=cs_1",
+  hash: "",
+};
+
+beforeEach(() => {
+  mocks.location = { ...reviewLocation };
+});
+
 describe("AppHeader", () => {
   it("hides Sign in when WorkOS is not configured", () => {
     const html = render({ ...baseAuth, workosConfigured: false });
@@ -98,6 +110,19 @@ describe("AppHeader", () => {
   it("shows Sign in when WorkOS is configured", () => {
     const html = render({ ...baseAuth, workosConfigured: true });
     expect(html).toContain(">Sign in</a>");
+    expect(html).toContain(
+      'href="/sign-in?returnPathname=%2Freview%3FchangeSetId%3Dcs_1"',
+    );
+  });
+
+  it("keeps the original return path when the header is on the sign-in page", () => {
+    mocks.location = {
+      href: "/sign-in?returnPathname=%2Freview%3FchangeSetId%3Dcs_1",
+      pathname: "/sign-in",
+      searchStr: "?returnPathname=%2Freview%3FchangeSetId%3Dcs_1",
+      hash: "",
+    };
+    const html = render({ ...baseAuth, workosConfigured: true });
     expect(html).toContain(
       'href="/sign-in?returnPathname=%2Freview%3FchangeSetId%3Dcs_1"',
     );
