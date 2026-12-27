@@ -70,7 +70,9 @@ export function AppHeader() {
   const personName = displayName(user);
   const showSignIn = workosConfigured && !loading && !user;
   const returnPathname =
-    location.pathname === "/sign-in" ? "/" : location.href;
+    location.pathname === "/sign-in"
+      ? (new URLSearchParams(location.searchStr).get("returnPathname") ?? "/")
+      : location.href;
 
   return (
     <header className="bg-surface-canvas">
