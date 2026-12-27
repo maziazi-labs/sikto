@@ -4,9 +4,10 @@
  * Two operating modes share the same mutations:
  *
  *   - Sandbox Mode (`orgId === "demo-org"`): no login required, isolated per
- *     visitor `demoSessionId`, stamped with `actorId: "sandbox:<id>"` and
- *     `actorRole: "sandbox_approver"`. It is simulator-only: live external
- *     SaaS calls are hard-blocked.
+ *     visitor `demoSessionId`. Visitors are stamped with
+ *     `actorId: "sandbox:<id>"` and `actorRole: "sandbox_approver"`; a signed-in
+ *     WorkOS identity is stamped with its subject and `approver`/`admin` role.
+ *     It is simulator-only: live external SaaS calls are hard-blocked.
  *   - Workspace Mode (`orgId !== "demo-org"`): requires a WorkOS AuthKit
  *     identity from `ctx.auth.getUserIdentity()`. The tenant `orgId` comes
  *     from the `org_id` claim, or falls back to a personal workspace
@@ -133,6 +134,20 @@ export async function resolveActorContext(
     const demoSessionId = nonEmptyString(options.demoSessionId);
     if (!demoSessionId) throw new SandboxSessionRequiredError();
     if (options.externalSaasCall) throw new SandboxExternalSaasBlockedError();
+
+    const identity = await ctx.auth.getUserIdentity();
+    const subject = nonEmptyString(identity?.subject);
+    if (identity && subject) {
+      return {
+        mode: "sandbox",
+        orgId: DEMO_ORG_ID,
+        actorId: subject,
+        actorRole: readRoleClaim(identity) === "admin" ? "admin" : "approver",
+        demoSessionId,
+        subject,
+        externalSaasAllowed: false,
+      };
+    }
 
     return {
       mode: "sandbox",
