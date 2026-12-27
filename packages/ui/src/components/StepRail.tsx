@@ -104,6 +104,26 @@ function statusClass(step: DagStep): string {
   }
 }
 
+/** `[MOT-04]` Colour of the vertical beam from the real step status. */
+function railFillClass(
+  step: DagStep,
+  omitted: boolean,
+  blocked: boolean,
+): string | null {
+  if (omitted || blocked) return null;
+  switch (step.status) {
+    case "SUCCEEDED":
+      return "bg-ink-primary";
+    case "DISPATCHING":
+      return "bg-role-agent";
+    case "FAILED":
+    case "AMBIGUOUS":
+      return "bg-role-permanent";
+    default:
+      return null;
+  }
+}
+
 function argText(value: unknown): string {
   if (value === undefined || value === null) return "";
   return typeof value === "string" ? value : String(value);
@@ -386,6 +406,11 @@ export function StepRail(props: StepRailProps) {
       step.omitted || dependencyBlocked
         ? "text-ink-muted"
         : statusClass(step);
+    const railFill = railFillClass(
+      step,
+      Boolean(step.omitted),
+      dependencyBlocked,
+    );
 
     return (
       <li
@@ -396,13 +421,28 @@ export function StepRail(props: StepRailProps) {
         className={cx("space-y-2 px-4 py-4", step.omitted && "opacity-60")}
       >
         <div className="flex items-start gap-3">
-          <span
-            aria-hidden="true"
-            data-testid={`step-number-${step.stepKey}`}
-            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-line-control font-mono text-[12px] text-ink-primary"
-          >
-            {number}
-          </span>
+          <div className="flex flex-col items-center self-stretch">
+            <span
+              aria-hidden="true"
+              data-testid={`step-number-${step.stepKey}`}
+              className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-line-control font-mono text-[12px] text-ink-primary"
+            >
+              {number}
+            </span>
+            <span
+              aria-hidden="true"
+              data-rail-step={step.stepKey}
+              data-rail-status={step.omitted ? "OMITTED" : step.status}
+              className="relative mt-1 block w-px flex-1 overflow-hidden bg-line-hairline"
+            >
+              <span
+                className={cx(
+                  "absolute inset-0 block origin-top transition-transform duration-[var(--ds-duration-base)] ease-out motion-reduce:transition-none",
+                  railFill ? cx(railFill, "scale-y-100") : "bg-ink-primary scale-y-0",
+                )}
+              />
+            </span>
+          </div>
           <div className="min-w-0 flex-1 space-y-2">
             <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
               <h3 className="text-review font-semibold text-ink-primary">

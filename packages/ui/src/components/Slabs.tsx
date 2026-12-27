@@ -1,6 +1,7 @@
 import type { CSSProperties } from "react";
 
 import { cx } from "../lib/cx";
+import { MoneyValue } from "./MoneyValue";
 
 export interface Slab {
   label: string;
@@ -25,7 +26,7 @@ const SLAB =
 /** Average IBM Plex Sans character width in em, rounded up. */
 const CHARACTER_EM = 0.62;
 
-function SlabWords({ slab }: { slab: Slab }) {
+function SlabWords({ slab, roll = false }: { slab: Slab; roll?: boolean }) {
   return (
     <>
       <p className="shrink-0 text-review font-medium leading-normal lg:text-title lg:leading-tight lg:tracking-[-0.01em]">
@@ -40,7 +41,7 @@ function SlabWords({ slab }: { slab: Slab }) {
             } as CSSProperties
           }
         >
-          {slab.value}
+          {roll ? <MoneyValue value={slab.value} /> : slab.value}
         </p>
       </div>
     </>
@@ -80,7 +81,7 @@ export function Slabs({
             : "bg-ink-primary",
         )}
       >
-        <SlabWords slab={production} />
+        <SlabWords slab={production} roll />
       </div>
       <div className={cx(SLAB, "bg-role-agent")}>
         <SlabWords slab={agent} />
