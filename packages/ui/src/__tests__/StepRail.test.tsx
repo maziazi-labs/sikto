@@ -98,10 +98,9 @@ describe("StepRail", () => {
     expect(screen.getByTestId("step-rail-barrier")).toHaveTextContent(
       "Cannot be undone after this line",
     );
-    expect(screen.getByTestId("step-rail-barrier")).toHaveAttribute(
-      "role",
-      "separator",
-    );
+    expect(
+      within(screen.getByTestId("step-rail-barrier")).getByRole("separator"),
+    ).toHaveAttribute("aria-label", "Point of no return");
   });
 
   it("renders no barrier when a PR has no irreversible step", () => {
