@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { PrInboxList, type SiktoTransport } from "@sikto/ui";
+import { GuideStrip, PrInboxList, type SiktoTransport } from "@sikto/ui";
 import { HEDRA_FIXTURE_PRICE_SOURCE } from "@sikto/registry";
 
 import {
@@ -78,6 +78,19 @@ export function ReviewScreen({
 
   return (
     <div className="space-y-6 pb-28">
+      {data.bundle ? (
+        <GuideStrip
+          changeSetId={data.bundle.changeSet.changeSetId}
+          transport={transport}
+          scenario={step3?.connector === "hedra" ? "hedra" : "double-billing"}
+          kind={data.bundle.changeSet.kind}
+          status={data.bundle.changeSet.status}
+          revision={data.bundle.changeSet.revision}
+          productionChanged={data.simulatedDrift}
+          productionUrl={convexUrl ? productionUrl : null}
+        />
+      ) : null}
+
       <header className="space-y-1">
         <h1 className="text-[26px] font-semibold text-ink-primary">Review</h1>
         <p className="text-sm text-ink-muted">
