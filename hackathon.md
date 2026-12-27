@@ -7,18 +7,18 @@
 - **Frontend:** Cloudflare Workers
 - **Convex deployment:** https://enchanted-dove-416.convex.cloud
 - **Components:** none
-- **Partner stack:** convex, workos, mastra, sentry
-- **Convex features:** schema, tables, indexes, queries, mutations, actions, scheduled functions
-- **Auth:** WorkOS
-- **AI models:** openai/gpt-4o-mini (default for the live Billing Ops agent; mock model when keyless), groq/openai/gpt-oss-120b (live run verified via `OPENAI_MODEL`)
+- **Partner stack:** convex, hedra, mastra, sentry
+- **Convex features:** schema, tables, indexes, queries, mutations, actions, crons, scheduled functions
+- **Auth:** none
+- **AI models:** openai/gpt-4o-mini (default for the Mastra Billing Ops agent; mock model when keyless), glm-5.3 (Hedra chat API model for the Hedra agent; scripted plan when keyless), groq/openai/gpt-oss-120b (live run verified via `OPENAI_MODEL`)
 - **Started:** 2026-12-15T09:42:46Z
-- **Last updated:** 2026-12-25T16:02:34Z
+- **Last updated:** 2026-12-27T22:05:03Z
 
 ## Partner evidence
-- **Convex:** schema, tables, indexes, realtime queries and mutations for change sets, steps, CAS snapshots, approvals, and the audit ledger (`convex/schema.ts`, `convex/changeSets.ts`, `convex/lib/changeSetOps.ts`, `convex/lib/auth.ts`)
-- **WorkOS:** AuthKit request middleware plus sign-in, callback, and sign-out routes in the web app, backed by a WorkOS JWT provider config in Convex (`apps/web/src/start.ts`, `apps/web/src/routes/api/auth/callback.ts`, `apps/web/src/routes/api/auth/sign-out.ts`, `convex/auth.config.ts`)
-- **Mastra:** `withSikto(agent)` stages the tool calls of a Mastra agent, and the Billing Ops demo agent runs on `@mastra/core` (`packages/adapters/mastra/src/with-sikto.ts`, `packages/adapters/mastra/src/billing-agent.ts`)
-- **Sentry:** server tracing bootstrap, global request and function middleware, a Vite plugin that uploads sourcemaps when an auth token is set, and `@sentry/node` capture of failed commit steps; DSN is optional so keyless runs stay a no-op (`apps/web/instrument.server.mjs`, `apps/web/src/start.ts`, `apps/web/vite.config.ts`, `apps/web/src/lib/sentry-links.ts`, `packages/adapters/mastra/src/observability.ts`, `convex/lib/sentryCapture.ts`, `convex/commitDag.ts`)
+- **Convex:** schema, tables, indexes, realtime queries and mutations for change sets, steps, CAS snapshots, approvals, and the audit ledger; one sandbox per visitor with an hourly cleanup cron; cross-tab production drift that turns the open pull request into a conflict; a simulated Hedra wallet conflict; and Hedra v3 actions with approved-step execution and Recovery PRs (`convex/schema.ts`, `convex/changeSets.ts`, `convex/lib/changeSetOps.ts`, `convex/lib/auth.ts`, `convex/sandbox.ts`, `convex/sandboxCleanup.ts`, `convex/crons.ts`, `convex/sandboxProduction.ts`, `convex/hedra.ts`, `convex/lib/hedraClient.ts`, `convex/commitDag.ts`, `convex/recovery.ts`, `convex/audit.ts`)
+- **Hedra:** connector manifest with a cost-aware semantic diff and the campaign scenario; v3 `estimate`, `submitJob` and `getJob` actions with a visitor-supplied key that is never stored; approved-step execution with live status and a Recovery PR; the connect panel with the Simulated/Live badge; the Hedra chat agent; and MCP proxy staging of the paid generate tools (`packages/registry/src/connectors/hedra.ts`, `convex/hedra.ts`, `convex/lib/hedraClient.ts`, `apps/web/src/lib/hedra-agent.ts`, `apps/web/src/lib/hedra-key.ts`, `packages/ui/src/components/HedraConnectPanel.tsx`, `packages/mcp-proxy/src/proxy.ts`). Real-key Hedra jobs are not verified live yet (no Hedra wallet credits)
+- **Mastra:** `withSikto(agent)` stages the tool calls of a Mastra agent, and the Billing Ops agent runs on `@mastra/core` and opens the Double-billing case as one Business PR from Start and Review (`packages/adapters/mastra/src/with-sikto.ts`, `packages/adapters/mastra/src/billing-agent.ts`, `apps/web/src/lib/agent-server.ts`, `apps/web/src/lib/agent-run.ts`)
+- **Sentry:** server tracing bootstrap, global request and function middleware, a Vite plugin that uploads sourcemaps when an auth token is set, `@sentry/node` capture of failed commit steps, and a Recovery PR link that uses the public org slug `VITE_SENTRY_ORG_SLUG` inlined by `web-deploy`; a DSN is optional so keyless runs stay a no-op, and production events need `SENTRY_DSN` on the Worker and the Convex deployment (`apps/web/instrument.server.mjs`, `apps/web/src/start.ts`, `apps/web/vite.config.ts`, `apps/web/src/lib/sentry-links.ts`, `packages/adapters/mastra/src/observability.ts`, `convex/lib/sentryCapture.ts`, `convex/commitDag.ts`, `.github/workflows/pipeline.yml`, `docs/public/deploy.md`)
 
 ## Log
 
@@ -54,3 +54,45 @@ Put the app online and checked it with `pnpm smoke` (`scripts/smoke.mjs`). The p
 
 ### 2026-12-25 - 1803a37
 The web app now deploys to Cloudflare Workers from the pipeline: `@cloudflare/vite-plugin` and `apps/web/wrangler.jsonc` replace the Vercel build, and the `convex-deploy` and `web-deploy` jobs in `.github/workflows/pipeline.yml` push Convex production first, then the Worker, then smoke-test it. The push to `main` ran green end to end and `pnpm smoke` passed on `https://sikto-web.maziazi.workers.dev` (`/`, `/docs`, `/audit`). A scripted browser run on the live URL passed all 13 steps against Convex production: agent run, inline edit, production drift, Drop Step, merge, Revert PR, step failure, Recovery PR, and resume. The Sentry link in that run opens the project issue search, not a captured event, because `SENTRY_DSN` is not set on the Worker yet. Convex features: mutations, realtime queries, scheduled functions
+
+### 2026-12-25 - 8136b28
+Started release-please at 0.1.0 (#45, `1ccfa23`), added the `previews` block `wrangler preview` requires so pull requests get a preview deployment (#58, `8136b28`), and released 0.1.0 (`9e0ef64`).
+
+### 2026-12-26 - e8d370e
+Hardened the public no-login Convex sandbox and added real cross-tab drift. An inline edit now refreshes the stored semantic diff (#60, `8e4d4b5`), each visitor gets one bounded sandbox with an hourly cleanup cron and per-session limits (#62, `b29f76e`), and saving a record in the production tab stores a snapshot that turns the open pull request into a CAS conflict (#63, `e8d370e`). Released 0.2.0 (`bc6659f`), and documented why the web app runs on Cloudflare Workers (#59, `f869172`). Convex features: crons, scheduled functions, mutations, realtime queries (`convex/sandbox.ts`, `convex/sandboxCleanup.ts`, `convex/crons.ts`, `convex/sandboxProduction.ts`, `apps/web/src/lib/convex-transport.ts`).
+
+### 2026-12-26 - f641bcf
+Added the Hedra connector manifest with a cost-aware semantic diff and the campaign scenario (#64, `111d1e0`), plus Hedra v3 `estimate`, `submitJob` and `getJob` actions where the visitor supplies their own key and it is never stored (#66, `f641bcf`). Convex features: actions (`packages/registry/src/connectors/hedra.ts`, `convex/hedra.ts`, `convex/lib/hedraClient.ts`, `apps/web/src/lib/hedra-key.ts`).
+
+### 2026-12-26 - 38bb64b
+Added the Hedra connect panel with the Simulated/Live mode badge and Sentry key scrubbing (#67, `aced301`), and executed approved Hedra steps with live status and a Recovery PR on failure (#68, `38bb64b`). Released 0.3.0 (`9a2d548`). Convex features: actions, scheduled functions, mutations (`packages/ui/src/components/HedraConnectPanel.tsx`, `convex/hedra.ts`, `convex/commitDag.ts`, `convex/recovery.ts`).
+
+### 2026-12-26 - f77f388
+`sikto proxy` now wraps the remote Hedra MCP server behind manifest-bound staging: paid generate tools are staged, `estimate` reads pass through, and unbound write tools are blocked once a Hedra upstream is detected (#69, `5583430`). The Hedra LLM agent plans a campaign through Hedra's own chat API (`POST /v3/chat/completions`, model `glm-5.3`) and stages every tool call into one Business PR (#70, `f77f388`); keyless runs use a scripted plan, and real-key Hedra jobs stay unverified live because there are no wallet credits. Released 0.4.0 (`6ad4db9`). (`packages/mcp-proxy/src/proxy.ts`, `apps/web/src/lib/hedra-agent.ts`)
+
+### 2026-12-26 - 5d15f61
+Added the Sikto design source, rules and tokens (#81, `f8bb313`) and put the Hedra campaign first in the campaign design (#86, `5d15f61`). (`DESIGN.md`, `design/tokens.json`, `design/DATA_MAP.md`)
+
+### 2026-12-26 - ac74872
+Fixed the 390 px phone overflow, the false empty inbox and the missing favicon (#87, `706ec0d`), refused to approve a recovery while its failed step is still unsettled (#88, `a596269`), and added the simulated Hedra wallet with a conflict and safe recovery (#89, `ac74872`). Convex features: mutations (`apps/web/public/favicon.svg`, `convex/lib/changeSetOps.ts`, `convex/sandboxProduction.ts`, `convex/recovery.ts`).
+
+### 2026-12-26 - c9e3109
+Landed the design foundation: tokens generated from the design file, self-hosted IBM Plex fonts, a visible focus ring and 44 px base controls in `@sikto/ui` (#91, `baf1d79`), and recorded the sign-in, approver and service notes in the design (#94, `c9e3109`). (`scripts/build-tokens.mjs`, `packages/ui/src/tokens.css`, `packages/ui/src/components/Button.tsx`)
+
+### 2026-12-26 - 3522f0d
+Made the conflict dialog explain itself in plain English (#95, `19c6cba`), brought Production, Audit and Docs onto the design system (#96, `10cbd1a`), and split the home page into Start (`/`) and Review (`/review`) with both cases side by side (#97, `3522f0d`). (`apps/web/src/components/review-screen.tsx`)
+
+### 2026-12-27 - 5711078
+Replaced the reference pictures with HTML design pages (#98, `f2f523d`), kept `design/html` out of git (#105, `17a967e`; #106, `53b25b8`), matched the built screens to the design (#99, `46a955c`), and showed each step once with its diff, edit, barrier and live status in `StepRail` (#100, `5711078`). (`packages/ui/src/components/StepRail.tsx`, `apps/web/src/components/review-screen.tsx`)
+
+### 2026-12-27 - 217a60b
+The `web-deploy` build command now passes the public Sentry org slug `VITE_SENTRY_ORG_SLUG=sikto` so the Recovery PR Sentry link points at the right project, and `docs/public/deploy.md` lists the Convex `SENTRY_DSN` and `SENTRY_ENVIRONMENT` variables next to the Worker secrets (#101, `217a60b`).
+
+### 2026-12-27 - 3f49264
+Added motion that shows what changed: rolling money values in the production slab, a hold-to-approve button for irreversible commits, a status-driven step beam, and the conflict dialog transition, all respecting reduced motion (#102, `3f49264`). (`packages/ui/src/components/MoneyValue.tsx`, `packages/ui/src/components/HoldButton.tsx`, `packages/ui/src/components/StepRail.tsx`)
+
+### 2026-12-27 - 9f10205
+Moved the Review header, badges and barrier onto the design tokens and fixed the barrier list markup, dropping the unused conflict panel (#104, `9f10205`).
+
+### 2026-12-27 - c5c25a2
+Opening the billing case now runs the Mastra Billing Ops agent and opens its Business PR, falling back to the seeded case on errors or rate limits (#108, `774af87`). Approvals are signed with the verified WorkOS user id when a WorkOS identity is present, with Audit naming the approver (#107, `c5c25a2`); sign-in is not turned on in production yet (#85). (`apps/web/src/lib/agent-run.ts`, `convex/lib/auth.ts`, `convex/auth.config.ts`, `apps/web/src/lib/auth-client.tsx`)

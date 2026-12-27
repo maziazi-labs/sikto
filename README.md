@@ -50,7 +50,7 @@ The `sikto` npm package is not published yet; once `v0.1.0` is on npm the one-li
 | Path | What it is |
 |---|---|
 | `packages/core` | Zero-dependency TypeScript: CoW staging overlay, `staged://` handles, Kahn DAG ordering with the 3-tier barrier, RFC 8785 `planHash`, Ed25519 approval helpers, CAS field hashing, audit-chain helpers. |
-| `packages/registry` | Open SaaS capability registry: `ConnectorManifest` contracts, conditional reversibility tiers, fail-safe defaults, and a deterministic Double-Billing simulator. Ships Stripe, Linear, GitHub, and email (Resend/Gmail) manifests. |
+| `packages/registry` | Open SaaS capability registry: `ConnectorManifest` contracts, conditional reversibility tiers, fail-safe defaults, and a deterministic Double-Billing simulator. Ships Stripe, Linear, GitHub, email (Resend/Gmail), and Hedra manifests. |
 | `packages/ui` | Pure React 19 shared components: PR inbox, semantic diff, inline step editor, barrier, 3-way conflict modal, live DAG, audit ledger, recovery banner. Transport-agnostic (`SiktoTransport`). |
 | `packages/cli` | `sikto demo`: local HTTP + SSE server on `:4321` with the shared UI, zero-signup. |
 | `packages/mcp-proxy` | `stdio` MCP proxy that wraps an upstream server with Sikto staging and `sikto_request_review`. |
@@ -91,6 +91,25 @@ node packages/cli/dist/cli.js proxy -- npx -y @modelcontextprotocol/server-files
 (After the npm publish: `npx sikto proxy -- ...`.) Upstream tools are bound through
 the connector manifests, staged instead of executed, and surfaced as one review
 request. Writes that are not reversible stay behind the commit barrier.
+
+## Hedra
+
+Sikto stages paid Hedra generation jobs for review before they run. The web app
+takes the visitor's own Hedra key (kept in that browser session only), and the
+Hedra manifest stages `generate_video`, `generate_image` and `generate_audio` as
+`IRREVERSIBLE_OUTBOX` steps while `estimate` reads pass through.
+
+To put Sikto in front of the remote Hedra MCP server:
+
+```bash
+pnpm install
+pnpm --filter sikto build
+node packages/cli/dist/cli.js proxy -- npx -y mcp-remote https://mcp.hedra.com
+```
+
+(After the npm publish: `npx sikto proxy -- ...`.) The proxy stages the Hedra
+generate tools and blocks unbound write tools once a Hedra upstream is detected.
+See [docs/public/mcp-hedra.md](docs/public/mcp-hedra.md) for the details.
 
 ## Verify
 
