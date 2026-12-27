@@ -100,5 +100,5 @@ Opening the billing case now runs the Mastra Billing Ops agent and opens its Bus
 ### 2026-12-27 - aaad988
 Added the 60-second guide strip above `/review`: four steps that follow the visitor from the opened pull request through the plan edit and the production change to the approval, naming the production target for each case (the wallet balance in the Hedra campaign, the refund in Double-billing) and a hide control that lasts the browser session (#109, `aaad988`). (`packages/ui/src/components/GuideStrip.tsx`, `apps/web/src/components/review-screen.tsx`)
 
-### 2026-12-27 - working tree
+### 2026-12-27 - 953b9e5
 Recorded a new 24.7 s, 1200x720 demo GIF of the redesigned Review: the Hedra campaign opens from Start, a plan edit raises the cost from $3.32 to $6.32, a $1.50 wallet balance in production stops the merge with a wallet conflict, the video job is left out, and the hold-to-approve commit runs the image and voice-over jobs (#112). (`docs/assets/demo.gif`, `README.md`)
