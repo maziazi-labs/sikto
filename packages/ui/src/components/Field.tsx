@@ -20,9 +20,9 @@ export interface FieldProps
 }
 
 const INPUT_BASE =
-  "min-h-11 w-full rounded-control border bg-surface-raised px-3 py-2 text-body text-ink-primary placeholder:text-ink-muted transition-colors disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-role-agent";
+  "min-h-11 w-full rounded-control border bg-surface-raised px-3 py-[11px] text-body leading-6 text-ink-primary placeholder:text-ink-muted transition-colors disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-role-agent";
 
-/** Label, 44 px input and hint/error line. */
+/** Label, 48 px input and hint/error line. */
 export function Field({
   label,
   hint,
@@ -44,10 +44,10 @@ export function Field({
     undefined;
 
   return (
-    <div className={cx("flex flex-col gap-1.5", className)}>
+    <div className={cx("flex flex-col gap-2", className)}>
       <label
         htmlFor={fieldId}
-        className="text-support font-medium text-ink-body"
+        className="text-review font-medium text-ink-primary"
       >
         {label}
       </label>
@@ -59,7 +59,7 @@ export function Field({
         className={cx(
           INPUT_BASE,
           error
-            ? "border-role-permanent"
+            ? "border-role-permanent ring-1 ring-role-permanent"
             : "border-line-control hover:border-ink-muted",
           inputClassName,
         )}

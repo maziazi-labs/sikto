@@ -31,7 +31,7 @@ const TONE_CLASS: Record<TagTone, string> = {
   permanent: "text-role-permanent",
   finished: "text-ink-primary",
   simulated:
-    "rounded-control border border-dashed border-line-control px-2 py-0.5 text-ink-muted",
+    "rounded-control border border-dashed border-line-control px-2 py-1 text-ink-muted",
 };
 
 const TONE_LABEL: Record<TagTone, string> = {

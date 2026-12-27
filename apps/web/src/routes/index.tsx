@@ -1,5 +1,11 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { Link, createFileRoute } from "@tanstack/react-router";
+
+import { Button } from "@sikto/ui";
+
+import { MessagePage } from "../components/message-page";
 import { StartScreen } from "../components/start-screen";
+import { useSiktoAuth } from "../lib/auth-client";
+import { linkButton } from "../lib/link-button";
 
 interface IndexSearch {
   auth?: string;
@@ -14,20 +20,28 @@ export const Route = createFileRoute("/")({
 
 function HomePage() {
   const { auth } = Route.useSearch();
+  const { signIn } = useSiktoAuth();
 
+  if (!auth) return <StartScreen />;
+
+  const canRetry = auth !== "unconfigured";
   return (
-    <div>
-      {auth ? (
-        <div
-          role="alert"
-          className="mx-auto mb-4 w-full max-w-6xl rounded-panel border border-role-production/50 bg-surface-raised px-4 py-3 text-xs text-role-production"
-        >
-          {auth === "unconfigured"
-            ? "WorkOS AuthKit is not configured in this environment. Sandbox Mode remains available."
-            : "WorkOS sign-in did not complete. Please try again or continue in Sandbox Mode."}
-        </div>
-      ) : null}
-      <StartScreen />
-    </div>
+    <MessagePage
+      title="You are not signed in"
+      actions={
+        <>
+          {canRetry ? <Button onClick={() => signIn("/")}>Try again</Button> : null}
+          <Link to="/" search={{}} className={linkButton(canRetry ? "secondary" : "primary")}>
+            Go on without an account
+          </Link>
+        </>
+      }
+    >
+      <p role="alert">
+        {canRetry
+          ? "Nothing in your demo changed. Try again, or go on without an account."
+          : "Sign-in is not set up here. The demo works without it."}
+      </p>
+    </MessagePage>
   );
 }

@@ -14,20 +14,20 @@ export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 }
 
 const BASE =
-  "inline-flex min-h-11 items-center justify-center gap-2 rounded-control px-4 py-2 text-body font-medium transition-colors duration-[var(--ds-duration-press)] ease-out focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-role-agent disabled:cursor-not-allowed disabled:opacity-50";
+  "inline-flex min-h-11 items-center justify-center gap-2 rounded-control border px-4 py-[11px] text-body font-semibold leading-6 transition-colors duration-[var(--ds-duration-press)] ease-out focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-role-agent disabled:cursor-not-allowed disabled:border-line-hairline disabled:bg-transparent disabled:text-ink-muted";
 
 const VARIANT_CLASS: Record<ButtonVariant, string> = {
   primary:
-    "bg-ink-primary text-ink-on-slab hover:bg-ink-body active:bg-ink-muted",
+    "border-transparent bg-ink-primary text-ink-on-slab enabled:hover:bg-ink-body enabled:active:bg-ink-muted",
   secondary:
-    "border border-line-control bg-surface-raised text-ink-primary hover:bg-surface-hover active:bg-surface-hover",
+    "border-line-control text-ink-primary enabled:hover:bg-surface-hover enabled:active:bg-surface-hover",
   danger:
-    "border border-role-permanent bg-surface-raised text-role-permanent hover:bg-surface-hover active:bg-surface-hover",
+    "border-role-permanent text-role-permanent enabled:hover:bg-surface-hover enabled:active:bg-surface-hover",
 };
 
 /**
  * Shared button with the three design roles: `primary`, `secondary` and
- * `danger`. Always at least 44 px tall so it stays a touch target.
+ * `danger`. 48 px tall, so it stays a touch target.
  */
 export function Button({
   variant,

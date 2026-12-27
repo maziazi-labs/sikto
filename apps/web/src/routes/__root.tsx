@@ -1,15 +1,18 @@
 import type { ReactNode } from "react";
 import {
   HeadContent,
+  Link,
   Outlet,
   Scripts,
   createRootRoute,
 } from "@tanstack/react-router";
 import appCss from "../styles/app.css?url";
 import { AppHeader } from "../components/app-header";
+import { MessagePage } from "../components/message-page";
 import { fetchAuthBootstrap } from "../lib/auth-server";
 import { SiktoAuthProvider } from "../lib/auth-client";
 import { SiktoConvexProvider } from "../lib/convex-client";
+import { linkButton } from "../lib/link-button";
 import { UiModeProvider } from "../lib/mode-context";
 
 export const Route = createRootRoute({
@@ -18,7 +21,7 @@ export const Route = createRootRoute({
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { title: "Sikto — Business PR Inbox" },
+      { title: "Sikto: review AI agent writes before they run" },
     ],
     links: [
       { rel: "stylesheet", href: appCss },
@@ -26,6 +29,7 @@ export const Route = createRootRoute({
     ],
   }),
   component: RootComponent,
+  notFoundComponent: NotFound,
 });
 
 function RootComponent() {
@@ -41,7 +45,7 @@ function RootComponent() {
           <UiModeProvider>
             <div className="min-h-screen">
               <AppHeader />
-              <main className="mx-auto w-full max-w-6xl px-4 py-8">
+              <main>
                 <Outlet />
               </main>
             </div>
@@ -49,6 +53,26 @@ function RootComponent() {
         </SiktoConvexProvider>
       </SiktoAuthProvider>
     </RootDocument>
+  );
+}
+
+function NotFound() {
+  return (
+    <MessagePage
+      title="This page does not exist"
+      actions={
+        <>
+          <Link to="/" className={linkButton("primary")}>
+            Go to Start
+          </Link>
+          <Link to="/review" className={linkButton("secondary")}>
+            Open Review
+          </Link>
+        </>
+      }
+    >
+      <p>The address may be mistyped, or the demo it belongs to was reset.</p>
+    </MessagePage>
   );
 }
 

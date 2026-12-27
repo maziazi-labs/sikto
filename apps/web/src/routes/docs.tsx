@@ -1,39 +1,51 @@
+import { useEffect, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 
 export const Route = createFileRoute("/docs")({
   component: DocsPage,
 });
 
+const REPOSITORY_URL = "https://github.com/maziazi-labs/sikto";
+
+interface CodeLine {
+  text: string;
+  /** The line to look at. */
+  key?: boolean;
+}
+
 // Commands run from a clone until the sikto npm package is published.
-const CLI_SNIPPET = `# Build the CLI from this repository first:
-pnpm install
-pnpm --filter sikto build
+const DEMO_CODE: readonly CodeLine[] = [
+  { text: `git clone ${REPOSITORY_URL} && cd sikto` },
+  { text: "pnpm install" },
+  { text: "pnpm --filter sikto build" },
+  { text: "node packages/cli/dist/cli.js demo", key: true },
+];
 
-# 1. Run the offline Double-Billing Incident demo (no API keys)
-node packages/cli/dist/cli.js demo
-
-# 2. Open http://localhost:4321 for the local pull request inbox
-curl http://localhost:4321/health`;
-
-const WRAP_SNIPPET = `import { siktoWrap } from "@sikto/sdk";
-
-const tools = siktoWrap(
-  {
-    getCharge: async ({ id }) => stripe.charges.retrieve(id),
-    createRefund: async (args) => stripe.refunds.create(args),
-  },
-  { orgId: "acme", agentId: "billing-agent" },
-);
-
-// Reads pass through. Writes become staged CoW steps with a semantic diff.
-const refund = await tools.createRefund({ charge: "ch_456", amount: 9900 });
-// Symbolic handle: staged://stripe/refund/01J... until a human merges the PR.
-`;
+const WRAP_CODE: readonly CodeLine[] = [
+  { text: 'import { siktoWrap } from "@sikto/sdk";' },
+  { text: "" },
+  { text: "const tools = siktoWrap(", key: true },
+  { text: "  {" },
+  { text: "    getCharge: async ({ id }) => stripe.charges.retrieve(id)," },
+  { text: "    createRefund: async (args) => stripe.refunds.create(args)," },
+  { text: "  }," },
+  { text: '  { orgId: "acme", agentId: "billing-agent" },', key: true },
+  { text: ");" },
+];
 
 // From docs/public/mcp-hedra.md, with the cloned CLI in place of the
 // unpublished sikto binary.
-const PROXY_SNIPPET = `# Put Sikto in front of the Hedra MCP server:
-node packages/cli/dist/cli.js proxy -- npx -y mcp-remote https://mcp.hedra.com`;
+const PROXY_CODE: readonly CodeLine[] = [
+  { text: "node packages/cli/dist/cli.js proxy -- \\", key: true },
+  { text: "  npx -y mcp-remote https://mcp.hedra.com" },
+];
+
+const APPROVE_POINTS = [
+  "Sikto reads production again and compares it with what the agent saw.",
+  "If a value changed, the merge stops and you choose what to do.",
+  "Steps that can be undone run first. Refunds and emails run last.",
+  "If a step fails, the steps that wait for it do not run. Sikto never retries it silently.",
+] as const;
 
 // WorkOS and Sentry are listed only once they work on the live URL
 // (WorkOS after #85, Sentry after #84); both are still open, so they
@@ -41,92 +53,228 @@ node packages/cli/dist/cli.js proxy -- npx -y mcp-remote https://mcp.hedra.com`;
 const SERVICES: readonly { name: string; line: string }[] = [
   {
     name: "Convex",
-    line: "Stores pull requests, production records and the audit ledger for this demo.",
+    line: "Keeps every plan, checks production again and updates this page at once.",
   },
   {
     name: "Hedra",
-    line: "The campaign's video, image and audio jobs; simulated until you add your own key.",
+    line: "Makes the video, the image and the voice-over when you connect a key. Without a key it is simulated.",
   },
   {
     name: "Mastra",
-    line: "Runs the billing agent that stages the first pull request.",
+    line: "Runs the billing agent when you press Run agent again in Demo controls.",
   },
 ];
 
-function CodeBlock({ title, code }: { title: string; code: string }) {
+const SECTIONS = [
+  { id: "offline-demo", title: "Try the offline demo" },
+  { id: "wrap", title: "Wrap your own tools" },
+  { id: "mcp", title: "Put Sikto in front of an MCP server" },
+  { id: "approve", title: "What happens when you approve" },
+  { id: "services", title: "What runs behind this demo" },
+] as const;
+
+const H2 =
+  "text-title font-medium leading-tight tracking-[-0.01em] text-ink-primary";
+
+function CodeBlock({ lines }: { lines: readonly CodeLine[] }) {
+  const [copied, setCopied] = useState(false);
   return (
-    <section className="min-w-0 overflow-hidden rounded-panel border border-line-hairline bg-surface-raised">
-      <header className="border-b border-line-hairline bg-surface-hover px-4 py-2">
-        <h2 className="text-support font-semibold uppercase tracking-wide text-ink-body">
-          {title}
-        </h2>
-      </header>
-      <pre className="max-w-full overflow-x-auto px-4 py-3 font-mono text-support leading-6 text-ink-body">
-        <code>{code}</code>
+    <div>
+      <pre
+        tabIndex={0}
+        className="overflow-x-auto bg-surface-raised py-4 text-support text-ink-primary -outline-offset-2 lg:rounded-panel"
+      >
+        <code className="block w-max min-w-full">
+          {lines.map((line, index) => (
+            <span
+              key={index}
+              className={`block border-l px-4 py-1 ${
+                line.key
+                  ? "border-role-agent bg-surface-hover"
+                  : "border-transparent"
+              }`}
+            >
+              {line.text || " "}
+              {"\n"}
+            </span>
+          ))}
+        </code>
       </pre>
+      <button
+        type="button"
+        onClick={() => {
+          void navigator.clipboard
+            .writeText(lines.map((line) => line.text).join("\n"))
+            .then(() => {
+              setCopied(true);
+              window.setTimeout(() => setCopied(false), 2000);
+            });
+        }}
+        className="mx-4 mt-4 min-h-11 text-review font-medium text-ink-primary hover:underline lg:mx-0"
+      >
+        {copied ? "Copied" : "Copy"}
+      </button>
+    </div>
+  );
+}
+
+function CodeSection({
+  id,
+  title,
+  text,
+  lines,
+}: {
+  id: string;
+  title: string;
+  text: string;
+  lines: readonly CodeLine[];
+}) {
+  return (
+    <section id={id} className="flex scroll-mt-4 flex-col gap-4 pt-10">
+      <div className="flex flex-col gap-1 px-4 lg:px-0">
+        <h2 className={H2}>{title}</h2>
+        <p className="text-body text-ink-body">{text}</p>
+      </div>
+      <CodeBlock lines={lines} />
     </section>
   );
 }
 
+/** The last section whose heading passed the top third of the window. */
+function useCurrentSection(): string {
+  const [current, setCurrent] = useState<string>(SECTIONS[0].id);
+  useEffect(() => {
+    const update = () => {
+      const atEnd =
+        window.scrollY > 0 &&
+        window.innerHeight + window.scrollY >=
+          document.documentElement.scrollHeight - 2;
+      const passed = SECTIONS.filter((section) => {
+        const top = document.getElementById(section.id)?.getBoundingClientRect().top;
+        return top !== undefined && top < window.innerHeight / 3;
+      });
+      const next = atEnd ? SECTIONS.at(-1) : passed.at(-1);
+      setCurrent((next ?? SECTIONS[0]).id);
+    };
+    update();
+    window.addEventListener("scroll", update, { passive: true });
+    return () => window.removeEventListener("scroll", update);
+  }, []);
+  return current;
+}
+
 function DocsPage() {
+  const current = useCurrentSection();
+
   return (
-    <div className="min-w-0 space-y-6">
-      <header className="space-y-2">
-        <p className="text-support font-semibold uppercase tracking-[0.2em] text-ink-muted">
-          Quickstart
-        </p>
-        <h1 className="text-title font-semibold tracking-tight text-ink-primary">
-          Zero-signup developer path
-        </h1>
-        <p className="max-w-3xl text-body text-ink-body">
-          Sikto stages AI-agent SaaS mutations behind a pull request. Start
-          with the offline demo, wrap an existing TypeScript agent, or put
-          Sikto in front of the Hedra MCP server. The sikto npm package is
-          not published yet, so every command below runs from a clone.
-        </p>
-      </header>
+    <div className="border-t border-line-hairline lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
+      <details className="group border-b border-line-hairline px-4 lg:hidden">
+        <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 text-review font-medium text-ink-primary [&::-webkit-details-marker]:hidden">
+          On this page
+          <svg
+            aria-hidden="true"
+            viewBox="0 0 8 4"
+            className="h-1 w-2 overflow-visible fill-none stroke-current stroke-[1.5] group-open:rotate-180"
+          >
+            <path d="m0 0 4 4 4-4" />
+          </svg>
+        </summary>
+        {SECTIONS.map((section) => (
+          <a
+            key={section.id}
+            href={`#${section.id}`}
+            onClick={(event) =>
+              event.currentTarget.closest("details")?.removeAttribute("open")
+            }
+            className="flex min-h-12 items-center border-t border-line-hairline text-review text-ink-primary"
+          >
+            {section.title}
+          </a>
+        ))}
+      </details>
 
-      <CodeBlock title="1 · Offline demo in under 60 seconds" code={CLI_SNIPPET} />
-      <CodeBlock title="2 · Wrap tools with siktoWrap()" code={WRAP_SNIPPET} />
-      <CodeBlock title="3 · Proxy the Hedra MCP server" code={PROXY_SNIPPET} />
+      <nav
+        aria-label="On this page"
+        className="sticky top-0 hidden self-start px-12 py-8 lg:block"
+      >
+        {SECTIONS.map((section) => (
+          <a
+            key={section.id}
+            href={`#${section.id}`}
+            {...(section.id === current
+              ? { "aria-current": "location" as const }
+              : {})}
+            className={`flex min-h-11 items-center border-l py-1 pl-4 text-review hover:text-ink-primary ${
+              section.id === current
+                ? "border-ink-primary font-medium text-ink-primary"
+                : "border-line-hairline text-ink-muted"
+            }`}
+          >
+            {section.title}
+          </a>
+        ))}
+      </nav>
 
-      <section className="min-w-0 rounded-panel border border-line-hairline bg-surface-raised p-4 text-support text-ink-body">
-        <h2 className="text-body font-semibold text-ink-primary">
-          What runs behind this demo
-        </h2>
-        <ul className="mt-2 space-y-1">
-          {SERVICES.map((service) => (
-            <li key={service.name} className="break-words">
-              <strong className="font-semibold text-ink-primary">
-                {service.name}
-              </strong>{" "}
-              — {service.line}
-            </li>
-          ))}
-        </ul>
-      </section>
+      <div className="min-w-0 pb-12 pt-6 lg:pb-16 lg:pr-12 lg:pt-8">
+        <div className="flex flex-col items-start gap-2 px-4 lg:px-0">
+          <h1 className="text-headline-phone font-medium leading-[1.12] tracking-[-0.02em] text-ink-primary">
+            Put Sikto in front of your agent
+          </h1>
+          <p className="text-body text-ink-body">
+            Sikto is not on npm yet, so these commands run from a clone.
+          </p>
+          <a
+            href={REPOSITORY_URL}
+            target="_blank"
+            rel="noreferrer noopener"
+            className="flex min-h-11 items-center text-review font-medium text-ink-primary hover:underline"
+          >
+            Open the code on GitHub
+          </a>
+        </div>
 
-      <section className="min-w-0 rounded-panel border border-line-hairline bg-surface-raised p-4 text-ink-body">
-        <h2 className="text-body font-semibold text-ink-primary">What happens</h2>
-        <ol className="mt-2 list-decimal space-y-1 pl-5 text-support">
-          <li>Reads pass through to the upstream tool; writes stage in a CoW overlay.</li>
-          <li>Each staged step renders a semantic diff and a reversibility tier.</li>
-          <li>Irreversible outbox actions sit below the point-of-no-return barrier.</li>
-          <li>A merge re-checks CAS snapshots; drift produces a 3-way conflict.</li>
-          <li>Failures capture a Sentry event, skip dependents, and spawn a Recovery PR.</li>
-          <li>Merged reversible steps synthesize a 1-click Revert PR.</li>
-        </ol>
-      </section>
+        <CodeSection
+          {...SECTIONS[0]}
+          text="Works without an API key. It opens a local list of pull requests."
+          lines={DEMO_CODE}
+        />
+        <CodeSection
+          {...SECTIONS[1]}
+          text="Reads pass through. Writes wait for a person."
+          lines={WRAP_CODE}
+        />
+        <CodeSection
+          {...SECTIONS[2]}
+          text="This one is Hedra. Any server that uses stdio works."
+          lines={PROXY_CODE}
+        />
 
-      <p className="break-words text-support text-ink-muted">
-        Source layout: <code className="font-mono">packages/core</code>,{" "}
-        <code className="font-mono">packages/registry</code>,{" "}
-        <code className="font-mono">packages/sdk</code>,{" "}
-        <code className="font-mono">packages/mcp-proxy</code>,{" "}
-        <code className="font-mono">packages/cli</code>,{" "}
-        <code className="font-mono">packages/ui</code>,{" "}
-        <code className="font-mono">apps/web</code>.
-      </p>
+        <section id={SECTIONS[3].id} className="scroll-mt-4 px-4 pt-10 lg:px-0">
+          <h2 className={H2}>{SECTIONS[3].title}</h2>
+          <ol className="divide-y divide-line-hairline text-body text-ink-body">
+            {APPROVE_POINTS.map((point, index) => (
+              <li key={point} className="flex gap-4 py-3">
+                <span className="font-medium text-ink-muted">{index + 1}</span>
+                {point}
+              </li>
+            ))}
+          </ol>
+        </section>
+
+        <section id={SECTIONS[4].id} className="scroll-mt-4 px-4 pt-10 lg:px-0">
+          <h2 className={H2}>{SECTIONS[4].title}</h2>
+          <dl className="divide-y divide-line-hairline text-body">
+            {SERVICES.map((service) => (
+              <div key={service.name} className="flex gap-4 py-3">
+                <dt className="w-24 shrink-0 font-medium text-ink-primary">
+                  {service.name}
+                </dt>
+                <dd className="text-ink-body">{service.line}</dd>
+              </div>
+            ))}
+          </dl>
+        </section>
+      </div>
     </div>
   );
 }
