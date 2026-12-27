@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   HOLD_DURATION_MS,
   HoldButton,
+  approveLabel,
   needsHoldToApprove,
 } from "../components/HoldButton";
 import type { DagStep } from "../models";
@@ -87,5 +88,14 @@ describe("HoldButton", () => {
   it("only asks for a hold when a step cannot be undone", () => {
     expect(needsHoldToApprove([makeStep("REVERSIBLE")])).toBe(false);
     expect(needsHoldToApprove([makeStep("IRREVERSIBLE_OUTBOX")])).toBe(true);
+  });
+});
+
+describe("approveLabel", () => {
+  it("follows the PR status and the irreversible-step gate", () => {
+    expect(approveLabel("OPEN", false)).toBe("Approve");
+    expect(approveLabel("OPEN", true)).toBe("Hold to approve");
+    expect(approveLabel("COMMITTING", true)).toBe("Merging…");
+    expect(approveLabel("MERGED", true)).toBe("Merged");
   });
 });

@@ -65,6 +65,7 @@ export type { CommitDagLiveViewProps } from "./components/CommitDagLiveView";
 export {
   HOLD_DURATION_MS,
   HoldButton,
+  approveLabel,
   needsHoldToApprove,
 } from "./components/HoldButton";
 export type { HoldButtonProps } from "./components/HoldButton";

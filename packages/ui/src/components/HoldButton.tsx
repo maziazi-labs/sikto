@@ -8,6 +8,7 @@ import type {
 
 import { cx } from "../lib/cx";
 import type { DagStep } from "../models";
+import type { ChangeSetStatus } from "../types";
 
 /** Matches `duration.hold` in `design/tokens.json`. */
 export const HOLD_DURATION_MS = 900;
@@ -20,6 +21,16 @@ export function needsHoldToApprove(
   steps: readonly Pick<DagStep, "reversibilityTier">[],
 ): boolean {
   return steps.some((step) => step.reversibilityTier === "IRREVERSIBLE_OUTBOX");
+}
+
+/** `[MOT-06]` Label of the approve control from the live PR status. */
+export function approveLabel(
+  status: ChangeSetStatus | undefined,
+  needsHold: boolean,
+): string {
+  if (status === "MERGED") return "Merged";
+  if (status === "COMMITTING") return "Merging…";
+  return needsHold ? "Hold to approve" : "Approve";
 }
 
 export interface HoldButtonProps {

@@ -11,6 +11,7 @@ import {
   StepRail,
   ThreeWayConflictModal,
   TierBadge,
+  approveLabel,
   createStepPriceEstimator,
   formatUsd,
   needsHoldToApprove,
@@ -146,14 +147,7 @@ export function HomeScreen({
 
   const isRecovery = bundle?.changeSet.kind === "RECOVERY";
   const needsHold = bundle ? needsHoldToApprove(bundle.steps) : false;
-  const approveLabel =
-    bundle?.changeSet.status === "MERGED"
-      ? "Merged"
-      : bundle?.changeSet.status === "COMMITTING"
-        ? "Merging…"
-        : needsHold
-          ? "Hold to approve"
-          : "Approve";
+  const label = approveLabel(bundle?.changeSet.status, needsHold);
   const canMerge =
     bundle !== undefined &&
     bundle.changeSet.status !== "MERGED" &&
@@ -409,7 +403,7 @@ export function HomeScreen({
                   disabled={busy || !canMerge}
                   onConfirm={() => void run(actions.onMerge, "Merge started.")}
                 >
-                  {approveLabel}
+                  {label}
                 </HoldButton>
               ) : (
                 <Button
@@ -417,7 +411,7 @@ export function HomeScreen({
                   disabled={busy || !canMerge}
                   onClick={() => void run(actions.onMerge, "Merge started.")}
                 >
-                  {approveLabel}
+                  {label}
                 </Button>
               )}
               {bundle.changeSet.status === "MERGED" &&

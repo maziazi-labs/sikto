@@ -40,6 +40,9 @@ function canAnimateNow(): boolean {
   if (typeof Element === "undefined" || typeof Element.prototype.animate !== "function") {
     return false;
   }
+  if (typeof customElements === "undefined" || !customElements.get("number-flow")) {
+    return false;
+  }
   return !window.matchMedia(REDUCED_MOTION).matches;
 }
 
