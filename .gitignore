@@ -54,3 +54,6 @@ Thumbs.db
 # Cloudflare Workers local state and secrets
 .dev.vars
 .wrangler/
+
+# Design source and reference frames stay local.
+design/
