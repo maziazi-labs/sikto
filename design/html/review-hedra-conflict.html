@@ -1,0 +1,173 @@
+<!doctype html>
+<!-- Generated from design/app.figcraft by scripts/build-design-html.mjs. Do not edit by hand. -->
+<html lang="en" class="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Review / Hedra conflict</title>
+<link rel="stylesheet" href="screens.css">
+</head>
+<!--
+  Screen: Review / Hedra conflict
+  Route: /review
+  Live data for every value: design/DATA_MAP.md
+  The desktop and phone blocks are one page at two widths. Build them as one component.
+-->
+<body>
+<main data-view="desktop" class="hidden lg:block">
+  <div data-name="Review / Hedra conflict / 1440" class="relative w-full min-h-[900px] flex flex-col items-start bg-surface-canvas">
+    <header data-component="Header" data-variant="Size=Desktop, Page=Review" class="self-stretch w-full min-h-[64px] flex flex-row gap-6 px-12 items-center bg-surface-canvas">
+      <a href="start-in-line.html" class="text-ink-primary text-body font-semibold leading-[1.5] whitespace-nowrap">Sikto</a>
+      <div data-name="Space" class="flex-1 w-full min-h-[1px] flex flex-row items-start"></div>
+      <a href="start-in-line.html" class="text-ink-muted text-review font-normal leading-[1.5] whitespace-nowrap">Start</a>
+      <a href="review-hedra-campaign-merged.html" class="text-ink-primary text-review font-medium leading-[1.5] whitespace-nowrap">Review</a>
+      <a href="audit-merged-without-a-conflict.html" class="text-ink-muted text-review font-normal leading-[1.5] whitespace-nowrap">Audit</a>
+      <a href="docs-default.html" class="text-ink-muted text-review font-normal leading-[1.5] whitespace-nowrap">Docs</a>
+      <div data-component="Tag" data-variant="Meaning=Simulated" class="flex flex-row py-1 px-2 items-center rounded-control border border-line-control border-dashed">
+        <p class="text-ink-muted text-support font-medium leading-[1.5] whitespace-nowrap">Simulated</p>
+      </div>
+      <a href="sign-in-your-account.html" class="text-ink-primary text-review font-normal leading-[1.5] whitespace-nowrap">Sign in</a>
+    </header>
+    <div data-name="Conflict dialog" role="dialog" aria-label="The Hedra wallet changed Decide later The merge stopped. No " class="flex-1 self-stretch w-full min-h-[836px] flex flex-col items-start bg-surface-canvas">
+      <div data-name="Dialog head" class="self-stretch w-full flex flex-col gap-1 pt-6 pr-12 pb-8 pl-12 items-start border-t border-line-hairline">
+        <div data-name="Title row" class="self-stretch w-full max-w-[1344px] flex flex-row gap-6 items-start">
+          <h1 class="flex-1 w-full text-ink-primary text-headline font-medium leading-[1.06] tracking-[-0.02em]">The Hedra wallet changed</h1>
+          <button type="button" data-goto="review-hedra-campaign-wallet-changed.html" data-component="Text button" data-name="Decide later" class="min-h-[44px] flex flex-row items-center text-left">
+            <span class="block text-ink-primary text-review font-medium leading-[1.5] whitespace-nowrap">Decide later</span>
+          </button>
+        </div>
+        <div data-name="Words" class="self-stretch w-full max-w-[1344px] flex flex-row gap-6 items-center">
+          <p class="text-ink-body text-body font-normal leading-[1.5] whitespace-nowrap">The merge stopped. No job started.</p>
+          <p class="text-ink-muted font-mono text-support font-normal leading-[1.5] whitespace-pre">hedra wallet.balanceUsd</p>
+        </div>
+      </div>
+      <div data-name="Slabs" class="self-stretch w-full flex flex-row items-start">
+        <div data-name="Seen place" class="flex-1 w-full flex flex-col pb-12 items-start">
+          <div data-component="Slab" data-variant="Size=Hero, Role=Seen" data-name="Seen" class="self-stretch w-full max-w-[480px] min-h-[256px] flex flex-col gap-2 py-6 px-12 justify-between items-start bg-ink-primary">
+            <p class="text-ink-on-slab text-title font-medium leading-[1.25] tracking-[-0.01em] whitespace-nowrap">Wallet when it looked</p>
+            <p class="text-ink-on-slab text-value-hero font-medium leading-[1] tracking-[-0.04em] whitespace-nowrap">$20.00</p>
+          </div>
+        </div>
+        <div data-name="Production place" class="flex-1 w-full flex flex-col pt-12 items-start">
+          <div data-component="Slab" data-variant="Size=Hero, Role=Production" data-name="Production" class="self-stretch w-full max-w-[480px] min-h-[256px] flex flex-col gap-2 py-6 px-12 justify-between items-start bg-role-production">
+            <p class="text-ink-on-slab text-title font-medium leading-[1.25] tracking-[-0.01em] whitespace-nowrap">Wallet now</p>
+            <p class="text-ink-on-slab text-value-hero font-medium leading-[1] tracking-[-0.04em] whitespace-nowrap">$1.50</p>
+          </div>
+        </div>
+        <div data-name="Agent place" class="flex-1 w-full flex flex-col pb-12 items-start">
+          <div data-component="Slab" data-variant="Size=Hero, Role=Agent" data-name="Agent" class="self-stretch w-full max-w-[480px] min-h-[256px] flex flex-col gap-2 py-6 px-12 justify-between items-start bg-role-agent">
+            <p class="text-ink-on-slab text-title font-medium leading-[1.25] tracking-[-0.01em] whitespace-nowrap">The plan costs</p>
+            <p class="text-ink-on-slab text-value-hero font-medium leading-[1] tracking-[-0.04em] whitespace-nowrap">$3.32</p>
+          </div>
+        </div>
+      </div>
+      <div data-name="Choices" class="self-stretch w-full flex flex-row py-6 items-start">
+        <div data-name="Leave out the video" class="flex-1 w-full flex flex-col gap-4 py-4 px-12 items-start">
+          <div data-name="Words" class="self-stretch w-full max-w-[384px] min-h-[80px] flex flex-col gap-1 items-start">
+            <p class="self-stretch w-full max-w-[384px] text-ink-primary text-body font-medium leading-[1.5]">Leave out the video</p>
+            <p class="self-stretch w-full max-w-[384px] text-ink-body text-review font-normal leading-[1.5]">Keep the other steps. They can still run after you approve again.</p>
+          </div>
+          <button type="button" data-goto="review-hedra-campaign-step-3.html review-hedra-campaign-step-2.html review-hedra-campaign.html" data-component="Button" data-variant="Kind=Primary, State=Default" data-name="Leave it out" class="min-h-[48px] flex flex-row gap-2 px-4 justify-center items-center rounded-control bg-ink-primary text-left">
+            <span class="block text-ink-on-slab text-body font-semibold leading-[1.5] whitespace-nowrap">Leave it out</span>
+          </button>
+        </div>
+        <div data-name="Let the agent plan again" class="flex-1 w-full flex flex-col gap-4 py-4 px-12 items-start">
+          <div data-name="Words" class="self-stretch w-full max-w-[384px] min-h-[80px] flex flex-col gap-1 items-start">
+            <p class="self-stretch w-full max-w-[384px] text-ink-primary text-body font-medium leading-[1.5]">Let the agent plan again</p>
+            <p class="self-stretch w-full max-w-[384px] text-ink-body text-review font-normal leading-[1.5]">It reads the wallet as it is now and opens a new version.</p>
+          </div>
+          <button type="button" data-goto="review-loading.html" data-component="Button" data-variant="Kind=Secondary, State=Default" data-name="Run the agent again" class="min-h-[48px] flex flex-row gap-2 px-4 justify-center items-center rounded-control border border-line-control text-left">
+            <span class="block text-ink-primary text-body font-semibold leading-[1.5] whitespace-nowrap">Run the agent again</span>
+          </button>
+        </div>
+        <div data-name="Run every job anyway" class="flex-1 w-full flex flex-col gap-4 py-4 px-12 items-start">
+          <div data-name="Words" class="self-stretch w-full max-w-[384px] min-h-[80px] flex flex-col gap-1 items-start">
+            <p class="self-stretch w-full max-w-[384px] text-ink-primary text-body font-medium leading-[1.5]">Run every job anyway</p>
+            <p class="self-stretch w-full max-w-[384px] text-ink-body text-review font-normal leading-[1.5]">This demo keeps it off, because the wallet cannot pay for every job.</p>
+          </div>
+          <button type="button" data-goto="review-hedra-conflict-why-force-apply-is-off.html" aria-disabled="true" data-component="Button" data-variant="Kind=Secondary, State=Disabled" data-name="Force apply" class="min-h-[48px] flex flex-row gap-2 px-4 justify-center items-center rounded-control border border-line-hairline text-left">
+            <span class="block text-ink-muted text-body font-semibold leading-[1.5] whitespace-nowrap">Force apply</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+</main>
+<main data-view="phone" class="lg:hidden">
+  <div data-name="Review / Hedra conflict / 390" class="relative w-full flex flex-col items-start bg-surface-canvas">
+    <header data-component="Header" data-variant="Size=Phone, Page=Review" class="self-stretch w-full min-h-[64px] flex flex-row gap-6 px-4 items-center bg-surface-canvas">
+      <a href="start-in-line.html" class="text-ink-primary text-body font-semibold leading-[1.5] whitespace-nowrap">Sikto</a>
+      <div data-name="Space" class="flex-1 w-full min-h-[1px] flex flex-row items-start"></div>
+      <div data-component="Tag" data-variant="Meaning=Simulated" class="flex flex-row py-1 px-2 items-center rounded-control border border-line-control border-dashed">
+        <p class="text-ink-muted text-support font-medium leading-[1.5] whitespace-nowrap">Simulated</p>
+      </div>
+      <a href="menu-open.html" class="text-ink-primary text-review font-medium leading-[1.5] whitespace-nowrap">Menu</a>
+    </header>
+    <div data-name="Conflict dialog" role="dialog" aria-label="Decide later The Hedra wallet changed The merge stopped. No " class="self-stretch w-full flex flex-col items-start bg-surface-canvas">
+      <div data-name="Dialog head" class="self-stretch w-full flex flex-col gap-1 pt-2 pr-4 pb-5 pl-4 items-start border-t border-line-hairline">
+        <div data-name="Title row" class="self-stretch w-full max-w-[358px] flex flex-col items-start">
+          <button type="button" data-goto="review-hedra-campaign-wallet-changed.html" data-component="Text button" data-name="Decide later" class="min-h-[44px] flex flex-row items-center text-left">
+            <span class="block text-ink-primary text-review font-medium leading-[1.5] whitespace-nowrap">Decide later</span>
+          </button>
+          <h1 class="self-stretch w-full max-w-[358px] text-ink-primary text-title font-medium leading-[1.25] tracking-[-0.01em]">The Hedra wallet changed</h1>
+        </div>
+        <div data-name="Words" class="self-stretch w-full max-w-[358px] flex flex-col items-start">
+          <p class="text-ink-body text-body font-normal leading-[1.5] whitespace-nowrap">The merge stopped. No job started.</p>
+          <p class="text-ink-muted font-mono text-support font-normal leading-[1.5] whitespace-pre">hedra wallet.balanceUsd</p>
+        </div>
+      </div>
+      <div data-name="Slabs" class="self-stretch w-full flex flex-col items-start">
+        <div data-name="Seen place" class="self-stretch w-full flex flex-col pr-6 items-start">
+          <div data-component="Slab" data-variant="Size=Phone, Role=Seen" data-name="Seen" class="self-stretch w-full max-w-[366px] min-h-[72px] flex flex-row gap-2 px-4 justify-between items-center bg-ink-primary">
+            <p class="text-ink-on-slab text-review font-medium leading-[1.5] whitespace-nowrap">Wallet when it looked</p>
+            <p class="text-ink-on-slab text-value-phone font-medium leading-[1] tracking-[-0.02em] whitespace-nowrap">$20.00</p>
+          </div>
+        </div>
+        <div data-name="Production place" class="self-stretch w-full flex flex-col pl-6 items-start">
+          <div data-component="Slab" data-variant="Size=Phone, Role=Production" data-name="Production" class="self-stretch w-full max-w-[366px] min-h-[72px] flex flex-row gap-2 px-4 justify-between items-center bg-role-production">
+            <p class="text-ink-on-slab text-review font-medium leading-[1.5] whitespace-nowrap">Wallet now</p>
+            <p class="text-ink-on-slab text-value-phone font-medium leading-[1] tracking-[-0.02em] whitespace-nowrap">$1.50</p>
+          </div>
+        </div>
+        <div data-name="Agent place" class="self-stretch w-full flex flex-col pr-6 items-start">
+          <div data-component="Slab" data-variant="Size=Phone, Role=Agent" data-name="Agent" class="self-stretch w-full max-w-[366px] min-h-[72px] flex flex-row gap-2 px-4 justify-between items-center bg-role-agent">
+            <p class="text-ink-on-slab text-review font-medium leading-[1.5] whitespace-nowrap">The plan costs</p>
+            <p class="text-ink-on-slab text-value-phone font-medium leading-[1] tracking-[-0.02em] whitespace-nowrap">$3.32</p>
+          </div>
+        </div>
+      </div>
+      <div data-name="Choices" class="self-stretch w-full flex flex-col pt-3 pb-4 items-start">
+        <div data-name="Leave out the video" class="self-stretch w-full flex flex-col gap-4 p-4 items-start">
+          <div data-name="Words" class="self-stretch w-full max-w-[358px] flex flex-col gap-1 items-start">
+            <p class="self-stretch w-full max-w-[358px] text-ink-primary text-body font-medium leading-[1.5]">Leave out the video</p>
+            <p class="self-stretch w-full max-w-[358px] text-ink-body text-review font-normal leading-[1.5]">Keep the other steps. They can still run after you approve again.</p>
+          </div>
+          <button type="button" data-goto="review-hedra-campaign-step-3.html review-hedra-campaign-step-2.html review-hedra-campaign.html" data-component="Button" data-variant="Kind=Primary, State=Default" data-name="Leave it out" class="self-stretch w-full max-w-[358px] min-h-[48px] flex flex-row gap-2 px-4 justify-center items-center rounded-control bg-ink-primary text-left">
+            <span class="block text-ink-on-slab text-body font-semibold leading-[1.5] whitespace-nowrap">Leave it out</span>
+          </button>
+        </div>
+        <div data-name="Let the agent plan again" class="self-stretch w-full flex flex-col gap-4 p-4 items-start border-t border-line-hairline">
+          <div data-name="Words" class="self-stretch w-full max-w-[358px] flex flex-col gap-1 items-start">
+            <p class="self-stretch w-full max-w-[358px] text-ink-primary text-body font-medium leading-[1.5]">Let the agent plan again</p>
+            <p class="self-stretch w-full max-w-[358px] text-ink-body text-review font-normal leading-[1.5]">It reads the wallet as it is now and opens a new version.</p>
+          </div>
+          <button type="button" data-goto="review-loading.html" data-component="Button" data-variant="Kind=Secondary, State=Default" data-name="Run the agent again" class="self-stretch w-full max-w-[358px] min-h-[48px] flex flex-row gap-2 px-4 justify-center items-center rounded-control border border-line-control text-left">
+            <span class="block text-ink-primary text-body font-semibold leading-[1.5] whitespace-nowrap">Run the agent again</span>
+          </button>
+        </div>
+        <div data-name="Run every job anyway" class="self-stretch w-full flex flex-col gap-4 p-4 items-start border-t border-line-hairline">
+          <div data-name="Words" class="self-stretch w-full max-w-[358px] flex flex-col gap-1 items-start">
+            <p class="self-stretch w-full max-w-[358px] text-ink-primary text-body font-medium leading-[1.5]">Run every job anyway</p>
+            <p class="self-stretch w-full max-w-[358px] text-ink-body text-review font-normal leading-[1.5]">This demo keeps it off, because the wallet cannot pay for every job.</p>
+          </div>
+          <button type="button" data-goto="review-hedra-conflict-why-force-apply-is-off.html" aria-disabled="true" data-component="Button" data-variant="Kind=Secondary, State=Disabled" data-name="Force apply" class="self-stretch w-full max-w-[358px] min-h-[48px] flex flex-row gap-2 px-4 justify-center items-center rounded-control border border-line-hairline text-left">
+            <span class="block text-ink-muted text-body font-semibold leading-[1.5] whitespace-nowrap">Force apply</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+</main>
+<script src="screens.js"></script>
+</body>
+</html>

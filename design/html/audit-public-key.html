@@ -1,0 +1,79 @@
+<!doctype html>
+<!-- Generated from design/app.figcraft by scripts/build-design-html.mjs. Do not edit by hand. -->
+<html lang="en" class="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Audit / Public key</title>
+<link rel="stylesheet" href="screens.css">
+</head>
+<!--
+  Screen: Audit / Public key
+  Route: /audit
+  Live data for every value: design/DATA_MAP.md
+  The desktop and phone blocks are one page at two widths. Build them as one component.
+-->
+<body>
+<main data-view="desktop" class="hidden lg:block">
+  <div data-name="Audit / Public key / 1440" class="relative w-full flex flex-col items-start bg-surface-canvas">
+    <header data-component="Header" data-variant="Size=Desktop, Page=Audit" class="self-stretch w-full min-h-[64px] flex flex-row gap-6 px-12 items-center bg-surface-canvas">
+      <a href="start-in-line.html" class="text-ink-primary text-body font-semibold leading-[1.5] whitespace-nowrap">Sikto</a>
+      <div data-name="Space" class="flex-1 w-full min-h-[1px] flex flex-row items-start"></div>
+      <a href="start-in-line.html" class="text-ink-muted text-review font-normal leading-[1.5] whitespace-nowrap">Start</a>
+      <a href="review-hedra-campaign-merged.html" class="text-ink-muted text-review font-normal leading-[1.5] whitespace-nowrap">Review</a>
+      <a href="audit-merged-without-a-conflict.html" class="text-ink-primary text-review font-medium leading-[1.5] whitespace-nowrap">Audit</a>
+      <a href="docs-default.html" class="text-ink-muted text-review font-normal leading-[1.5] whitespace-nowrap">Docs</a>
+      <div data-component="Tag" data-variant="Meaning=Simulated" class="flex flex-row py-1 px-2 items-center rounded-control border border-line-control border-dashed">
+        <p class="text-ink-muted text-support font-medium leading-[1.5] whitespace-nowrap">Simulated</p>
+      </div>
+      <a href="sign-in-your-account.html" class="text-ink-primary text-review font-normal leading-[1.5] whitespace-nowrap">Sign in</a>
+    </header>
+    <div data-name="Body" class="self-stretch w-full flex flex-col gap-6 pt-8 pr-12 pb-14 pl-12 items-start">
+      <div data-name="Head" class="w-full max-w-[800px] flex flex-col gap-1 items-start">
+        <button type="button" data-component="Text button" data-name="Back to the record" class="min-h-[44px] flex flex-row items-center text-left">
+          <span class="block text-ink-primary text-review font-medium leading-[1.5] whitespace-nowrap">Back to the record</span>
+        </button>
+        <h1 class="self-stretch w-full max-w-[800px] text-ink-primary text-headline-phone font-medium leading-[1.12] tracking-[-0.02em]">Public key</h1>
+        <p class="self-stretch w-full max-w-[800px] text-ink-body text-body font-normal leading-[1.5]">Your browser uses this key to check the signature on every approval. This one belongs to the demo.</p>
+      </div>
+      <div data-name="Key" class="w-full max-w-[800px] flex flex-col p-4 items-start rounded-panel bg-surface-raised">
+        <p class="self-stretch w-full max-w-[768px] text-ink-primary font-mono text-support font-normal leading-[1.5] min-w-0 wrap-anywhere">d04ab232742bb4ab3a1368bd4615e4e6<br>d0224ab71a016baf8520a332c9778737</p>
+      </div>
+      <p class="w-full max-w-[800px] text-ink-muted text-review font-normal leading-[1.5]">The matching private key stays on the server. A workspace has its own key.</p>
+      <button type="button" data-component="Button" data-variant="Kind=Secondary, State=Default" data-name="Copy key" class="min-h-[48px] flex flex-row gap-2 px-4 justify-center items-center rounded-control border border-line-control text-left">
+        <span class="block text-ink-primary text-body font-semibold leading-[1.5] whitespace-nowrap">Copy key</span>
+      </button>
+    </div>
+  </div>
+</main>
+<main data-view="phone" class="lg:hidden">
+  <div data-name="Audit / Public key / 390" class="relative w-full flex flex-col items-start bg-surface-canvas">
+    <header data-component="Header" data-variant="Size=Phone, Page=Audit" class="self-stretch w-full min-h-[64px] flex flex-row gap-6 px-4 items-center bg-surface-canvas">
+      <a href="start-in-line.html" class="text-ink-primary text-body font-semibold leading-[1.5] whitespace-nowrap">Sikto</a>
+      <div data-name="Space" class="flex-1 w-full min-h-[1px] flex flex-row items-start"></div>
+      <div data-component="Tag" data-variant="Meaning=Simulated" class="flex flex-row py-1 px-2 items-center rounded-control border border-line-control border-dashed">
+        <p class="text-ink-muted text-support font-medium leading-[1.5] whitespace-nowrap">Simulated</p>
+      </div>
+      <a href="menu-open.html" class="text-ink-primary text-review font-medium leading-[1.5] whitespace-nowrap">Menu</a>
+    </header>
+    <div data-name="Body" class="self-stretch w-full flex flex-col gap-6 pt-4 pr-4 pb-10 pl-4 items-start">
+      <div data-name="Head" class="self-stretch w-full max-w-[358px] flex flex-col gap-1 items-start">
+        <button type="button" data-component="Text button" data-name="Back to the record" class="min-h-[44px] flex flex-row items-center text-left">
+          <span class="block text-ink-primary text-review font-medium leading-[1.5] whitespace-nowrap">Back to the record</span>
+        </button>
+        <h1 class="self-stretch w-full max-w-[358px] text-ink-primary text-headline-phone font-medium leading-[1.12] tracking-[-0.02em]">Public key</h1>
+        <p class="self-stretch w-full max-w-[358px] text-ink-body text-body font-normal leading-[1.5]">Your browser uses this key to check the signature on every approval. This one belongs to the demo.</p>
+      </div>
+      <div data-name="Key" class="self-stretch w-full max-w-[358px] flex flex-col p-4 items-start rounded-panel bg-surface-raised">
+        <p class="self-stretch w-full max-w-[326px] text-ink-primary font-mono text-support font-normal leading-[1.5] min-w-0 wrap-anywhere">d04ab232742bb4ab3a1368bd4615e4e6<br>d0224ab71a016baf8520a332c9778737</p>
+      </div>
+      <p class="self-stretch w-full max-w-[358px] text-ink-muted text-review font-normal leading-[1.5]">The matching private key stays on the server. A workspace has its own key.</p>
+      <button type="button" data-component="Button" data-variant="Kind=Secondary, State=Default" data-name="Copy key" class="min-h-[48px] flex flex-row gap-2 px-4 justify-center items-center rounded-control border border-line-control text-left">
+        <span class="block text-ink-primary text-body font-semibold leading-[1.5] whitespace-nowrap">Copy key</span>
+      </button>
+    </div>
+  </div>
+</main>
+<script src="screens.js"></script>
+</body>
+</html>

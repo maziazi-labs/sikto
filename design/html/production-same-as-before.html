@@ -1,0 +1,100 @@
+<!doctype html>
+<!-- Generated from design/app.figcraft by scripts/build-design-html.mjs. Do not edit by hand. -->
+<html lang="en" class="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Production / Same as before</title>
+<link rel="stylesheet" href="screens.css">
+</head>
+<!--
+  Screen: Production / Same as before
+  Route: /production/$sessionId
+  Live data for every value: design/DATA_MAP.md
+  The desktop and phone blocks are one page at two widths. Build them as one component.
+-->
+<body>
+<main data-view="desktop" class="hidden lg:block">
+  <div data-name="Production / Same as before / 1440" class="relative w-full min-h-[900px] flex flex-col items-start bg-surface-canvas">
+    <header data-component="Header" data-variant="Size=Desktop, Page=Production" class="self-stretch w-full min-h-[64px] flex flex-row gap-6 px-12 items-center bg-surface-canvas">
+      <a href="start-in-line.html" class="text-ink-primary text-body font-semibold leading-[1.5] whitespace-nowrap">Sikto</a>
+      <div data-name="Space" class="flex-1 w-full min-h-[1px] flex flex-row items-start"></div>
+      <a href="start-in-line.html" class="text-ink-muted text-review font-normal leading-[1.5] whitespace-nowrap">Start</a>
+      <a href="review-hedra-campaign-merged.html" class="text-ink-muted text-review font-normal leading-[1.5] whitespace-nowrap">Review</a>
+      <a href="audit-merged-without-a-conflict.html" class="text-ink-muted text-review font-normal leading-[1.5] whitespace-nowrap">Audit</a>
+      <a href="docs-default.html" class="text-ink-muted text-review font-normal leading-[1.5] whitespace-nowrap">Docs</a>
+      <div data-component="Tag" data-variant="Meaning=Simulated" class="flex flex-row py-1 px-2 items-center rounded-control border border-line-control border-dashed">
+        <p class="text-ink-muted text-support font-medium leading-[1.5] whitespace-nowrap">Simulated</p>
+      </div>
+      <a href="sign-in-your-account.html" class="text-ink-primary text-review font-normal leading-[1.5] whitespace-nowrap">Sign in</a>
+    </header>
+    <div data-name="Body" class="flex-1 self-stretch w-full min-h-[836px] flex flex-row items-start">
+      <div data-name="Who you are" class="self-stretch w-full max-w-[480px] min-h-[836px] flex flex-col gap-3 py-10 px-12 items-start bg-role-production">
+        <h1 class="self-stretch w-full max-w-[384px] text-ink-on-slab text-headline font-medium leading-[1.06] tracking-[-0.02em]">Production</h1>
+        <p class="self-stretch w-full max-w-[384px] text-ink-on-slab text-body font-normal leading-[1.5]">You are now the other person who changes the data.</p>
+        <p class="self-stretch w-full max-w-[384px] text-ink-on-slab text-body font-normal leading-[1.5]">The agent does not see this until Sikto checks production again.</p>
+      </div>
+      <div data-name="Main" class="flex-1 self-stretch w-full min-h-[836px] flex flex-col gap-6 py-10 px-12 items-start">
+        <h2 class="self-stretch w-full max-w-[864px] text-ink-primary text-title font-medium leading-[1.25] tracking-[-0.01em]">Payment ch_456</h2>
+        <button type="button" data-goto="production-status-list.html" data-component="Field" data-variant="State=Default" data-name="Status" class="w-full max-w-[560px] flex flex-col gap-2 items-start text-left">
+          <span class="block text-ink-primary text-review font-medium leading-[1.5] whitespace-nowrap">Status</span>
+          <span data-name="Input" class="self-stretch w-full max-w-[560px] min-h-[48px] flex flex-row gap-2 px-3 items-center rounded-control bg-surface-raised border border-line-control">
+            <span class="flex-1 w-full text-ink-primary text-body font-normal leading-[1.5]">Succeeded</span>
+          </span>
+          <span class="block self-stretch w-full max-w-[560px] text-ink-muted text-support font-normal leading-[1.5]">The payment status in Stripe</span>
+        </button>
+        <button type="button" data-goto="production-default.html" data-component="Field" data-variant="State=Default" data-name="Amount refunded" class="w-full max-w-[560px] flex flex-col gap-2 items-start text-left">
+          <span class="block text-ink-primary text-review font-medium leading-[1.5] whitespace-nowrap">Amount refunded, in US dollars</span>
+          <span data-name="Input" class="self-stretch w-full max-w-[560px] min-h-[48px] flex flex-row gap-2 px-3 items-center rounded-control bg-surface-raised border border-line-control">
+            <span class="flex-1 w-full text-ink-primary text-body font-normal leading-[1.5]">0.00</span>
+          </span>
+          <span class="block self-stretch w-full max-w-[560px] text-ink-muted text-support font-normal leading-[1.5]">Same as what the agent saw</span>
+        </button>
+        <button type="button" data-goto="production-saved-nothing-changed.html" data-component="Button" data-variant="Kind=Primary, State=Default" data-name="Save to production" class="min-h-[48px] flex flex-row gap-2 px-4 justify-center items-center rounded-control bg-ink-primary text-left">
+          <span class="block text-ink-on-slab text-body font-semibold leading-[1.5] whitespace-nowrap">Save to production</span>
+        </button>
+      </div>
+    </div>
+  </div>
+</main>
+<main data-view="phone" class="lg:hidden">
+  <div data-name="Production / Same as before / 390" class="relative w-full min-h-[844px] flex flex-col items-start bg-surface-canvas">
+    <header data-component="Header" data-variant="Size=Phone, Page=Production" class="self-stretch w-full min-h-[64px] flex flex-row gap-6 px-4 items-center bg-surface-canvas">
+      <a href="start-in-line.html" class="text-ink-primary text-body font-semibold leading-[1.5] whitespace-nowrap">Sikto</a>
+      <div data-name="Space" class="flex-1 w-full min-h-[1px] flex flex-row items-start"></div>
+      <div data-component="Tag" data-variant="Meaning=Simulated" class="flex flex-row py-1 px-2 items-center rounded-control border border-line-control border-dashed">
+        <p class="text-ink-muted text-support font-medium leading-[1.5] whitespace-nowrap">Simulated</p>
+      </div>
+      <a href="menu-open.html" class="text-ink-primary text-review font-medium leading-[1.5] whitespace-nowrap">Menu</a>
+    </header>
+    <div data-name="Body" class="flex-1 self-stretch w-full min-h-[780px] flex flex-col items-start">
+      <div data-name="Who you are" class="self-stretch w-full flex flex-col gap-3 py-6 px-4 items-start bg-role-production">
+        <h1 class="self-stretch w-full max-w-[358px] text-ink-on-slab text-headline-phone font-medium leading-[1.12] tracking-[-0.02em]">Production</h1>
+        <p class="self-stretch w-full max-w-[358px] text-ink-on-slab text-body font-normal leading-[1.5]">You are now the other person who changes the data.</p>
+      </div>
+      <div data-name="Main" class="flex-1 self-stretch w-full min-h-[636px] flex flex-col gap-6 py-6 px-4 items-start">
+        <h2 class="self-stretch w-full max-w-[358px] text-ink-primary text-title font-medium leading-[1.25] tracking-[-0.01em]">Payment ch_456</h2>
+        <button type="button" data-goto="production-status-list.html" data-component="Field" data-variant="State=Default" data-name="Status" class="self-stretch w-full max-w-[358px] flex flex-col gap-2 items-start text-left">
+          <span class="block text-ink-primary text-review font-medium leading-[1.5] whitespace-nowrap">Status</span>
+          <span data-name="Input" class="self-stretch w-full max-w-[358px] min-h-[48px] flex flex-row gap-2 px-3 items-center rounded-control bg-surface-raised border border-line-control">
+            <span class="flex-1 w-full text-ink-primary text-body font-normal leading-[1.5]">Succeeded</span>
+          </span>
+          <span class="block self-stretch w-full max-w-[358px] text-ink-muted text-support font-normal leading-[1.5]">The payment status in Stripe</span>
+        </button>
+        <button type="button" data-goto="production-default.html" data-component="Field" data-variant="State=Default" data-name="Amount refunded" class="self-stretch w-full max-w-[358px] flex flex-col gap-2 items-start text-left">
+          <span class="block text-ink-primary text-review font-medium leading-[1.5] whitespace-nowrap">Amount refunded, in US dollars</span>
+          <span data-name="Input" class="self-stretch w-full max-w-[358px] min-h-[48px] flex flex-row gap-2 px-3 items-center rounded-control bg-surface-raised border border-line-control">
+            <span class="flex-1 w-full text-ink-primary text-body font-normal leading-[1.5]">0.00</span>
+          </span>
+          <span class="block self-stretch w-full max-w-[358px] text-ink-muted text-support font-normal leading-[1.5]">Same as what the agent saw</span>
+        </button>
+        <button type="button" data-goto="production-saved-nothing-changed.html" data-component="Button" data-variant="Kind=Primary, State=Default" data-name="Save to production" class="self-stretch w-full max-w-[358px] min-h-[48px] flex flex-row gap-2 px-4 justify-center items-center rounded-control bg-ink-primary text-left">
+          <span class="block text-ink-on-slab text-body font-semibold leading-[1.5] whitespace-nowrap">Save to production</span>
+        </button>
+      </div>
+    </div>
+  </div>
+</main>
+<script src="screens.js"></script>
+</body>
+</html>

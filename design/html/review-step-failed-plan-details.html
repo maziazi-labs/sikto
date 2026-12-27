@@ -1,0 +1,328 @@
+<!doctype html>
+<!-- Generated from design/app.figcraft by scripts/build-design-html.mjs. Do not edit by hand. -->
+<html lang="en" class="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Review / Step failed, plan details</title>
+<link rel="stylesheet" href="screens.css">
+</head>
+<!--
+  Screen: Review / Step failed, plan details
+  Route: /review
+  Live data for every value: design/DATA_MAP.md
+  The desktop and phone blocks are one page at two widths. Build them as one component.
+-->
+<body>
+<main data-view="desktop" class="hidden lg:block">
+  <div data-name="Review / Step failed, plan details / 1440" class="relative w-full min-h-[900px] flex flex-col items-start bg-surface-canvas">
+    <header data-component="Header" data-variant="Size=Desktop, Page=Review" class="self-stretch w-full min-h-[64px] flex flex-row gap-6 px-12 items-center bg-surface-canvas">
+      <a href="start-in-line.html" class="text-ink-primary text-body font-semibold leading-[1.5] whitespace-nowrap">Sikto</a>
+      <div data-name="Space" class="flex-1 w-full min-h-[1px] flex flex-row items-start"></div>
+      <a href="start-in-line.html" class="text-ink-muted text-review font-normal leading-[1.5] whitespace-nowrap">Start</a>
+      <a href="review-hedra-campaign-merged.html" class="text-ink-primary text-review font-medium leading-[1.5] whitespace-nowrap">Review</a>
+      <a href="audit-merged-without-a-conflict.html" class="text-ink-muted text-review font-normal leading-[1.5] whitespace-nowrap">Audit</a>
+      <a href="docs-default.html" class="text-ink-muted text-review font-normal leading-[1.5] whitespace-nowrap">Docs</a>
+      <div data-component="Tag" data-variant="Meaning=Simulated" class="flex flex-row py-1 px-2 items-center rounded-control border border-line-control border-dashed">
+        <p class="text-ink-muted text-support font-medium leading-[1.5] whitespace-nowrap">Simulated</p>
+      </div>
+      <a href="sign-in-your-account.html" class="text-ink-primary text-review font-normal leading-[1.5] whitespace-nowrap">Sign in</a>
+    </header>
+    <div data-name="Pull request head" class="self-stretch w-full flex flex-col gap-2 pt-4 pr-12 pl-12 items-start border-b border-line-hairline">
+      <div data-name="Title row" class="self-stretch w-full max-w-[1344px] flex flex-row gap-6 items-center">
+        <div data-name="Title words" class="flex-1 w-full flex flex-row gap-3 items-start">
+          <h1 class="text-ink-primary text-title font-medium leading-[1.25] tracking-[-0.01em] whitespace-nowrap">Downgrade Pro → Starter after double billing</h1>
+          <p class="text-ink-muted text-title font-medium leading-[1.25] tracking-[-0.01em] whitespace-nowrap">#1</p>
+        </div>
+        <button type="button" data-goto="review-pull-request-list.html" data-component="Disclosure" data-name="Pull request 1 of 2" class="min-h-[44px] flex flex-row gap-2 items-center text-left">
+          <span class="block text-ink-primary text-review font-medium leading-[1.5] whitespace-nowrap">Pull request 1 of 2</span>
+          <span data-name="Chevron" class="block w-2 h-1 overflow-visible relative">
+            <svg aria-hidden="true" class="block absolute left-[-1px] top-[-1px] w-[10px] h-[6px] max-w-none" width="10" height="6" viewBox="0 0 10 6" fill="none"><g><path transform="matrix(1 0 0 1 1 1)" d="M0 0L4 4L8 0" fill="none" stroke="var(--ds-ink-muted)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></g></svg>
+          </span>
+        </button>
+        <button type="button" data-goto="review-demo-controls.html" data-component="Disclosure" data-name="Demo controls" class="min-h-[44px] flex flex-row gap-2 items-center text-left">
+          <span class="block text-ink-primary text-review font-medium leading-[1.5] whitespace-nowrap">Demo controls</span>
+          <span data-name="Chevron" class="block w-2 h-1 overflow-visible relative">
+            <svg aria-hidden="true" class="block absolute left-[-1px] top-[-1px] w-[10px] h-[6px] max-w-none" width="10" height="6" viewBox="0 0 10 6" fill="none"><g><path transform="matrix(1 0 0 1 1 1)" d="M0 0L4 4L8 0" fill="none" stroke="var(--ds-ink-muted)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></g></svg>
+          </span>
+        </button>
+      </div>
+      <div data-name="Who and where" class="self-stretch w-full max-w-[1344px] flex flex-row gap-3 items-center">
+        <div data-component="Pull request state" data-variant="State=Failed" data-name="State" class="min-h-[32px] flex flex-row gap-2 px-3 items-center rounded-control border border-role-permanent">
+          <div data-name="Icon" class="w-[14px] h-[14px] overflow-visible relative">
+            <svg aria-hidden="true" class="block absolute left-[-0.75px] top-[-0.75px] w-[15.5px] h-[15.5px] max-w-none" width="15.5" height="15.5" viewBox="0 0 15.5 15.5" fill="none"><g><path transform="matrix(1 0 0 1 0.75 0.75)" d="M2 4L2 10M12 10L12 5C12 3.343 10.657 2 9 2L7 2M9 0L7 2L9 4M4 2C4 3.105 3.105 4 2 4C0.895 4 0 3.105 0 2C0 0.895 0.895 0 2 0C3.105 0 4 0.895 4 2ZM4 12C4 13.105 3.105 14 2 14C0.895 14 0 13.105 0 12C0 10.895 0.895 10 2 10C3.105 10 4 10.895 4 12ZM14 12C14 13.105 13.105 14 12 14C10.895 14 10 13.105 10 12C10 10.895 10.895 10 12 10C13.105 10 14 10.895 14 12Z" fill="none" stroke="var(--ds-role-permanent)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></g></svg>
+          </div>
+          <p class="text-role-permanent text-review font-medium leading-[1.5] whitespace-nowrap">Step failed</p>
+        </div>
+        <div data-name="Sentence" class="flex flex-row gap-2 items-center">
+          <p class="text-role-agent font-mono text-support font-normal leading-[1.5] whitespace-pre">billing-ops-agent</p>
+          <p class="text-ink-body text-review font-normal leading-[1.5] whitespace-nowrap">merged 2 of 4 steps into</p>
+          <p class="text-role-production font-mono text-support font-normal leading-[1.5] whitespace-pre">production</p>
+        </div>
+        <p class="text-ink-muted text-review font-normal leading-[1.5] whitespace-nowrap">Plan v1</p>
+      </div>
+      <div data-name="Tabs" class="self-stretch w-full max-w-[1344px] flex flex-row gap-6 items-start">
+        <button type="button" data-goto="review-step-failed.html" data-component="Tab" data-variant="State=Default" data-name="Changes tab" class="min-h-[44px] flex flex-row gap-2 items-center text-left">
+          <span class="block text-ink-muted text-review font-normal leading-[1.5] whitespace-nowrap">Changes</span>
+          <span class="block text-ink-muted text-support font-normal leading-[1.5] whitespace-nowrap">4</span>
+        </button>
+        <button type="button" data-goto="review-step-failed-plan-details.html" data-component="Tab" data-variant="State=Selected" data-name="Plan details tab" class="min-h-[44px] flex flex-row gap-2 items-center border-b border-ink-primary text-left">
+          <span class="block text-ink-primary text-review font-medium leading-[1.5] whitespace-nowrap">Plan details</span>
+        </button>
+      </div>
+    </div>
+    <div data-name="Body" class="flex-1 self-stretch w-full min-h-[604px] flex flex-row gap-8 py-6 px-12 items-start overflow-hidden">
+      <div data-name="Plan details" class="flex-1 w-full flex flex-col gap-6 items-start">
+        <div data-name="Plan" class="self-stretch w-full max-w-[1344px] flex flex-row gap-12 items-start">
+          <div data-name="Plan hash" class="flex flex-col items-start">
+            <p class="text-ink-muted text-support font-normal leading-[1.5] whitespace-nowrap">Plan hash</p>
+            <p class="text-ink-primary font-mono text-support font-normal leading-[1.5] whitespace-pre">a34aedf852d08694</p>
+          </div>
+          <div data-name="Version" class="flex flex-col items-start">
+            <p class="text-ink-muted text-support font-normal leading-[1.5] whitespace-nowrap">Version</p>
+            <p class="text-ink-primary text-review font-normal leading-[1.5] whitespace-nowrap">v1</p>
+          </div>
+          <div data-name="You approve" class="flex flex-col items-start">
+            <p class="text-ink-muted text-support font-normal leading-[1.5] whitespace-nowrap">You approve</p>
+            <p class="text-ink-primary text-review font-normal leading-[1.5] whitespace-nowrap">This exact plan. Any edit makes a new hash.</p>
+          </div>
+        </div>
+        <div data-name="Steps table" class="self-stretch w-full max-w-[1344px] flex flex-col items-start">
+          <div data-name="Table head" class="self-stretch w-full max-w-[1344px] flex flex-row gap-4 pb-3 items-start">
+            <p class="w-full max-w-[64px] text-ink-muted text-support font-medium leading-[1.5]">Step</p>
+            <p class="w-full max-w-[300px] text-ink-muted text-support font-medium leading-[1.5]">Action</p>
+            <p class="w-full max-w-[400px] text-ink-muted text-support font-medium leading-[1.5]">Handle</p>
+            <p class="w-full max-w-[160px] text-ink-muted text-support font-medium leading-[1.5]">Can be undone</p>
+            <p class="flex-1 w-full text-ink-muted text-support font-medium leading-[1.5]">Waits for</p>
+          </div>
+          <div data-name="Row 1" class="self-stretch w-full max-w-[1344px] flex flex-row gap-4 py-4 items-start border-t border-line-hairline">
+            <p class="w-full max-w-[64px] text-ink-primary text-review font-normal leading-[1.5]">1</p>
+            <p class="w-full max-w-[300px] text-ink-primary font-mono text-support font-normal leading-[1.5] min-w-0 wrap-anywhere">stripe.subscriptions.update</p>
+            <p class="w-full max-w-[400px] text-ink-primary font-mono text-support font-normal leading-[1.5] min-w-0 wrap-anywhere">staged://stripe/step/step_1</p>
+            <p class="w-full max-w-[160px] text-ink-primary text-review font-normal leading-[1.5]">Yes</p>
+            <p class="flex-1 w-full text-ink-primary text-review font-normal leading-[1.5]">Nothing</p>
+          </div>
+          <div data-name="Row 2" class="self-stretch w-full max-w-[1344px] flex flex-row gap-4 py-4 items-start border-t border-line-hairline">
+            <p class="w-full max-w-[64px] text-ink-primary text-review font-normal leading-[1.5]">2</p>
+            <p class="w-full max-w-[300px] text-ink-primary font-mono text-support font-normal leading-[1.5] min-w-0 wrap-anywhere">linear.issues.update</p>
+            <p class="w-full max-w-[400px] text-ink-primary font-mono text-support font-normal leading-[1.5] min-w-0 wrap-anywhere">staged://linear/step/step_2</p>
+            <p class="w-full max-w-[160px] text-ink-primary text-review font-normal leading-[1.5]">Yes</p>
+            <p class="flex-1 w-full text-ink-primary text-review font-normal leading-[1.5]">Step 1</p>
+          </div>
+          <div data-name="Row 3" class="self-stretch w-full max-w-[1344px] flex flex-row gap-4 py-4 items-start border-t border-line-hairline">
+            <p class="w-full max-w-[64px] text-ink-primary text-review font-normal leading-[1.5]">3</p>
+            <p class="w-full max-w-[300px] text-ink-primary font-mono text-support font-normal leading-[1.5] min-w-0 wrap-anywhere">stripe.refunds.create</p>
+            <p class="w-full max-w-[400px] text-ink-primary font-mono text-support font-normal leading-[1.5] min-w-0 wrap-anywhere">staged://stripe/refund/01J9Z4M2Q3R5T7W9Y1B3D5F7H9</p>
+            <p class="w-full max-w-[160px] text-role-permanent text-review font-normal leading-[1.5]">No</p>
+            <p class="flex-1 w-full text-ink-primary text-review font-normal leading-[1.5]">Step 1</p>
+          </div>
+          <div data-name="Row 4" class="self-stretch w-full max-w-[1344px] flex flex-row gap-4 py-4 items-start border-t border-line-hairline">
+            <p class="w-full max-w-[64px] text-ink-primary text-review font-normal leading-[1.5]">4</p>
+            <p class="w-full max-w-[300px] text-ink-primary font-mono text-support font-normal leading-[1.5] min-w-0 wrap-anywhere">resend.emails.send</p>
+            <p class="w-full max-w-[400px] text-ink-primary font-mono text-support font-normal leading-[1.5] min-w-0 wrap-anywhere">staged://email/step/step_4</p>
+            <p class="w-full max-w-[160px] text-role-permanent text-review font-normal leading-[1.5]">No</p>
+            <p class="flex-1 w-full text-ink-primary text-review font-normal leading-[1.5]">Step 3</p>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div data-name="Merge box" class="self-stretch w-full flex flex-row gap-6 py-4 px-12 items-center bg-surface-raised border-t border-line-hairline">
+      <div data-component="Merge message" data-variant="Size=Desktop, State=Failed" class="flex-1 w-full flex flex-row gap-3 items-center">
+        <div data-name="Mark" class="w-full max-w-[40px] min-h-[40px] flex flex-row justify-center items-center rounded-control border border-role-permanent">
+          <div data-name="Icon" class="w-[14px] h-[14px] overflow-visible relative">
+            <svg aria-hidden="true" class="block absolute left-[-0.75px] top-[-0.75px] w-[15.5px] h-[15.5px] max-w-none" width="15.5" height="15.5" viewBox="0 0 15.5 15.5" fill="none"><g><path transform="matrix(1 0 0 1 0.75 0.75)" d="M2 4L2 10M12 10L12 5C12 3.343 10.657 2 9 2L7 2M9 0L7 2L9 4M4 2C4 3.105 3.105 4 2 4C0.895 4 0 3.105 0 2C0 0.895 0.895 0 2 0C3.105 0 4 0.895 4 2ZM4 12C4 13.105 3.105 14 2 14C0.895 14 0 13.105 0 12C0 10.895 0.895 10 2 10C3.105 10 4 10.895 4 12ZM14 12C14 13.105 13.105 14 12 14C10.895 14 10 13.105 10 12C10 10.895 10.895 10 12 10C13.105 10 14 10.895 14 12Z" fill="none" stroke="var(--ds-role-permanent)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></g></svg>
+          </div>
+        </div>
+        <div data-name="Words" class="flex-1 w-full flex flex-col items-start">
+          <p class="self-stretch w-full max-w-[973px] text-role-permanent text-review font-medium leading-[1.5]">Step 3 failed</p>
+          <p class="self-stretch w-full max-w-[973px] text-ink-body text-support font-normal leading-[1.5]">Steps 1 and 2 are finished. Nothing else runs by itself.</p>
+        </div>
+      </div>
+      <div data-name="Buttons" class="flex flex-row gap-2 items-start">
+        <button type="button" data-goto="review-undo-merged.html review-undo.html" data-component="Button" data-variant="Kind=Secondary, State=Default" data-name="Undo steps 1, 2" class="min-h-[48px] flex flex-row gap-2 px-4 justify-center items-center rounded-control border border-line-control text-left">
+          <span class="block text-ink-primary text-body font-semibold leading-[1.5] whitespace-nowrap">Undo steps 1, 2</span>
+        </button>
+        <button type="button" data-goto="review-recovery-ready-to-send-once.html review-recovery-refund-sent.html review-recovery-refund-was-already-there.html review-recovery-refund-left-out.html review-recovery.html" data-component="Button" data-variant="Kind=Primary, State=Default" data-name="Open recovery" class="min-h-[48px] flex flex-row gap-2 px-4 justify-center items-center rounded-control bg-ink-primary text-left">
+          <span class="block text-ink-on-slab text-body font-semibold leading-[1.5] whitespace-nowrap">Open recovery</span>
+        </button>
+      </div>
+    </div>
+  </div>
+</main>
+<main data-view="phone" class="lg:hidden">
+  <div data-name="Review / Step failed, plan details / 390" class="relative w-full flex flex-col items-start bg-surface-canvas">
+    <header data-component="Header" data-variant="Size=Phone, Page=Review" class="self-stretch w-full min-h-[64px] flex flex-row gap-6 px-4 items-center bg-surface-canvas">
+      <a href="start-in-line.html" class="text-ink-primary text-body font-semibold leading-[1.5] whitespace-nowrap">Sikto</a>
+      <div data-name="Space" class="flex-1 w-full min-h-[1px] flex flex-row items-start"></div>
+      <div data-component="Tag" data-variant="Meaning=Simulated" class="flex flex-row py-1 px-2 items-center rounded-control border border-line-control border-dashed">
+        <p class="text-ink-muted text-support font-medium leading-[1.5] whitespace-nowrap">Simulated</p>
+      </div>
+      <a href="menu-open.html" class="text-ink-primary text-review font-medium leading-[1.5] whitespace-nowrap">Menu</a>
+    </header>
+    <div data-name="Pull request head" class="self-stretch w-full flex flex-col gap-2 pt-3 pr-4 pl-4 items-start border-b border-line-hairline">
+      <div data-name="Tools" class="self-stretch w-full max-w-[358px] flex flex-row gap-4 items-center">
+        <button type="button" data-goto="review-pull-request-list.html" data-component="Disclosure" data-name="Pull request 1 of 2" class="min-h-[44px] flex flex-row gap-2 items-center text-left">
+          <span class="block text-ink-primary text-review font-medium leading-[1.5] whitespace-nowrap">Pull request 1 of 2</span>
+          <span data-name="Chevron" class="block w-2 h-1 overflow-visible relative">
+            <svg aria-hidden="true" class="block absolute left-[-1px] top-[-1px] w-[10px] h-[6px] max-w-none" width="10" height="6" viewBox="0 0 10 6" fill="none"><g><path transform="matrix(1 0 0 1 1 1)" d="M0 0L4 4L8 0" fill="none" stroke="var(--ds-ink-muted)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></g></svg>
+          </span>
+        </button>
+        <div data-name="Space" class="flex-1 w-full min-h-[1px] flex flex-row items-start"></div>
+        <button type="button" data-goto="review-demo-controls.html" data-component="Disclosure" data-name="Demo controls" class="min-h-[44px] flex flex-row gap-2 items-center text-left">
+          <span class="block text-ink-primary text-review font-medium leading-[1.5] whitespace-nowrap">Demo controls</span>
+          <span data-name="Chevron" class="block w-2 h-1 overflow-visible relative">
+            <svg aria-hidden="true" class="block absolute left-[-1px] top-[-1px] w-[10px] h-[6px] max-w-none" width="10" height="6" viewBox="0 0 10 6" fill="none"><g><path transform="matrix(1 0 0 1 1 1)" d="M0 0L4 4L8 0" fill="none" stroke="var(--ds-ink-muted)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></g></svg>
+          </span>
+        </button>
+      </div>
+      <div data-name="Title row" class="self-stretch w-full max-w-[358px] flex flex-row gap-6 items-center">
+        <h1 class="flex-1 w-full text-ink-primary text-title font-medium leading-[1.25] tracking-[-0.01em]">Downgrade Pro → Starter after double billing</h1>
+      </div>
+      <div data-name="Who and where" class="self-stretch w-full max-w-[358px] flex flex-row gap-3 items-center">
+        <div data-component="Pull request state" data-variant="State=Failed" data-name="State" class="min-h-[32px] flex flex-row gap-2 px-3 items-center rounded-control border border-role-permanent">
+          <div data-name="Icon" class="w-[14px] h-[14px] overflow-visible relative">
+            <svg aria-hidden="true" class="block absolute left-[-0.75px] top-[-0.75px] w-[15.5px] h-[15.5px] max-w-none" width="15.5" height="15.5" viewBox="0 0 15.5 15.5" fill="none"><g><path transform="matrix(1 0 0 1 0.75 0.75)" d="M2 4L2 10M12 10L12 5C12 3.343 10.657 2 9 2L7 2M9 0L7 2L9 4M4 2C4 3.105 3.105 4 2 4C0.895 4 0 3.105 0 2C0 0.895 0.895 0 2 0C3.105 0 4 0.895 4 2ZM4 12C4 13.105 3.105 14 2 14C0.895 14 0 13.105 0 12C0 10.895 0.895 10 2 10C3.105 10 4 10.895 4 12ZM14 12C14 13.105 13.105 14 12 14C10.895 14 10 13.105 10 12C10 10.895 10.895 10 12 10C13.105 10 14 10.895 14 12Z" fill="none" stroke="var(--ds-role-permanent)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></g></svg>
+          </div>
+          <p class="text-role-permanent text-review font-medium leading-[1.5] whitespace-nowrap">Step failed</p>
+        </div>
+        <p class="flex-1 w-full text-ink-muted text-support font-normal leading-[1.5]">Plan v1, 4 steps</p>
+      </div>
+      <div data-name="Tabs" class="self-stretch w-full max-w-[358px] flex flex-row gap-6 items-start">
+        <button type="button" data-goto="review-step-failed.html" data-component="Tab" data-variant="State=Default" data-name="Changes tab" class="min-h-[44px] flex flex-row gap-2 items-center text-left">
+          <span class="block text-ink-muted text-review font-normal leading-[1.5] whitespace-nowrap">Changes</span>
+          <span class="block text-ink-muted text-support font-normal leading-[1.5] whitespace-nowrap">4</span>
+        </button>
+        <button type="button" data-goto="review-step-failed-plan-details.html" data-component="Tab" data-variant="State=Selected" data-name="Plan details tab" class="min-h-[44px] flex flex-row gap-2 items-center border-b border-ink-primary text-left">
+          <span class="block text-ink-primary text-review font-medium leading-[1.5] whitespace-nowrap">Plan details</span>
+        </button>
+      </div>
+    </div>
+    <div data-name="Body" class="self-stretch w-full flex flex-col pt-2 pb-4 items-start">
+      <div data-name="Plan details" class="self-stretch w-full flex flex-col gap-6 p-4 items-start">
+        <div data-name="Plan" class="self-stretch w-full max-w-[358px] flex flex-col gap-3 items-start">
+          <div data-name="Plan hash" class="flex flex-col items-start">
+            <p class="text-ink-muted text-support font-normal leading-[1.5] whitespace-nowrap">Plan hash</p>
+            <p class="text-ink-primary font-mono text-support font-normal leading-[1.5] whitespace-pre">a34aedf852d08694</p>
+          </div>
+          <div data-name="Version" class="flex flex-col items-start">
+            <p class="text-ink-muted text-support font-normal leading-[1.5] whitespace-nowrap">Version</p>
+            <p class="text-ink-primary text-review font-normal leading-[1.5] whitespace-nowrap">v1</p>
+          </div>
+          <div data-name="You approve" class="flex flex-col items-start">
+            <p class="text-ink-muted text-support font-normal leading-[1.5] whitespace-nowrap">You approve</p>
+            <p class="text-ink-primary text-review font-normal leading-[1.5] whitespace-nowrap">This exact plan. Any edit makes a new hash.</p>
+          </div>
+        </div>
+        <div data-name="Steps table" class="self-stretch w-full max-w-[358px] flex flex-col items-start">
+          <div data-name="Row 1" class="self-stretch w-full max-w-[358px] flex flex-col py-4 items-start border-t border-line-hairline">
+            <div data-name="Step" class="self-stretch w-full max-w-[358px] flex flex-row gap-3 py-1 items-start">
+              <p class="w-full max-w-[104px] text-ink-muted text-support font-normal leading-[1.5]">Step</p>
+              <p class="flex-1 w-full text-ink-primary text-review font-normal leading-[1.5]">1</p>
+            </div>
+            <div data-name="Action" class="self-stretch w-full max-w-[358px] flex flex-row gap-3 py-1 items-start">
+              <p class="w-full max-w-[104px] text-ink-muted text-support font-normal leading-[1.5]">Action</p>
+              <p class="flex-1 w-full text-ink-primary font-mono text-support font-normal leading-[1.5] min-w-0 wrap-anywhere">stripe.subscriptions.update</p>
+            </div>
+            <div data-name="Handle" class="self-stretch w-full max-w-[358px] flex flex-row gap-3 py-1 items-start">
+              <p class="w-full max-w-[104px] text-ink-muted text-support font-normal leading-[1.5]">Handle</p>
+              <p class="flex-1 w-full text-ink-primary font-mono text-support font-normal leading-[1.5] min-w-0 wrap-anywhere">staged://stripe/step/step_1</p>
+            </div>
+            <div data-name="Can be undone" class="self-stretch w-full max-w-[358px] flex flex-row gap-3 py-1 items-start">
+              <p class="w-full max-w-[104px] text-ink-muted text-support font-normal leading-[1.5]">Can be undone</p>
+              <p class="flex-1 w-full text-ink-primary text-review font-normal leading-[1.5]">Yes</p>
+            </div>
+            <div data-name="Waits for" class="self-stretch w-full max-w-[358px] flex flex-row gap-3 py-1 items-start">
+              <p class="w-full max-w-[104px] text-ink-muted text-support font-normal leading-[1.5]">Waits for</p>
+              <p class="flex-1 w-full text-ink-primary text-review font-normal leading-[1.5]">Nothing</p>
+            </div>
+          </div>
+          <div data-name="Row 2" class="self-stretch w-full max-w-[358px] flex flex-col py-4 items-start border-t border-line-hairline">
+            <div data-name="Step" class="self-stretch w-full max-w-[358px] flex flex-row gap-3 py-1 items-start">
+              <p class="w-full max-w-[104px] text-ink-muted text-support font-normal leading-[1.5]">Step</p>
+              <p class="flex-1 w-full text-ink-primary text-review font-normal leading-[1.5]">2</p>
+            </div>
+            <div data-name="Action" class="self-stretch w-full max-w-[358px] flex flex-row gap-3 py-1 items-start">
+              <p class="w-full max-w-[104px] text-ink-muted text-support font-normal leading-[1.5]">Action</p>
+              <p class="flex-1 w-full text-ink-primary font-mono text-support font-normal leading-[1.5] min-w-0 wrap-anywhere">linear.issues.update</p>
+            </div>
+            <div data-name="Handle" class="self-stretch w-full max-w-[358px] flex flex-row gap-3 py-1 items-start">
+              <p class="w-full max-w-[104px] text-ink-muted text-support font-normal leading-[1.5]">Handle</p>
+              <p class="flex-1 w-full text-ink-primary font-mono text-support font-normal leading-[1.5] min-w-0 wrap-anywhere">staged://linear/step/step_2</p>
+            </div>
+            <div data-name="Can be undone" class="self-stretch w-full max-w-[358px] flex flex-row gap-3 py-1 items-start">
+              <p class="w-full max-w-[104px] text-ink-muted text-support font-normal leading-[1.5]">Can be undone</p>
+              <p class="flex-1 w-full text-ink-primary text-review font-normal leading-[1.5]">Yes</p>
+            </div>
+            <div data-name="Waits for" class="self-stretch w-full max-w-[358px] flex flex-row gap-3 py-1 items-start">
+              <p class="w-full max-w-[104px] text-ink-muted text-support font-normal leading-[1.5]">Waits for</p>
+              <p class="flex-1 w-full text-ink-primary text-review font-normal leading-[1.5]">Step 1</p>
+            </div>
+          </div>
+          <div data-name="Row 3" class="self-stretch w-full max-w-[358px] flex flex-col py-4 items-start border-t border-line-hairline">
+            <div data-name="Step" class="self-stretch w-full max-w-[358px] flex flex-row gap-3 py-1 items-start">
+              <p class="w-full max-w-[104px] text-ink-muted text-support font-normal leading-[1.5]">Step</p>
+              <p class="flex-1 w-full text-ink-primary text-review font-normal leading-[1.5]">3</p>
+            </div>
+            <div data-name="Action" class="self-stretch w-full max-w-[358px] flex flex-row gap-3 py-1 items-start">
+              <p class="w-full max-w-[104px] text-ink-muted text-support font-normal leading-[1.5]">Action</p>
+              <p class="flex-1 w-full text-ink-primary font-mono text-support font-normal leading-[1.5] min-w-0 wrap-anywhere">stripe.refunds.create</p>
+            </div>
+            <div data-name="Handle" class="self-stretch w-full max-w-[358px] flex flex-row gap-3 py-1 items-start">
+              <p class="w-full max-w-[104px] text-ink-muted text-support font-normal leading-[1.5]">Handle</p>
+              <p class="flex-1 w-full text-ink-primary font-mono text-support font-normal leading-[1.5] min-w-0 wrap-anywhere">staged://stripe/refund/01J9Z4M2Q3R5T7W9Y1B3D5F7H9</p>
+            </div>
+            <div data-name="Can be undone" class="self-stretch w-full max-w-[358px] flex flex-row gap-3 py-1 items-start">
+              <p class="w-full max-w-[104px] text-ink-muted text-support font-normal leading-[1.5]">Can be undone</p>
+              <p class="flex-1 w-full text-role-permanent text-review font-normal leading-[1.5]">No</p>
+            </div>
+            <div data-name="Waits for" class="self-stretch w-full max-w-[358px] flex flex-row gap-3 py-1 items-start">
+              <p class="w-full max-w-[104px] text-ink-muted text-support font-normal leading-[1.5]">Waits for</p>
+              <p class="flex-1 w-full text-ink-primary text-review font-normal leading-[1.5]">Step 1</p>
+            </div>
+          </div>
+          <div data-name="Row 4" class="self-stretch w-full max-w-[358px] flex flex-col py-4 items-start border-t border-line-hairline">
+            <div data-name="Step" class="self-stretch w-full max-w-[358px] flex flex-row gap-3 py-1 items-start">
+              <p class="w-full max-w-[104px] text-ink-muted text-support font-normal leading-[1.5]">Step</p>
+              <p class="flex-1 w-full text-ink-primary text-review font-normal leading-[1.5]">4</p>
+            </div>
+            <div data-name="Action" class="self-stretch w-full max-w-[358px] flex flex-row gap-3 py-1 items-start">
+              <p class="w-full max-w-[104px] text-ink-muted text-support font-normal leading-[1.5]">Action</p>
+              <p class="flex-1 w-full text-ink-primary font-mono text-support font-normal leading-[1.5] min-w-0 wrap-anywhere">resend.emails.send</p>
+            </div>
+            <div data-name="Handle" class="self-stretch w-full max-w-[358px] flex flex-row gap-3 py-1 items-start">
+              <p class="w-full max-w-[104px] text-ink-muted text-support font-normal leading-[1.5]">Handle</p>
+              <p class="flex-1 w-full text-ink-primary font-mono text-support font-normal leading-[1.5] min-w-0 wrap-anywhere">staged://email/step/step_4</p>
+            </div>
+            <div data-name="Can be undone" class="self-stretch w-full max-w-[358px] flex flex-row gap-3 py-1 items-start">
+              <p class="w-full max-w-[104px] text-ink-muted text-support font-normal leading-[1.5]">Can be undone</p>
+              <p class="flex-1 w-full text-role-permanent text-review font-normal leading-[1.5]">No</p>
+            </div>
+            <div data-name="Waits for" class="self-stretch w-full max-w-[358px] flex flex-row gap-3 py-1 items-start">
+              <p class="w-full max-w-[104px] text-ink-muted text-support font-normal leading-[1.5]">Waits for</p>
+              <p class="flex-1 w-full text-ink-primary text-review font-normal leading-[1.5]">Step 3</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div data-name="Merge box" class="self-stretch w-full flex flex-col gap-3 pt-3 pr-4 pb-4 pl-4 items-start bg-surface-raised border-t border-line-hairline">
+      <div data-component="Merge message" data-variant="Size=Phone, State=Failed" class="self-stretch w-full max-w-[358px] flex flex-row gap-3 items-start">
+        <div data-name="Words" class="flex-1 w-full flex flex-col items-start">
+          <p class="self-stretch w-full max-w-[358px] text-role-permanent text-review font-medium leading-[1.5]">Step 3 failed</p>
+          <p class="self-stretch w-full max-w-[358px] text-ink-body text-support font-normal leading-[1.5]">Steps 1 and 2 are finished. Nothing else runs by itself.</p>
+        </div>
+      </div>
+      <div data-name="Buttons" class="self-stretch w-full max-w-[358px] flex flex-row gap-2 items-start">
+        <button type="button" data-goto="review-undo-merged.html review-undo.html" data-component="Button" data-variant="Kind=Secondary, State=Default" data-name="Undo steps 1, 2" class="flex-1 w-full min-h-[48px] flex flex-row gap-2 px-4 justify-center items-center rounded-control border border-line-control text-left">
+          <span class="block text-ink-primary text-body font-semibold leading-[1.5] whitespace-nowrap">Undo steps 1, 2</span>
+        </button>
+        <button type="button" data-goto="review-recovery-ready-to-send-once.html review-recovery-refund-sent.html review-recovery-refund-was-already-there.html review-recovery-refund-left-out.html review-recovery.html" data-component="Button" data-variant="Kind=Primary, State=Default" data-name="Open recovery" class="flex-1 w-full min-h-[48px] flex flex-row gap-2 px-4 justify-center items-center rounded-control bg-ink-primary text-left">
+          <span class="block text-ink-on-slab text-body font-semibold leading-[1.5] whitespace-nowrap">Open recovery</span>
+        </button>
+      </div>
+    </div>
+  </div>
+</main>
+<script src="screens.js"></script>
+</body>
+</html>
