@@ -72,8 +72,18 @@ export function createRateLimiter(options: RateLimiterOptions = {}): RateLimiter
 }
 
 /**
- * The client key of a request: the first hop of `x-forwarded-for`, then
- * `x-real-ip`, then one shared bucket. The visitor session id is not part of
+ * Only a Hedra run with a visitor key calls a model. The keyless agent is
+ * scripted, so it must not use up the limit.
+ */
+export function hedraRunIsMetered(input: { apiKey?: string }): boolean {
+  return Boolean(input.apiKey?.trim());
+}
+
+/**
+ * The client key of a request: `cf-connecting-ip`, then the first hop of
+ * `x-forwarded-for`, then `x-real-ip`, then one shared bucket. Cloudflare sets
+ * the first one on every request to the Worker, where `x-forwarded-for` can be
+ * absent. The visitor session id is not part of
  * the key: the client picks it, so a key that included it could be dodged by
  * sending a new id. The forwarding header is set by the proxy in front of the
  * app; behind no proxy the client controls it and the limit is best-effort.
@@ -81,6 +91,8 @@ export function createRateLimiter(options: RateLimiterOptions = {}): RateLimiter
 export function clientKey(headers: {
   get(name: string): string | null | undefined;
 }): string {
+  const cloudflare = headers.get("cf-connecting-ip")?.trim();
+  if (cloudflare) return cloudflare;
   const forwarded = headers.get("x-forwarded-for")?.split(",")[0]?.trim();
   return forwarded || headers.get("x-real-ip")?.trim() || "unknown";
 }

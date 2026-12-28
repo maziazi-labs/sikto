@@ -5,6 +5,7 @@ import type { useConvex } from "convex/react";
 import { runBillingAgent, runHedraAgent } from "./agent-server";
 import { ConvexTransport } from "./convex-transport";
 import { readHedraKey } from "./hedra-key";
+import { openHedraPr } from "./open-hedra-case";
 import { useDemoSessionId } from "./use-sandbox";
 
 export type CaseAction = "hedra" | "billing" | "rerun";
@@ -54,37 +55,55 @@ export function useOpenCase(convex: ReturnType<typeof useConvex> | null) {
     }
   }
 
+  function sandboxTransport(client: NonNullable<typeof convex>) {
+    return new ConvexTransport(
+      {
+        list: undefined,
+        bundle: undefined,
+        invokeMutation: (ref, args) =>
+          client.mutation(
+            ref as Parameters<typeof client.mutation>[0],
+            args as never,
+          ),
+      },
+      { sessionId: demoSessionId, demoSessionId },
+    );
+  }
+
   const openHedra = () =>
     open("hedra", async () => {
       const apiKey = readHedraKey() ?? undefined;
-      const result = await runHedraAgent({
-        data: {
-          demoSessionId: demoSessionId || "anonymous",
-          brief: "Hedra campaign",
-          ...(apiKey ? { apiKey } : {}),
-        },
+      return openHedraPr({
+        ...(apiKey ? { apiKey } : {}),
+        run: () =>
+          runHedraAgent({
+            data: {
+              demoSessionId: demoSessionId || "anonymous",
+              brief: "Hedra campaign",
+              ...(apiKey ? { apiKey } : {}),
+            },
+          }),
+        ...(convex && demoSessionId
+          ? {
+              seed: () =>
+                sandboxTransport(convex).seedScenario(
+                  demoSessionId,
+                  "hedra-campaign",
+                ),
+            }
+          : {}),
       });
-      return result.changeSetId;
     });
 
   const openBilling = () =>
     open("billing", async () => {
       if (!convex || !demoSessionId) return undefined;
-      const transport = new ConvexTransport(
-        {
-          list: undefined,
-          bundle: undefined,
-          invokeMutation: (ref, args) =>
-            convex.mutation(
-              ref as Parameters<typeof convex.mutation>[0],
-              args as never,
-            ),
-        },
-        { sessionId: demoSessionId, demoSessionId },
-      );
       const openedId = await openBillingPr(demoSessionId);
       if (openedId) return openedId;
-      return transport.seedScenario(demoSessionId, "double-billing");
+      return sandboxTransport(convex).seedScenario(
+        demoSessionId,
+        "double-billing",
+      );
     });
 
   /** The Mastra billing agent plans again and opens a new pull request. */

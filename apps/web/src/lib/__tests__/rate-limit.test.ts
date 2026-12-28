@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { clientKey, createRateLimiter } from "../rate-limit";
+import { clientKey, createRateLimiter, hedraRunIsMetered } from "../rate-limit";
 
 function clock(start = 1_000_000) {
   let now = start;
@@ -67,6 +67,18 @@ describe("clientKey", () => {
     get: (name: string) => values[name] ?? null,
   });
 
+  it("prefers cf-connecting-ip, which Cloudflare sets and a client cannot spoof", () => {
+    expect(
+      clientKey(
+        headers({
+          "cf-connecting-ip": "7.7.7.7",
+          "x-forwarded-for": "9.9.9.9",
+          "x-real-ip": "8.8.8.8",
+        }),
+      ),
+    ).toBe("7.7.7.7");
+  });
+
   it("takes the first hop of x-forwarded-for", () => {
     expect(clientKey(headers({ "x-forwarded-for": "9.9.9.9, 10.0.0.1" }))).toBe("9.9.9.9");
   });
@@ -74,5 +86,13 @@ describe("clientKey", () => {
   it("falls back to x-real-ip, then to one shared bucket", () => {
     expect(clientKey(headers({ "x-real-ip": "8.8.8.8" }))).toBe("8.8.8.8");
     expect(clientKey(headers({}))).toBe("unknown");
+  });
+});
+
+describe("hedraRunIsMetered", () => {
+  it("counts only runs that call the Hedra chat API", () => {
+    expect(hedraRunIsMetered({ apiKey: "visitor-key" })).toBe(true);
+    expect(hedraRunIsMetered({})).toBe(false);
+    expect(hedraRunIsMetered({ apiKey: "  " })).toBe(false);
   });
 });
