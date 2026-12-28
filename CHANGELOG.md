@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.6.0](https://github.com/maziazi-labs/sikto/compare/sikto-v0.5.0...sikto-v0.6.0) (2026-12-28)
+
+
+### Features
+
+* **web:** lead the demo with the $99 refund conflict ([#116](https://github.com/maziazi-labs/sikto/issues/116)) ([5690947](https://github.com/maziazi-labs/sikto/commit/5690947153d9d6a22b8b22b27bf8822e4d463e3d))
+
+
+### Bug Fixes
+
+* **web:** always open the Hedra campaign for keyless visitors ([#114](https://github.com/maziazi-labs/sikto/issues/114)) ([785e6d0](https://github.com/maziazi-labs/sikto/commit/785e6d09e7750419facb24673b57e2d759aed084))
+
 ## [0.5.0](https://github.com/maziazi-labs/sikto/compare/sikto-v0.4.0...sikto-v0.5.0) (2026-12-28)
 
 
