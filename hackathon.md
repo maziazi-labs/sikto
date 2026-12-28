@@ -12,7 +12,7 @@
 - **Auth:** none
 - **AI models:** openai/gpt-4o-mini (default for the Mastra Billing Ops agent; mock model when keyless), glm-5.3 (Hedra chat API model for the Hedra agent; scripted plan when keyless), groq/openai/gpt-oss-120b (live run verified via `OPENAI_MODEL`)
 - **Started:** 2026-12-15T09:42:46Z
-- **Last updated:** 2026-12-27T22:37:25Z
+- **Last updated:** 2026-12-28T01:36:41Z
 
 ## Partner evidence
 - **Convex:** schema, tables, indexes, realtime queries and mutations for change sets, steps, CAS snapshots, approvals, and the audit ledger; one sandbox per visitor with an hourly cleanup cron; cross-tab production drift that turns the open pull request into a conflict; a simulated Hedra wallet conflict; and Hedra v3 actions with approved-step execution and Recovery PRs (`convex/schema.ts`, `convex/changeSets.ts`, `convex/lib/changeSetOps.ts`, `convex/lib/auth.ts`, `convex/sandbox.ts`, `convex/sandboxCleanup.ts`, `convex/crons.ts`, `convex/sandboxProduction.ts`, `convex/hedra.ts`, `convex/lib/hedraClient.ts`, `convex/commitDag.ts`, `convex/recovery.ts`, `convex/audit.ts`)
@@ -99,3 +99,6 @@ Opening the billing case now runs the Mastra Billing Ops agent and opens its Bus
 
 ### 2026-12-27 - aaad988
 Added the 60-second guide strip above `/review`: four steps that follow the visitor from the opened pull request through the plan edit and the production change to the approval, naming the production target for each case (the wallet balance in the Hedra campaign, the refund in Double-billing) and a hide control that lasts the browser session (#109, `aaad988`). Recorded a new 24.7 s, 1200x720 demo GIF of the redesigned Review: the Hedra campaign opens from Start, a plan edit raises the cost from $3.32 to $6.32, a $1.50 wallet balance in production stops the merge with a wallet conflict, the video job is left out, and the hold-to-approve commit runs the image and voice-over jobs (#112). (`packages/ui/src/components/GuideStrip.tsx`, `apps/web/src/components/review-screen.tsx`, `docs/assets/demo.gif`, `README.md`)
+
+### 2026-12-28 - 43369d7
+Released 0.5.0 (`43369d7`, #90) after the Week 2 code landed. The deploy guide now lists the WorkOS sign-in secrets next to the Convex `WORKOS_CLIENT_ID` variable and its redeploy note (#111, `7e2bf21`), following the Week 2 evidence refresh of this log and the README (#110, `a1fd707`). (`docs/public/deploy.md`, `hackathon.md`, `README.md`)
