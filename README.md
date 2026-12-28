@@ -80,7 +80,7 @@ The site is TanStack Start on Cloudflare Workers.
 
 ## Run it yourself
 
-You need Node.js 22 or newer and pnpm 9.15 (`corepack enable`).
+You need Node.js 22.18 or newer and pnpm 9.15 (`corepack enable`).
 
 **Offline, with no keys.** This opens the refund case at <http://localhost:4321>:
 
