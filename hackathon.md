@@ -7,18 +7,19 @@
 - **Frontend:** Cloudflare Workers
 - **Convex deployment:** https://enchanted-dove-416.convex.cloud
 - **Components:** none
-- **Partner stack:** convex, hedra, mastra, sentry
+- **Partner stack:** convex, workos, mastra, sentry, hedra
 - **Convex features:** schema, tables, indexes, queries, mutations, actions, crons, scheduled functions
-- **Auth:** none
+- **Auth:** WorkOS
 - **AI models:** openai/gpt-4o-mini (default for the Mastra Billing Ops agent; mock model when keyless), glm-5.3 (Hedra chat API model for the Hedra agent; scripted plan when keyless), groq/openai/gpt-oss-120b (live run verified via `OPENAI_MODEL`)
 - **Started:** 2026-12-15T09:42:46Z
-- **Last updated:** 2026-12-28T01:36:41Z
+- **Last updated:** 2026-12-28T06:33:39Z
 
 ## Partner evidence
 - **Convex:** schema, tables, indexes, realtime queries and mutations for change sets, steps, CAS snapshots, approvals, and the audit ledger; one sandbox per visitor with an hourly cleanup cron; cross-tab production drift that turns the open pull request into a conflict; a simulated Hedra wallet conflict; and Hedra v3 actions with approved-step execution and Recovery PRs (`convex/schema.ts`, `convex/changeSets.ts`, `convex/lib/changeSetOps.ts`, `convex/lib/auth.ts`, `convex/sandbox.ts`, `convex/sandboxCleanup.ts`, `convex/crons.ts`, `convex/sandboxProduction.ts`, `convex/hedra.ts`, `convex/lib/hedraClient.ts`, `convex/commitDag.ts`, `convex/recovery.ts`, `convex/audit.ts`)
-- **Hedra:** connector manifest with a cost-aware semantic diff and the campaign scenario; v3 `estimate`, `submitJob` and `getJob` actions with a visitor-supplied key that is never stored; approved-step execution with live status and a Recovery PR; the connect panel with the Simulated/Live badge; the Hedra chat agent; and MCP proxy staging of the paid generate tools (`packages/registry/src/connectors/hedra.ts`, `convex/hedra.ts`, `convex/lib/hedraClient.ts`, `apps/web/src/lib/hedra-agent.ts`, `apps/web/src/lib/hedra-key.ts`, `packages/ui/src/components/HedraConnectPanel.tsx`, `packages/mcp-proxy/src/proxy.ts`). Real-key Hedra jobs are not verified live yet (no Hedra wallet credits)
+- **WorkOS:** optional AuthKit sign-in on the live app; Convex verifies the WorkOS access token, approvals are signed with the WorkOS user id, and Audit names the approver. Visitors without an account keep using the sandbox (`convex/auth.config.ts`, `convex/lib/auth.ts`, `apps/web/src/start.ts`, `apps/web/src/lib/auth-server.ts`, `apps/web/src/lib/auth-client.tsx`, `apps/web/src/routes/api/auth/sign-in.ts`, `apps/web/src/routes/api/auth/callback.ts`, `apps/web/src/routes/api/auth/sign-out.ts`)
 - **Mastra:** `withSikto(agent)` stages the tool calls of a Mastra agent, and the Billing Ops agent runs on `@mastra/core` and opens the Double-billing case as one Business PR from Start and Review (`packages/adapters/mastra/src/with-sikto.ts`, `packages/adapters/mastra/src/billing-agent.ts`, `apps/web/src/lib/agent-server.ts`, `apps/web/src/lib/agent-run.ts`)
 - **Sentry:** server tracing bootstrap, global request and function middleware, a Vite plugin that uploads sourcemaps when an auth token is set, `@sentry/node` capture of failed commit steps, and a Recovery PR link that uses the public org slug `VITE_SENTRY_ORG_SLUG` inlined by `web-deploy`; a DSN is optional so keyless runs stay a no-op, and production events need `SENTRY_DSN` on the Worker and the Convex deployment (`apps/web/instrument.server.mjs`, `apps/web/src/start.ts`, `apps/web/vite.config.ts`, `apps/web/src/lib/sentry-links.ts`, `packages/adapters/mastra/src/observability.ts`, `convex/lib/sentryCapture.ts`, `convex/commitDag.ts`, `.github/workflows/pipeline.yml`, `docs/public/deploy.md`)
+- **Hedra:** connector manifest with a cost-aware semantic diff and the campaign scenario; v3 `estimate`, `submitJob` and `getJob` actions with a visitor-supplied key that is never stored; approved-step execution with live status and a Recovery PR; the connect panel with the Simulated/Live badge; the Hedra chat agent; and MCP proxy staging of the paid generate tools (`packages/registry/src/connectors/hedra.ts`, `convex/hedra.ts`, `convex/lib/hedraClient.ts`, `apps/web/src/lib/hedra-agent.ts`, `apps/web/src/lib/hedra-key.ts`, `packages/ui/src/components/HedraConnectPanel.tsx`, `packages/mcp-proxy/src/proxy.ts`). Real-key Hedra jobs are not verified live yet (no Hedra wallet credits)
 
 ## Log
 
@@ -102,3 +103,9 @@ Added the 60-second guide strip above `/review`: four steps that follow the visi
 
 ### 2026-12-28 - 43369d7
 Released 0.5.0 (`43369d7`, #90) after the Week 2 code landed. The deploy guide now lists the WorkOS sign-in secrets next to the Convex `WORKOS_CLIENT_ID` variable and its redeploy note (#111, `7e2bf21`), following the Week 2 evidence refresh of this log and the README (#110, `a1fd707`). (`docs/public/deploy.md`, `hackathon.md`, `README.md`)
+
+### 2026-12-28 - 5690947
+The demo now leads with the $99 refund: the visitor plays the teammate who refunds the charge first, the merge stops at approval, and the merged pull request says the customer was not refunded twice (#116, `5690947`). The Hedra campaign always opens for visitors without a key (#114, `785e6d0`), and its costs follow the Hedra list prices. (`apps/web/src/components/start-screen.tsx`, `apps/web/src/lib/merged-summary.ts`, `packages/registry/src/connectors/hedra.ts`)
+
+### 2026-12-28 - 6d1826e
+Rewrote the README around the refund story and added the Apache 2.0 license file (#117, `6d1826e`). Turned on WorkOS sign-in in production, set `WORKOS_CLIENT_ID` on Convex to the default WorkOS application because that is the token issuer, and checked sign-in, an approval named in Audit, and sign-out by hand on the live app. A step made to fail on the live app was delivered to Sentry from Convex. (`convex/auth.config.ts`, `convex/lib/sentryCapture.ts`, `docs/public/deploy.md`)
