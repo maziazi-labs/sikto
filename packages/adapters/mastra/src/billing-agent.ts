@@ -13,7 +13,7 @@ import { InMemoryStore } from "@mastra/core/storage";
 import type { StagedChangeSet } from "@sikto/sdk";
 
 import { createBillingOpsTools } from "./billing-tools.js";
-import { createBillingMockModel } from "./mock-model.js";
+import { ALREADY_REFUNDED, createBillingMockModel } from "./mock-model.js";
 import { createSiktoObservability } from "./observability.js";
 import {
   withSikto,
@@ -33,6 +33,13 @@ Every write is staged for human review; you never move money directly.`;
 
 export const BILLING_PROMPT =
   "Customer maya@acme.co was double-billed after downgrading. Resolve the incident.";
+
+/** The prompt, with what production says about the charge right now. */
+export function billingPrompt(chargeRefunded = false): string {
+  return chargeRefunded
+    ? `${BILLING_PROMPT} Production now: charge ch_456 ${ALREADY_REFUNDED}, so skip steps 3 and 4. Do not refund it again and do not email the customer.`
+    : BILLING_PROMPT;
+}
 
 export const DEFAULT_OPENAI_MODEL = "openai/gpt-4o-mini";
 
@@ -148,12 +155,16 @@ export async function runBillingAgentOnce(
   options: Pick<
     BillingAgentOptions,
     "openaiApiKey" | "model" | "sentryDsn" | "environment"
-  > & { run?: SiktoRunOptions } = {},
+  > & {
+    run?: SiktoRunOptions;
+    /** Production already has the refund: plan without it. */
+    chargeRefunded?: boolean;
+  } = {},
 ): Promise<BillingRunResult> {
   const startedAt = Date.now();
-  const { run, ...agentOptions } = options;
+  const { run, chargeRefunded, ...agentOptions } = options;
   const { agent, mode } = await getBillingAgent(agentOptions);
-  const result = (await agent.generate(BILLING_PROMPT, {
+  const result = (await agent.generate(billingPrompt(chargeRefunded), {
     maxSteps: 8,
     ...(run ? { sikto: run } : {}),
   } as never)) as { sikto?: SiktoRunResult };

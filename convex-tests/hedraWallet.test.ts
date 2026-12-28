@@ -273,7 +273,7 @@ describe("simulated Hedra wallet", () => {
         field: HEDRA_WALLET_FIELD,
         snapshotValue: HEDRA_WALLET_STARTING_BALANCE_USD,
         productionValue: 1.5,
-        plannedValue: 10.3,
+        plannedValue: 3.02,
       }),
     );
     expect(stepRow(ctx, seeded.changeSetId, "step_1")?.status).toBe("STAGED");
@@ -295,7 +295,7 @@ describe("simulated Hedra wallet", () => {
         field: HEDRA_WALLET_FIELD,
         snapshotValue: HEDRA_WALLET_STARTING_BALANCE_USD,
         productionValue: 1.5,
-        plannedValue: 3.32,
+        plannedValue: 1.67,
       }),
     );
 
@@ -364,7 +364,7 @@ describe("simulated Hedra wallet", () => {
       expect.objectContaining({
         stepKey: "step_2",
         field: HEDRA_WALLET_FIELD,
-        plannedValue: 0.32,
+        plannedValue: 0.07,
       }),
     );
   });

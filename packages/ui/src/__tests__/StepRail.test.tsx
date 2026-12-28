@@ -196,6 +196,72 @@ describe("StepRail", () => {
     expect(row).toHaveTextContent("blue");
   });
 
+  it("shows a new record in plain words, without an empty old value or staging fields", () => {
+    render(
+      <StepRail
+        steps={[
+          step({
+            stepKey: "step_1",
+            orderIndex: 1,
+            connector: "stripe",
+            action: "subscriptions.update",
+            args: { items: [{ id: "si_pro", price: "price_starter" }] },
+            diff: [
+              { path: "items", before: undefined, after: [{ id: "si_pro", price: "price_starter" }] },
+            ],
+          }),
+          step({
+            stepKey: "step_3",
+            orderIndex: 3,
+            connector: "stripe",
+            action: "refunds.create",
+            args: { amount: 9900, reason: "requested_by_customer" },
+            diff: [
+              { path: "amount", before: undefined, after: 9900 },
+              { path: "reason", before: undefined, after: "requested_by_customer" },
+              { path: "id", before: undefined, after: "01MAX8Q2CZBEKC2GAPZQ34B940" },
+              { path: "status", before: undefined, after: "staged" },
+            ],
+          }),
+        ]}
+      />,
+    );
+
+    const rail = screen.getByTestId("step-rail");
+    expect(rail).toHaveTextContent("New planStarter plan");
+    expect(rail).toHaveTextContent("Amount$99.00");
+    expect(rail).toHaveTextContent("ReasonRequested by customer");
+    expect(rail).not.toHaveTextContent("∅");
+    expect(rail).not.toHaveTextContent("si_pro");
+    expect(rail).not.toHaveTextContent("01MAX8Q2CZBEKC2GAPZQ34B940");
+  });
+
+  it("links a real Hedra output and says that a simulated one is not a file", () => {
+    const video = (outputUrl: string) =>
+      step({
+        stepKey: "step_1",
+        orderIndex: 1,
+        connector: "hedra",
+        action: "hedra.video.generate",
+        status: "SUCCEEDED",
+        outputUrl,
+      });
+    const { rerender } = render(
+      <StepRail steps={[video("https://cdn.example/promo.mp4")]} />,
+    );
+    expect(
+      screen.getByRole("link", { name: "View the generated output" }),
+    ).toHaveAttribute("href", "https://cdn.example/promo.mp4");
+
+    rerender(
+      <StepRail
+        steps={[video("https://simulated.hedra.invalid/outputs/step_1-a.mp4")]}
+      />,
+    );
+    expect(screen.queryByRole("link")).toBeNull();
+    expect(screen.getByText(/Hedra made no file/)).toBeInTheDocument();
+  });
+
   it("renders each Double-Billing step title exactly once", () => {
     render(<StepRail steps={doubleBillingSteps} />);
 
@@ -286,7 +352,7 @@ describe("StepRail", () => {
     );
 
     expect(screen.getByTestId("plan-version")).toHaveTextContent("Plan v1");
-    expect(screen.getByTestId("step-rail")).toHaveAttribute("data-plan-cost", "10.00");
+    expect(screen.getByTestId("step-rail")).toHaveAttribute("data-plan-cost", "3.00");
 
     await user.click(screen.getByRole("button", { name: "Edit" }));
     expect(screen.getByLabelText("Quality")).toHaveValue("fast");
@@ -376,7 +442,7 @@ describe("StepRail", () => {
     );
     expect(screen.getByTestId("step-rail")).toHaveAttribute(
       "data-plan-cost",
-      "10.00",
+      "3.00",
     );
   });
 
@@ -415,7 +481,7 @@ describe("StepRail", () => {
     );
     expect(screen.getByTestId("step-rail")).toHaveAttribute(
       "data-plan-cost",
-      "10.00",
+      "3.00",
     );
 
     await user.click(screen.getByRole("button", { name: "Edit" }));
@@ -436,9 +502,9 @@ describe("StepRail", () => {
     );
     expect(screen.getByTestId("step-rail")).toHaveAttribute(
       "data-plan-cost",
-      "4.00",
+      "1.20",
     );
-    expect(screen.getAllByText("$4.00").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("$1.20").length).toBeGreaterThan(0);
     expect(screen.getByText(/Total/)).toBeInTheDocument();
   });
 

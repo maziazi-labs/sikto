@@ -228,18 +228,18 @@ describe("step-copy values", () => {
 describe("step-copy cost", () => {
   it("prices a Hedra step in USD and labels it Simulated", () => {
     expect(estimateStepCost(hedraVideo)).toEqual({
-      costUsd: 10,
+      costUsd: 3,
       label: "Simulated",
     });
     expect(estimateStepCost(hedraAudio)).toEqual({
-      costUsd: 0.3,
+      costUsd: 0.02,
       label: "Simulated",
     });
   });
 
   it("updates the step and total cost when count or quality changes", () => {
     expect(summarizePlanCost([hedraVideo, hedraAudio])).toEqual({
-      totalUsd: 10.3,
+      totalUsd: 3.02,
       label: "Simulated",
     });
 
@@ -248,11 +248,11 @@ describe("step-copy cost", () => {
       args: { ...videoArgs, count: 2 },
     };
     expect(estimateStepCost(edited)).toEqual({
-      costUsd: 4,
+      costUsd: 1.2,
       label: "Simulated",
     });
     expect(summarizePlanCost([edited, hedraAudio])).toEqual({
-      totalUsd: 4.3,
+      totalUsd: 1.22,
       label: "Simulated",
     });
 
@@ -261,7 +261,7 @@ describe("step-copy cost", () => {
       args: { ...videoArgs, quality: "standard" },
     };
     expect(summarizePlanCost([higherQuality, hedraAudio])).toEqual({
-      totalUsd: 15.3,
+      totalUsd: 8.02,
       label: "Simulated",
     });
   });
@@ -269,7 +269,7 @@ describe("step-copy cost", () => {
   it("drops a left-out step from the total", () => {
     const leftOut: CostableStep = { ...hedraVideo, omitted: true };
     expect(summarizePlanCost([leftOut, hedraAudio])).toEqual({
-      totalUsd: 0.3,
+      totalUsd: 0.02,
       label: "Simulated",
     });
   });

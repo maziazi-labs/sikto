@@ -29,7 +29,15 @@ export interface SeedScenarioResult {
   planHash?: string;
 }
 
-/** The three Convex mutations that turn a staged plan into an OPEN PR. */
+/** One simulated production record, as it is now. */
+export interface ProductionRecord {
+  connector: string;
+  resourceType: string;
+  resourceId: string;
+  fields: Record<string, unknown>;
+}
+
+/** The Convex functions that turn a staged plan into an OPEN PR. */
 export interface ConvexStagingApi {
   createDraft: Mutation<Record<string, unknown>, string>;
   stageStep: Mutation<Record<string, unknown>, unknown>;
@@ -43,6 +51,26 @@ export interface ConvexStagingApi {
     { demoSessionId: string; scenario: "double-billing" },
     SeedScenarioResult
   >;
+  /** `sandboxProduction:getForSession`: what production says right now. */
+  readProduction?: (demoSessionId: string) => Promise<ProductionRecord[]>;
+}
+
+/** One production field, or `undefined` when it cannot be read. */
+export async function readProductionField(
+  api: ConvexStagingApi | undefined,
+  demoSessionId: string,
+  resourceId: string,
+  field: string,
+): Promise<unknown> {
+  try {
+    const records = (await api?.readProduction?.(demoSessionId)) ?? [];
+    return records.find((record) => record.resourceId === resourceId)?.fields[
+      field
+    ];
+  } catch {
+    // The commit checks production again, so an unread field is safe.
+    return undefined;
+  }
 }
 
 const createDraftRef = makeFunctionReference<"mutation">("changeSets:createDraft");
@@ -54,6 +82,11 @@ const finalizeRef = makeFunctionReference<"mutation">(
   "changeSets:finalizeDraftToOpen",
 );
 const seedScenarioRef = makeFunctionReference<"mutation">("sandbox:seedScenario");
+const getForSessionRef = makeFunctionReference<
+  "query",
+  { demoSessionId: string },
+  ProductionRecord[]
+>("sandboxProduction:getForSession");
 
 /** Bind the staging mutations to a Convex deployment (Sandbox Mode only). */
 export function convexStagingApi(url: string): ConvexStagingApi {
@@ -69,6 +102,8 @@ export function convexStagingApi(url: string): ConvexStagingApi {
     finalizeDraftToOpen: call(finalizeRef),
     seedScenario: (args) =>
       client.mutation(seedScenarioRef, args as never) as Promise<SeedScenarioResult>,
+    readProduction: (demoSessionId) =>
+      client.query(getForSessionRef, { demoSessionId }),
   };
 }
 
@@ -259,7 +294,15 @@ export async function runMastraBillingAgent(
 ): Promise<MastraRunResult> {
   const startedAt = Date.now();
   const demoSessionId = input.demoSessionId?.trim() || DEFAULT_DEMO_SESSION_ID;
+  const staging = api ?? stagingApiFromEnv(env);
+  const refunded = await readProductionField(
+    staging,
+    demoSessionId,
+    "ch_456",
+    "charge.amount_refunded",
+  );
   const run = await runBillingAgentOnce({
+    chargeRefunded: typeof refunded === "number" && refunded > 0,
     openaiApiKey: env.OPENAI_API_KEY,
     model: env.OPENAI_MODEL,
     sentryDsn: env.SENTRY_DSN,
@@ -268,7 +311,6 @@ export async function runMastraBillingAgent(
     run: { sessionId: demoSessionId, title: DOUBLE_BILLING_TITLE },
   });
 
-  const staging = api ?? stagingApiFromEnv(env);
   if (!staging) {
     return {
       mode: run.mode,

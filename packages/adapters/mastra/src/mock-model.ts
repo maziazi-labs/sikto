@@ -175,9 +175,29 @@ export const BILLING_SCRIPT: readonly ScriptedToolCall[] = [
   },
 ];
 
+/** Words the billing prompt uses when production already has the refund. */
+export const ALREADY_REFUNDED = "is already refunded";
+
+/**
+ * Plays the four writes, or only the first two when the prompt says that the
+ * charge is already refunded: no second refund and no email about one.
+ */
 export function createBillingMockModel() {
-  return createScriptedModel(
+  const full = createScriptedModel(
     BILLING_SCRIPT,
     "Plan staged: downgrade, close the ticket, refund $99.00 and email the customer.",
   );
+  const refunded = createScriptedModel(
+    BILLING_SCRIPT.slice(0, 2),
+    "Plan staged: downgrade and close the ticket. The charge is already refunded.",
+  );
+  const pick = (prompt: unknown) =>
+    JSON.stringify(prompt ?? null).includes(ALREADY_REFUNDED) ? refunded : full;
+  return {
+    ...full,
+    doGenerate: (options: { prompt: unknown }) =>
+      pick(options.prompt).doGenerate(options),
+    doStream: (options: { prompt: unknown }) =>
+      pick(options.prompt).doStream(options),
+  };
 }

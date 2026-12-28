@@ -5,17 +5,15 @@ import {
   Button,
   HoldButton,
   KindBadge,
-  PlanHashChip,
   RecoveryPrBanner,
-  RevisionChip,
   StatusBadge,
   StepRail,
   ThreeWayConflictModal,
-  TierBadge,
   approveLabel,
   createStepPriceEstimator,
   formatUsd,
   needsHoldToApprove,
+  planCostName,
   summarizePlanCost,
   type ChangeSetBundle,
   type ConflictResolution,
@@ -24,6 +22,7 @@ import {
   type ReconcileDecision,
   type SiktoTransport,
 } from "@sikto/ui";
+
 import { HEDRA_FIXTURE_PRICE_SOURCE } from "@sikto/registry";
 
 import { displayName, useSiktoAuth } from "../lib/auth-client";
@@ -32,6 +31,7 @@ import {
   type HedraEstimateSummary,
   type UseHedraKeyResult,
 } from "../lib/hedra-key";
+import { mergedSummary } from "../lib/merged-summary";
 import { canForceApply } from "../lib/rbac";
 import { buildSentryIssueUrl } from "../lib/sentry-links";
 
@@ -99,7 +99,19 @@ export interface HomeScreenProps {
   hedra: UseHedraKeyResult;
   simulatedHedraEstimate: HedraEstimateSummary;
   demoControls?: ReactNode;
+  /** The teammate who changes production while this pull request waits. */
+  teammate?: ReactNode;
+  /** Production has a refund that this pull request did not make. */
+  alreadyRefunded?: boolean;
 }
+
+const AGENT_NAMES: Record<string, string> = {
+  "billing-ops-agent": "the Billing Ops agent, built with Mastra",
+  agent_hedra: "the Hedra campaign agent",
+};
+
+const APPROVED_MESSAGE =
+  "Approved. Sikto checked production before it ran anything.";
 
 function errorMessage(cause: unknown): string {
   return cause instanceof Error ? cause.message : String(cause);
@@ -131,6 +143,8 @@ export function HomeScreen({
   hedra,
   simulatedHedraEstimate,
   demoControls,
+  teammate,
+  alreadyRefunded = false,
 }: HomeScreenProps) {
   const { bundle } = data;
   const { role, user } = useSiktoAuth();
@@ -218,28 +232,40 @@ export function HomeScreen({
               <section className="rounded-panel border border-line-hairline bg-surface-raised p-4">
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div className="min-w-0">
-                    <h2 className="truncate text-title font-medium leading-tight tracking-[-0.01em] text-ink-primary">
+                    <h2 className="text-title font-medium leading-tight tracking-[-0.01em] text-ink-primary">
                       {bundle.changeSet.title}
                     </h2>
-                    <p className="mt-1 font-mono text-[11px] text-ink-muted">
-                      {bundle.changeSet.changeSetId} ·{" "}
+                    <p className="mt-1 text-support text-ink-muted">
                       {bundle.changeSet.kind === "REVERT" ||
                       bundle.changeSet.kind === "RECOVERY"
-                        ? "sikto"
-                        : bundle.changeSet.agentId}{" "}
-                      · {bundle.changeSet.targetEnvironment}
+                        ? "Opened by Sikto"
+                        : `Opened by ${AGENT_NAMES[bundle.changeSet.agentId] ?? bundle.changeSet.agentId}`}
+                      .
+                      {bundle.changeSet.status === "OPEN"
+                        ? " Nothing runs until you approve."
+                        : null}
                     </p>
                   </div>
                   <div className="flex flex-wrap items-center gap-1.5">
-                    <KindBadge kind={bundle.changeSet.kind} />
+                    {bundle.changeSet.kind === "NORMAL" ? null : (
+                      <KindBadge kind={bundle.changeSet.kind} />
+                    )}
                     <StatusBadge status={bundle.changeSet.status} />
-                    <TierBadge tier={bundle.changeSet.highestTier} short />
-                    <RevisionChip revision={bundle.changeSet.revision} />
-                    <PlanHashChip planHash={bundle.changeSet.planHash} />
                   </div>
                 </div>
 
-                <div className="mt-4 flex flex-wrap gap-2">
+                {bundle.changeSet.status === "MERGED" &&
+                bundle.changeSet.kind === "NORMAL" ? (
+                  <p
+                    role="status"
+                    data-testid="merged-summary"
+                    className="mt-3 text-review font-medium text-ink-primary"
+                  >
+                    {mergedSummary(bundle.steps, alreadyRefunded)}
+                  </p>
+                ) : null}
+
+                <div className="mt-4 flex flex-wrap gap-2 empty:hidden">
                   {conflictRows.length > 0 ? (
                     <button
                       type="button"
@@ -255,7 +281,7 @@ export function HomeScreen({
                       onClick={() => actions.onSelect(data.revert!.changeSetId)}
                       className="inline-flex min-h-11 items-center rounded-control border border-line-control bg-surface-raised px-3 text-support font-medium text-ink-primary hover:bg-surface-hover"
                     >
-                      Open Revert PR
+                      Open the undo pull request
                     </button>
                   ) : null}
                   {data.recovery ? (
@@ -290,7 +316,7 @@ export function HomeScreen({
                         : {}),
                     }))}
                   onReconcile={actions.onReconcile}
-                  onResume={() => run(actions.onMerge, "Merge started.")}
+                  onResume={() => run(actions.onMerge, APPROVED_MESSAGE)}
                   onRevert={actions.onRevert}
                 />
               ) : null}
@@ -329,14 +355,7 @@ export function HomeScreen({
                 </p>
               ) : null}
 
-              {data.simulatedDrift ? (
-                <p
-                  role="status"
-                  className="rounded-panel border border-role-production/50 bg-surface-raised px-4 py-2 text-support text-role-production"
-                >
-                  Production changed
-                </p>
-              ) : null}
+              {teammate}
 
               <StepRail
                 changeSetId={bundle.changeSet.changeSetId}
@@ -364,9 +383,9 @@ export function HomeScreen({
                   setMessage(
                     patch.omitted !== undefined
                       ? patch.omitted
-                        ? "Step left out · planHash advanced."
-                        : "Step put back · planHash advanced."
-                      : "Step saved · planHash advanced.",
+                        ? "Step left out."
+                        : "Step put back."
+                      : "Step saved.",
                   );
                   return result;
                 }}
@@ -394,7 +413,7 @@ export function HomeScreen({
                       resolution,
                     );
                     setConflictOpen(false);
-                  }, `Conflict resolved with ${resolution}.`)
+                  }, "Step left out. Approve again to run the rest.")
                 }
                 onRerunAgent={() =>
                   run(async () => {
@@ -408,14 +427,14 @@ export function HomeScreen({
                       );
                     }
                     setConflictOpen(false);
-                  }, "Agent re-planned with fresh state.")
+                  }, "The agent read production again and opened this new plan.")
                 }
                 onClose={() => setConflictOpen(false)}
               />
             </>
           ) : (
             <p className="rounded-panel border border-dashed border-line-control bg-surface-canvas px-4 py-10 text-center text-support text-ink-muted">
-              Select a Business PR to review its changes.
+              Select a pull request to review its changes.
             </p>
           )}
       </div>
@@ -425,7 +444,7 @@ export function HomeScreen({
               {needsHold ? (
                 <HoldButton
                   disabled={busy || !canMerge}
-                  onConfirm={() => void run(actions.onMerge, "Merge started.")}
+                  onConfirm={() => void run(actions.onMerge, APPROVED_MESSAGE)}
                 >
                   {label}
                 </HoldButton>
@@ -433,7 +452,7 @@ export function HomeScreen({
                 <Button
                   variant="primary"
                   disabled={busy || !canMerge}
-                  onClick={() => void run(actions.onMerge, "Merge started.")}
+                  onClick={() => void run(actions.onMerge, APPROVED_MESSAGE)}
                 >
                   {label}
                 </Button>
@@ -444,30 +463,33 @@ export function HomeScreen({
                 <ApproveAsVisitor />
               )}
               {bundle.changeSet.status === "MERGED" &&
-              bundle.changeSet.kind !== "REVERT" ? (
+              bundle.changeSet.kind !== "REVERT" &&
+              bundle.steps.some(
+                (step) =>
+                  step.status === "SUCCEEDED" &&
+                  step.reversibilityTier === "REVERSIBLE",
+              ) ? (
                 <button
                   type="button"
                   disabled={busy}
-                  onClick={() => void run(actions.onRevert, "Revert PR staged.")}
+                  onClick={() => void run(actions.onRevert, "The undo pull request is ready to review.")}
                   className="inline-flex min-h-11 items-center justify-center rounded-control border border-line-control bg-surface-raised px-4 py-2 text-body font-medium text-ink-primary hover:bg-surface-hover disabled:opacity-50"
                 >
-                  Synthesize Revert PR
+                  Undo what can be undone
                 </button>
               ) : null}
               <span
+                hidden={planCostSummary.totalUsd === 0}
                 data-testid="merge-box-cost"
-                className="flex flex-wrap items-center gap-2 text-support text-ink-body"
+                className="flex flex-wrap items-center gap-2 text-support text-ink-body [&[hidden]]:hidden"
               >
-                <span>Total</span>
+                <span>{planCostName(bundle.steps)}</span>
                 <span className="font-mono">
                   {formatUsd(planCostSummary.totalUsd)}
                 </span>
                 <span className="rounded-control border border-dashed border-line-control px-2 py-0.5 text-ink-muted">
                   {planCostSummary.label}
                 </span>
-              </span>
-              <span className="ml-auto font-mono text-[11px] text-ink-muted">
-                {bundle.changeSet.changeSetId}
               </span>
             </div>
           </div>

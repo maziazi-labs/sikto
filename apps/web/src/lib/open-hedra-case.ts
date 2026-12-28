@@ -1,3 +1,6 @@
+/** Brief of the demo campaign; the scripted plan has a prompt for each job. */
+export const HEDRA_DEMO_BRIEF = "Cold brew launch ad";
+
 export interface OpenHedraPrOptions {
   /** The visitor's Hedra key. Without one the run is simulated. */
   apiKey?: string;

@@ -26,11 +26,13 @@ Colour appears as solid slabs or plain coloured text, always with a word. Simula
 
 ## 3. Screens and components
 
-- **Start** `/`: headline, then the two cases side by side, Hedra first with the primary button. Both are visible without scrolling at 1440 x 900 and 390 x 844. Below them the slabs with the refund as the example, one line on what happens without Sikto, and a piece of Review.
+- **Start** `/`: headline and one sentence on what Sikto does, then the two cases side by side, the $99 refund first with the primary button. Both are visible without scrolling at 1440 x 900 and 390 x 844. Below them the slabs with the refund as the example, one line on what happens without Sikto, and a piece of Review.
 - **Review** `/review`: the order of a GitHub pull request. Title and state, tabs for Changes and Plan details, step list on the left, selected step on the right, merge box fixed at the bottom. The first step that cannot be undone is selected first. Each step title shows once. Only email and Hedra steps have Edit.
 - **Guide**: a four-step strip above the title that a visitor can hide.
-- **Demo controls** and the **pull request list**: small panels, closed by default. The Hedra key sits in Demo controls. The failure switch names the step it breaks in the open pull request.
-- **Hedra campaign**: a normal pull request with three separate paid jobs. The slabs show the simulated wallet and the cost of the whole plan. Every price says that it is simulated, or that Hedra quoted it.
+- **Teammate card**: under the title of an open pull request. One button changes production as another person would, on the same record the Production page edits. Then the card says "Production changed" until the approval.
+- **Pull request list**: title, state and number of steps, nothing else.
+- **Demo controls**: a small panel, closed by default. The Hedra key sits in Demo controls. The failure switch names the step it breaks in the open pull request.
+- **Hedra campaign**: a normal pull request with three separate paid jobs. The slabs show the simulated wallet and the cost of the whole plan. Simulated prices follow the public Hedra price list. Every price says that it is simulated, or that Hedra quoted it. A simulated job made no file, so it shows no link.
 - **Conflict**: a dialog below the header with the three slabs and one choice under each. Force apply is off in this demo and says why.
 - **Sign in** `/sign-in`, `/account`: optional, with WorkOS. The header shows the person's name, the merge box says who approves, and Audit says who approved. Every sign-in page has a way on without an account.
 - **Production** `/production/$sessionId`: a `role.production` column. The visitor is now the other person. It shows the record of the open pull request: the charge, or the Hedra wallet.
@@ -64,7 +66,7 @@ With reduced motion, movement is removed and every state stays readable. A keybo
 - "Production changed", not "Drift detected". "When the agent looked", not "Snapshot".
 - "Cannot be undone", not "Tier 3 irreversible outbox".
 
-Start headline: "Review AI agent writes before they spend money or mutate production." Under the slabs: "Without Sikto: the plan changes, then the refund fails." Never claim that $198 is paid out: Stripe rejects a second full refund. `planHash`, `staged://` handles, tiers and dependencies appear only under "Plan details". The interface is in English.
+Start headline: "Your AI agent is about to refund $99. Someone already did." Under the slabs: "Without Sikto: the plan changes, then the refund fails." Never claim that $198 is paid out: Stripe rejects a second full refund. `planHash`, `staged://` handles, tiers and dependencies appear only under "Plan details". The interface is in English.
 
 ## 6. Sources
 

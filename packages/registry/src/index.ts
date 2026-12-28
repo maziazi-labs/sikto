@@ -52,6 +52,8 @@ export {
   HEDRA_TOOL_NAME_BY_ACTION,
   HEDRA_TOOL_SCHEMA,
   HEDRA_MAX_GENERATION_COUNT,
+  HEDRA_WALLET_SPENT_BALANCE_USD,
+  HEDRA_WALLET_STARTING_BALANCE_USD,
   buildHedraToolDefinitions,
   validateHedraToolArguments,
 } from "./connectors/hedra.js";

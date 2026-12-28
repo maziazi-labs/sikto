@@ -14,7 +14,12 @@ import {
   type ReversibilityTier,
   type StepStatus,
 } from "@sikto/core";
-import { evaluateAction, hedraManifest } from "@sikto/registry";
+import {
+  evaluateAction,
+  HEDRA_WALLET_SPENT_BALANCE_USD,
+  HEDRA_WALLET_STARTING_BALANCE_USD,
+  hedraManifest,
+} from "@sikto/registry";
 
 import type {
   PlanStepRecord,
@@ -29,8 +34,7 @@ export const HEDRA_WALLET_CONNECTOR = "hedra";
 export const HEDRA_WALLET_RESOURCE_TYPE = "wallet";
 export const HEDRA_WALLET_RESOURCE_ID = "hedra_wallet";
 export const HEDRA_WALLET_FIELD = "wallet.balanceUsd";
-/** Covers the default Hedra campaign (5 fast videos + 1 voice-over = $10.30). */
-export const HEDRA_WALLET_STARTING_BALANCE_USD = 20;
+export { HEDRA_WALLET_SPENT_BALANCE_USD, HEDRA_WALLET_STARTING_BALANCE_USD };
 
 export function isSimulatedHedraWallet(
   connector: string,
@@ -382,6 +386,10 @@ function driftedProductionValue(
   stepArgs: Record<string, unknown> | undefined,
 ): unknown {
   if (typeof value === "number") {
+    // Money leaves the wallet; it never grows on its own.
+    if (field === HEDRA_WALLET_FIELD) {
+      return Math.min(value, HEDRA_WALLET_SPENT_BALANCE_USD);
+    }
     if (
       field.includes("amount_refunded") &&
       typeof stepArgs?.amount === "number"

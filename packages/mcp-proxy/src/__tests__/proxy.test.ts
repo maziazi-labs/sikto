@@ -373,7 +373,7 @@ describe("Hedra MCP proxy", () => {
         duration: 4000,
       },
     });
-    expect(step.blastRadius.estimatedCostUsd).toBe(2);
+    expect(step.blastRadius.estimatedCostUsd).toBe(0.6);
   });
 
   it("passes manifest READ tools through and blocks other unbound tools", async () => {

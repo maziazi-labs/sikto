@@ -16,24 +16,24 @@ export function ScenarioPicker({
 }: ScenarioPickerProps) {
   const cases = [
     {
-      id: "hedra",
-      title: "Hedra campaign",
-      note: "Start here",
-      text: "Stage a video, an image and a voice-over. See the estimated cost, edit the prompts, then approve.",
-      amount: "$3.32",
-      facts: "3 paid jobs",
-      label: "Open the Hedra campaign",
-      onOpen: onOpenHedra,
-    },
-    {
       id: "billing",
-      title: "Double-billing incident",
-      note: null,
-      text: "Stage a plan change, an issue update, a refund and an email. See what happens when production changes.",
+      title: "The $99 refund",
+      note: "Start here",
+      text: "An agent fixes a double charge in four steps, and one of them is a refund. Play the teammate who refunds it first, then approve.",
       amount: "$99",
       facts: "4 steps, 1 refund",
-      label: "Open the billing incident",
+      label: "Open the $99 refund",
       onOpen: onOpenBilling,
+    },
+    {
+      id: "hedra",
+      title: "The Hedra ad campaign",
+      note: null,
+      text: "An agent plans a video, an image and a voice-over on Hedra. See the price and edit the prompts before any paid job starts.",
+      amount: "$1.67",
+      facts: "3 paid jobs, simulated",
+      label: "Open the Hedra campaign",
+      onOpen: onOpenHedra,
     },
   ] as const;
 
@@ -77,7 +77,7 @@ export function ScenarioPicker({
               disabled={busy}
               onClick={item.onOpen}
             >
-              {opening === item.id ? "Opening…" : item.label}
+              {opening === item.id ? "The agent is planning…" : item.label}
             </Button>
           </div>
         </section>

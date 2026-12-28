@@ -13,7 +13,7 @@ import type { ChangeSetKind, ChangeSetStatus } from "../types";
 /** Steps of the 60-second guide, in the order a visitor follows them. */
 export const GUIDE_STEPS = [
   "The agent opened a pull request",
-  "Edit the plan",
+  "Check the steps",
   "Change production",
   "Approve and watch",
 ] as const;
@@ -126,9 +126,11 @@ function CheckIcon() {
 }
 
 function controlHint(index: number, scenario: GuideScenario): string | null {
-  if (index === 1) return "Use the Edit button on the step you want to change.";
+  if (index === 1) {
+    return "Read them. You can leave a step out, or edit an email or a prompt.";
+  }
   if (index === 2) {
-    return `Open production and change ${PRODUCTION_TARGET[scenario]}.`;
+    return `Play the teammate, or open production and change ${PRODUCTION_TARGET[scenario]}.`;
   }
   if (index === 3) return "Use the Approve button at the bottom of the page.";
   return null;

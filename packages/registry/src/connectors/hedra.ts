@@ -11,7 +11,7 @@
  *     /v3/models/{model}/estimate`) that prices a job without creating one.
  *   - Costs come from an injected `HedraPriceSource`. In simulation the fixture
  *     table below is used and every quote is labelled `simulated`; the fixture
- *     numbers are Sikto placeholders, NOT Hedra's real prices. A live source
+ *     numbers copy Hedra's public list prices, NOT a Hedra quote. A live source
  *     backed by Hedra's Estimate API is wired in a later issue.
  *   - Hedra MCP tool names live in `HEDRA_MCP_TOOL_BINDINGS`; the generate
  *     names are marked `// unverified` because Hedra's public docs only confirm
@@ -101,29 +101,39 @@ export interface HedraFixturePriceModel {
   readonly prices: Readonly<Record<string, number>>;
 }
 
+/** Simulated wallet: covers the default campaign (5 fast videos + 1 voice-over = $3.02). */
+export const HEDRA_WALLET_STARTING_BALANCE_USD = 20;
+/** What a teammate leaves in the simulated wallet: less than the demo campaign costs. */
+export const HEDRA_WALLET_SPENT_BALANCE_USD = 1.5;
+
 /**
- * FIXTURE prices for simulation only, in USD. These are Sikto placeholders and
- * are never presented as Hedra's real prices: every quote derived from this
- * table carries the `simulated` label. Model ids and quality tiers mirror the
- * public Hedra v3 examples (`veo-3`, `gpt-image-2`, `elevenlabs-v3`).
+ * FIXTURE prices for simulation only, in USD. The rates copy the list prices of
+ * the public catalog (`GET https://api.hedra.com/v3/models`) on 28 December
+ * 2026: video at 720p with audio, a square 1K image, and speech at $0.10 per
+ * 1,000 characters, read at about 15 characters a second. They are not a quote
+ * and nothing is charged, so every price derived from this table carries the
+ * `simulated` label. `hedra:estimate` returns the real quote.
  */
 export const HEDRA_FIXTURE_PRICE_TABLE: Readonly<
   Record<HedraMediaKind, Readonly<Record<string, HedraFixturePriceModel>>>
 > = {
   video: {
-    "veo-3": { unit: "second", prices: { fast: 0.5, standard: 0.75 } },
-    "seedance-20": { unit: "second", prices: { fast: 0.4, standard: 0.6 } },
+    "veo-3": { unit: "second", prices: { fast: 0.15, standard: 0.4 } },
+    "seedance-20": {
+      unit: "second",
+      prices: { fast: 0.1714, standard: 0.2143 },
+    },
   },
   image: {
     "gpt-image-2": {
       unit: "job",
-      prices: { low: 0.01, medium: 0.02, high: 0.04 },
+      prices: { low: 0.006, medium: 0.0528, high: 0.2108 },
     },
   },
   audio: {
     "elevenlabs-v3": {
       unit: "second",
-      prices: { standard: 0.02, high: 0.03 },
+      prices: { standard: 0.0015, high: 0.0015 },
     },
   },
 };

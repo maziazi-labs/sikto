@@ -47,7 +47,7 @@ This maps the design to the code on `main` (ac74872), so a mockup value can be r
 - **The agent wants:** `after`. (Live)
 - **Conflict:** `conflictJson.entries`: `snapshotValue`, `productionValue`, `plannedValue`. The money field gets the slabs, other fields one line each. (Live, F6)
 
-- **Hedra wallet:** `wallet.balanceUsd`, record `hedra / wallet / hedra_wallet` in `sandboxProduction`, $20.00 at the start. `runHedraAgent` without a key saves the read snapshot. (Live)
+- **Hedra wallet:** `wallet.balanceUsd`, record `hedra / wallet / hedra_wallet` in `sandboxProduction`, $20.00 at the start, $1.50 after the teammate spends it. The demo campaign costs $1.67. `runHedraAgent` without a key saves the read snapshot. (Live)
 
 ## What each button calls
 
