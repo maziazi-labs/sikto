@@ -17,6 +17,7 @@ import {
   evaluateAction,
   HEDRA_DEFAULT_MODELS,
   HEDRA_DEFAULT_QUALITY_BY_MEDIA,
+  HEDRA_WALLET_STARTING_BALANCE_USD,
   hedraManifest,
   validateHedraToolArguments,
   type HedraAction,
@@ -50,15 +51,14 @@ export const HEDRA_AGENT_ID = "agent_hedra";
 /**
  * Simulated Hedra API wallet read by a keyless campaign. A run with the
  * visitor's own key uses the live estimate instead and never saves this
- * snapshot, so the simulated wallet is never compared with it. Mirrors the
- * wallet constants in `convex/lib/commitDagOps.ts`.
+ * snapshot, so the simulated wallet is never compared with it.
  */
 export const HEDRA_SIMULATED_WALLET = {
   connector: "hedra",
   resourceType: "wallet",
   resourceId: "hedra_wallet",
   watchedFields: ["wallet.balanceUsd"],
-  balanceUsd: 20,
+  balanceUsd: HEDRA_WALLET_STARTING_BALANCE_USD,
 } as const;
 
 /** All generate actions (and the manifest's estimate action) are resolvable. */

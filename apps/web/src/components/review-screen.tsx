@@ -177,18 +177,19 @@ function ReviewScreenContent({
     teammate.state !== "none" ||
     data.bundle?.changeSet.status === "CONFLICT" ||
     leftOutSteps;
-  const guideProps: GuideStripProps | null = data.bundle && guided
-    ? {
-        changeSetId: data.bundle.changeSet.changeSetId,
-        transport,
-        scenario: demoCase,
-        kind: data.bundle.changeSet.kind,
-        status: data.bundle.changeSet.status,
-        revision: data.bundle.changeSet.revision,
-        productionChanged: teammate.state === "changed",
-        productionUrl: convexUrl ? productionUrl : null,
-      }
-    : null;
+  const guideProps: GuideStripProps | null =
+    data.bundle && guided
+      ? {
+          changeSetId: data.bundle.changeSet.changeSetId,
+          transport,
+          scenario: demoCase,
+          kind: data.bundle.changeSet.kind,
+          status: data.bundle.changeSet.status,
+          revision: data.bundle.changeSet.revision,
+          productionChanged: teammate.state === "changed",
+          productionUrl: convexUrl ? productionUrl : null,
+        }
+      : null;
 
   return (
     <div className="space-y-6 pb-28">
@@ -214,6 +215,7 @@ function ReviewScreenContent({
             hedra={hedra}
             simulatedHedraEstimate={simulatedHedraEstimate}
             demoControls={demoControls}
+            alreadyRefunded={demoCase === "double-billing" && teammate.changed}
             teammate={
               teammate.state === "none" ? null : (
                 <>

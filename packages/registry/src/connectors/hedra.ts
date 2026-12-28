@@ -101,6 +101,11 @@ export interface HedraFixturePriceModel {
   readonly prices: Readonly<Record<string, number>>;
 }
 
+/** Simulated wallet: covers the default campaign (5 fast videos + 1 voice-over = $3.02). */
+export const HEDRA_WALLET_STARTING_BALANCE_USD = 20;
+/** What a teammate leaves in the simulated wallet: less than the demo campaign costs. */
+export const HEDRA_WALLET_SPENT_BALANCE_USD = 1.5;
+
 /**
  * FIXTURE prices for simulation only, in USD. The rates copy the list prices of
  * the public catalog (`GET https://api.hedra.com/v3/models`) on 28 December

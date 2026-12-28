@@ -4,6 +4,10 @@
  * `sandboxProduction` records, the same one the Production page saves.
  */
 
+import {
+  HEDRA_WALLET_SPENT_BALANCE_USD,
+  HEDRA_WALLET_STARTING_BALANCE_USD,
+} from "@sikto/registry";
 import type { ChangeSetBundle } from "@sikto/ui";
 
 export type DemoCase = "hedra" | "double-billing";
@@ -24,10 +28,6 @@ export interface ProductionUpdate {
 
 const WALLET_FIELD = "wallet.balanceUsd";
 const REFUNDED_FIELD = "charge.amount_refunded";
-
-/** Mirrors the wallet constants in `convex/lib/commitDagOps.ts`. */
-export const WALLET_START_USD = 20;
-export const WALLET_SPENT_USD = 1.5;
 
 const CHARGE = {
   connector: "stripe",
@@ -50,7 +50,7 @@ export function teammateUpdates(
       {
         ...WALLET,
         field: WALLET_FIELD,
-        value: changed ? WALLET_SPENT_USD : WALLET_START_USD,
+        value: changed ? HEDRA_WALLET_SPENT_BALANCE_USD : HEDRA_WALLET_STARTING_BALANCE_USD,
       },
     ];
   }
@@ -122,9 +122,9 @@ export function teammateState(
     const wallet = (records ?? []).find(
       (record) => record.connector === "hedra",
     );
-    const live = wallet?.fields[WALLET_FIELD] ?? WALLET_START_USD;
+    const live = wallet?.fields[WALLET_FIELD] ?? HEDRA_WALLET_STARTING_BALANCE_USD;
     if (live !== seen) return "changed";
-    return seen > WALLET_SPENT_USD ? "ready" : "none";
+    return seen > HEDRA_WALLET_SPENT_BALANCE_USD ? "ready" : "none";
   }
   const refunds = bundle.steps.some(
     (step) => step.action === "refunds.create" && !step.omitted,

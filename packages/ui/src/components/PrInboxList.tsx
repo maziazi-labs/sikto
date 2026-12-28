@@ -139,27 +139,27 @@ export function PrInboxList(props: PrInboxListProps) {
           </span>
         </h2>
         {plain ? null : (
-        <div className="flex flex-wrap items-center gap-1">
-          {FILTERS.map((entry) => {
-            const isActive = entry.id === activeFilter;
-            return (
-              <button
-                key={entry.id}
-                type="button"
-                aria-pressed={isActive}
-                onClick={() => setActiveFilter(entry.id)}
-                className={cx(
-                  "rounded-md px-2 py-1 text-[11px] font-medium transition-colors",
-                  isActive
-                    ? "bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900"
-                    : "text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-100",
-                )}
-              >
-                {entry.label}
-              </button>
-            );
-          })}
-        </div>
+          <div className="flex flex-wrap items-center gap-1">
+            {FILTERS.map((entry) => {
+              const isActive = entry.id === activeFilter;
+              return (
+                <button
+                  key={entry.id}
+                  type="button"
+                  aria-pressed={isActive}
+                  onClick={() => setActiveFilter(entry.id)}
+                  className={cx(
+                    "rounded-md px-2 py-1 text-[11px] font-medium transition-colors",
+                    isActive
+                      ? "bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900"
+                      : "text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-100",
+                  )}
+                >
+                  {entry.label}
+                </button>
+              );
+            })}
+          </div>
         )}
       </header>
 
@@ -232,39 +232,39 @@ export function PrInboxList(props: PrInboxListProps) {
                     </>
                   ) : (
                     <>
-                  <div className="flex items-start justify-between gap-3">
-                    <span className="flex min-w-0 items-center gap-2">
-                      <StatusBadge status={item.status} />
-                      <KindBadge kind={item.kind} />
-                      <span className="truncate text-sm font-medium text-zinc-900 dark:text-zinc-100">
-                        {item.title}
-                      </span>
-                    </span>
-                    <span className="flex shrink-0 items-center gap-2">
-                      <RevisionChip revision={item.revision} />
-                      <PlanHashChip planHash={item.planHash} />
-                    </span>
-                  </div>
-                  <div className="flex flex-wrap items-center gap-2 text-[11px] text-zinc-500 dark:text-zinc-400">
-                    <TierBadge tier={item.highestTier} short />
-                    <span className="font-mono">{item.agentId}</span>
-                    <span aria-hidden="true">·</span>
-                    <span>{item.targetEnvironment}</span>
-                    {typeof item.stepCount === "number" ? (
-                      <>
-                        <span aria-hidden="true">·</span>
-                        <span>
-                          {item.stepCount} step{item.stepCount === 1 ? "" : "s"}
+                      <div className="flex items-start justify-between gap-3">
+                        <span className="flex min-w-0 items-center gap-2">
+                          <StatusBadge status={item.status} />
+                          <KindBadge kind={item.kind} />
+                          <span className="truncate text-sm font-medium text-zinc-900 dark:text-zinc-100">
+                            {item.title}
+                          </span>
                         </span>
-                      </>
-                    ) : null}
-                    {typeof item.estimatedCostUsd === "number" ? (
-                      <>
+                        <span className="flex shrink-0 items-center gap-2">
+                          <RevisionChip revision={item.revision} />
+                          <PlanHashChip planHash={item.planHash} />
+                        </span>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-2 text-[11px] text-zinc-500 dark:text-zinc-400">
+                        <TierBadge tier={item.highestTier} short />
+                        <span className="font-mono">{item.agentId}</span>
                         <span aria-hidden="true">·</span>
-                        <span className="font-mono">{formatUsd(item.estimatedCostUsd)}</span>
-                      </>
-                    ) : null}
-                  </div>
+                        <span>{item.targetEnvironment}</span>
+                        {typeof item.stepCount === "number" ? (
+                          <>
+                            <span aria-hidden="true">·</span>
+                            <span>
+                              {item.stepCount} step{item.stepCount === 1 ? "" : "s"}
+                            </span>
+                          </>
+                        ) : null}
+                        {typeof item.estimatedCostUsd === "number" ? (
+                          <>
+                            <span aria-hidden="true">·</span>
+                            <span className="font-mono">{formatUsd(item.estimatedCostUsd)}</span>
+                          </>
+                        ) : null}
+                      </div>
                     </>
                   )}
                 </button>

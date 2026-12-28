@@ -14,7 +14,12 @@ import {
   type ReversibilityTier,
   type StepStatus,
 } from "@sikto/core";
-import { evaluateAction, hedraManifest } from "@sikto/registry";
+import {
+  evaluateAction,
+  HEDRA_WALLET_SPENT_BALANCE_USD,
+  HEDRA_WALLET_STARTING_BALANCE_USD,
+  hedraManifest,
+} from "@sikto/registry";
 
 import type {
   PlanStepRecord,
@@ -29,10 +34,7 @@ export const HEDRA_WALLET_CONNECTOR = "hedra";
 export const HEDRA_WALLET_RESOURCE_TYPE = "wallet";
 export const HEDRA_WALLET_RESOURCE_ID = "hedra_wallet";
 export const HEDRA_WALLET_FIELD = "wallet.balanceUsd";
-/** Covers the default Hedra campaign (5 fast videos + 1 voice-over = $3.02). */
-export const HEDRA_WALLET_STARTING_BALANCE_USD = 20;
-/** What a teammate leaves in the wallet: less than any demo campaign costs. */
-export const HEDRA_WALLET_SPENT_BALANCE_USD = 1.5;
+export { HEDRA_WALLET_SPENT_BALANCE_USD, HEDRA_WALLET_STARTING_BALANCE_USD };
 
 export function isSimulatedHedraWallet(
   connector: string,

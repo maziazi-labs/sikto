@@ -126,7 +126,9 @@ function CheckIcon() {
 }
 
 function controlHint(index: number, scenario: GuideScenario): string | null {
-  if (index === 1) return "Read them. You can leave a step out, or edit an email or a prompt.";
+  if (index === 1) {
+    return "Read them. You can leave a step out, or edit an email or a prompt.";
+  }
   if (index === 2) {
     return `Play the teammate, or open production and change ${PRODUCTION_TARGET[scenario]}.`;
   }

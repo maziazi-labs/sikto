@@ -37,7 +37,7 @@ export const BILLING_PROMPT =
 /** The prompt, with what production says about the charge right now. */
 export function billingPrompt(chargeRefunded = false): string {
   return chargeRefunded
-    ? `${BILLING_PROMPT} Production now: charge ch_456 ${ALREADY_REFUNDED} in full, so skip steps 3 and 4. Do not refund it again and do not email the customer.`
+    ? `${BILLING_PROMPT} Production now: charge ch_456 ${ALREADY_REFUNDED}, so skip steps 3 and 4. Do not refund it again and do not email the customer.`
     : BILLING_PROMPT;
 }
 

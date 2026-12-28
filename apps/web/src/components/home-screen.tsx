@@ -22,6 +22,7 @@ import {
   type ReconcileDecision,
   type SiktoTransport,
 } from "@sikto/ui";
+
 import { HEDRA_FIXTURE_PRICE_SOURCE } from "@sikto/registry";
 
 import { displayName, useSiktoAuth } from "../lib/auth-client";
@@ -30,6 +31,7 @@ import {
   type HedraEstimateSummary,
   type UseHedraKeyResult,
 } from "../lib/hedra-key";
+import { mergedSummary } from "../lib/merged-summary";
 import { canForceApply } from "../lib/rbac";
 import { buildSentryIssueUrl } from "../lib/sentry-links";
 
@@ -99,6 +101,8 @@ export interface HomeScreenProps {
   demoControls?: ReactNode;
   /** The teammate who changes production while this pull request waits. */
   teammate?: ReactNode;
+  /** Production has a refund that this pull request did not make. */
+  alreadyRefunded?: boolean;
 }
 
 const AGENT_NAMES: Record<string, string> = {
@@ -106,19 +110,8 @@ const AGENT_NAMES: Record<string, string> = {
   agent_hedra: "the Hedra campaign agent",
 };
 
-/** What a merged pull request did, in one line. */
-function mergedSummary(steps: readonly DagStep[]): string {
-  const ran = steps.filter((step) => step.status === "SUCCEEDED").length;
-  const leftOut = steps.length - ran;
-  const refundSkipped = steps.some(
-    (step) =>
-      step.action === "refunds.create" && step.status !== "SUCCEEDED",
-  );
-  return [
-    `${ran} ${ran === 1 ? "step" : "steps"} ran${leftOut > 0 ? `, ${leftOut} left out` : ""}.`,
-    ...(refundSkipped ? ["The customer was not refunded twice."] : []),
-  ].join(" ");
-}
+const APPROVED_MESSAGE =
+  "Approved. Sikto checked production before it ran anything.";
 
 function errorMessage(cause: unknown): string {
   return cause instanceof Error ? cause.message : String(cause);
@@ -151,6 +144,7 @@ export function HomeScreen({
   simulatedHedraEstimate,
   demoControls,
   teammate,
+  alreadyRefunded = false,
 }: HomeScreenProps) {
   const { bundle } = data;
   const { role, user } = useSiktoAuth();
@@ -267,7 +261,7 @@ export function HomeScreen({
                     data-testid="merged-summary"
                     className="mt-3 text-review font-medium text-ink-primary"
                   >
-                    {mergedSummary(bundle.steps)}
+                    {mergedSummary(bundle.steps, alreadyRefunded)}
                   </p>
                 ) : null}
 
@@ -322,7 +316,7 @@ export function HomeScreen({
                         : {}),
                     }))}
                   onReconcile={actions.onReconcile}
-                  onResume={() => run(actions.onMerge, "Approved. Sikto checked production before it ran anything.")}
+                  onResume={() => run(actions.onMerge, APPROVED_MESSAGE)}
                   onRevert={actions.onRevert}
                 />
               ) : null}
@@ -450,7 +444,7 @@ export function HomeScreen({
               {needsHold ? (
                 <HoldButton
                   disabled={busy || !canMerge}
-                  onConfirm={() => void run(actions.onMerge, "Approved. Sikto checked production before it ran anything.")}
+                  onConfirm={() => void run(actions.onMerge, APPROVED_MESSAGE)}
                 >
                   {label}
                 </HoldButton>
@@ -458,7 +452,7 @@ export function HomeScreen({
                 <Button
                   variant="primary"
                   disabled={busy || !canMerge}
-                  onClick={() => void run(actions.onMerge, "Approved. Sikto checked production before it ran anything.")}
+                  onClick={() => void run(actions.onMerge, APPROVED_MESSAGE)}
                 >
                   {label}
                 </Button>

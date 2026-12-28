@@ -3,7 +3,6 @@ import { Fragment, useEffect, useMemo, useState } from "react";
 import { cx } from "../lib/cx";
 import { formatTimestamp, formatUsd } from "../lib/format";
 import {
-  isSimulatedOutput,
   NO_OLD_VALUE,
   blockedDependencies,
   blockedStepKeys,
@@ -14,6 +13,7 @@ import {
   editableFieldsForStep,
   estimateStepCost,
   isHedraStep,
+  isSimulatedOutput,
   planCostName,
   presentStepValues,
   stepNumber,
@@ -503,14 +503,14 @@ export function StepRail(props: StepRailProps) {
                 {isSimulatedOutput(step.outputUrl) ? (
                   "Simulated run: Hedra made no file and charged nothing."
                 ) : (
-                <a
-                  href={step.outputUrl}
-                  target="_blank"
-                  rel="noreferrer noopener"
-                  className="text-role-agent underline underline-offset-2"
-                >
-                  View the generated output
-                </a>
+                  <a
+                    href={step.outputUrl}
+                    target="_blank"
+                    rel="noreferrer noopener"
+                    className="text-role-agent underline underline-offset-2"
+                  >
+                    View the generated output
+                  </a>
                 )}
               </p>
             ) : null}
