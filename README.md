@@ -2,63 +2,136 @@
 
 **Your AI agent is about to refund $99. Someone already did.**
 
-Sikto puts everything an AI agent wants to do into one pull request. It checks
-production again when you approve, and stops if something changed.
+![A real run on the live app. An agent opens a pull request with four steps, one of them a $99 refund. The visitor refunds the same $99 as a teammate, then holds the approve button. Sikto stops and shows three slabs: $0 when the agent looked, $99 in production now, $99 the agent wants. The refund is left out, and the other two steps run.](docs/assets/demo.gif)
 
-**Try it:** <https://sikto-web.maziazi.workers.dev>. No sign-up and no API key.
-Open the $99 refund, refund it first as the teammate, then approve.
+An AI agent reads your data, makes a plan, and acts on it. If a teammate changes something in between, the agent does not know. Sikto puts everything the agent wants to do into one pull request. When you approve, it checks production again, and it stops if something changed.
 
-Sikto is the review layer between an AI agent and production SaaS. The agent keeps
-calling tools at full speed; every write lands in a copy-on-write staging overlay as
-one **Business PR**. You get a before/after semantic diff, inline payload edits, a
-three-way business merge conflict when production drifted, and an atomic commit
-that only fires after a canonical `planHash` and an Ed25519 approval match.
+**[Try it live](https://sikto-web.maziazi.workers.dev)** · [Build log](hackathon.md) · [Add a connector](CONTRIBUTING.md) · [Deploy it](docs/public/deploy.md)
 
-![Sikto demo: the Hedra agent opens one Business PR, a plan edit raises the cost, a wallet balance change in production blocks the merge, the video step is left out, and the image and voice-over jobs run after approval](docs/assets/demo.gif)
+No sign-up and no API key. Built for [Build Break](https://buildbreak.sh) on [Convex](https://convex.dev), [Mastra](https://mastra.ai), [Hedra](https://www.hedra.com) and [Sentry](https://sentry.io).
 
-> **10-second pitch:** agents stage freely, you review once, drift blocks the merge,
-> and nothing irreversible executes without a signed approval.
+## The short version
 
-## Built with
+- **One review instead of a popup for every action.** The agent finishes its whole plan first. Nothing runs while you read it.
+- **You can change the plan.** Leave a step out, or edit an email or a prompt.
+- **Production is checked twice:** when you approve, and again right before the first step runs.
+- **What cannot be undone is marked.** Refunds, emails and paid jobs sit below a line, and you hold the button to approve them.
+- **A failed step is not repeated blindly.** The steps that depend on it stop, and a new pull request holds only what is left.
 
-| Service | What it does in Sikto |
+## Try it in one minute
+
+1. Open [the live app](https://sikto-web.maziazi.workers.dev) and choose **Open the $99 refund**.
+2. Read the four steps: change the plan, close the ticket, refund $99, email the customer.
+3. Press **Refund it as the teammate**. You just changed production behind the agent's back.
+4. Hold **Hold to approve**. Sikto stops and shows what changed.
+5. Press **Leave it out** and approve again, or press **Run the agent again**. The agent reads production and makes a new plan with no refund.
+
+<p>
+  <img src="docs/assets/review.png" width="49%" alt="The pull request. It lists the steps the agent wants to take, with a button to play the teammate.">
+  <img src="docs/assets/conflict.png" width="49%" alt="The conflict. Three slabs show $0 when the agent looked, $99 in production now, and $99 that the agent wants, with one choice under each.">
+</p>
+
+The second case is a Hedra ad campaign: a video, an image and a voice-over for $1.67. Spend the wallet as the teammate, and the agent plans a cheaper video.
+
+## How it works
+
+```mermaid
+flowchart LR
+  A["AI agent<br/>(Mastra)"] -->|"tool calls"| B["Staging<br/>nothing runs yet"]
+  B --> C["One pull request<br/>(Convex)"]
+  C -->|"you approve"| D{"Is production<br/>still the same?"}
+  D -->|"yes"| E["Run the steps<br/>in order"]
+  D -->|"no"| F["Stop and show<br/>what changed"]
+  F -->|"leave it out, or<br/>run the agent again"| C
+```
+
+1. **Stage.** `withSikto(agent)` catches each tool call. The agent gets a stand-in result, so it can go on and use the refund in the next step.
+2. **Remember.** Sikto saves the values the agent relied on, such as "refunded: $0".
+3. **Review.** You approve one exact plan. The approval is signed for the hash of that plan, so an edit after it needs a new approval.
+4. **Check and run.** Convex compares the saved values with production. If they match, the steps run in order. If not, nothing runs.
+
+## What each partner does
+
+| Partner | What it does in Sikto | Where to look |
+|---|---|---|
+| [Convex](https://convex.dev) | Holds each pull request and updates every open screen live. Runs the approval, both production checks and the steps, and cleans up old demo sessions every hour. | [commitDagState.ts](convex/commitDagState.ts), [commitDag.ts](convex/commitDag.ts), [sandboxProduction.ts](convex/sandboxProduction.ts), [crons.ts](convex/crons.ts) |
+| [Mastra](https://mastra.ai) | Runs the Billing Ops agent. `withSikto` wraps a Mastra agent, so its tool calls become the steps of a pull request. | [with-sikto.ts](packages/adapters/mastra/src/with-sikto.ts), [billing-agent.ts](packages/adapters/mastra/src/billing-agent.ts) |
+| [Hedra](https://www.hedra.com) | The paid jobs in the second case: video, image and voice. Each one waits for approval and shows its price first. | [hedra.ts](packages/registry/src/connectors/hedra.ts), [hedraClient.ts](convex/lib/hedraClient.ts), [hedra-agent.ts](apps/web/src/lib/hedra-agent.ts) |
+| [Sentry](https://sentry.io) | Gets the error when a step fails, and the recovery pull request links to Sentry. Reports are sent only when a Sentry key (DSN) is set. | [sentryCapture.ts](convex/lib/sentryCapture.ts), [sentry-links.ts](apps/web/src/lib/sentry-links.ts) |
+| [WorkOS](https://workos.com) | Optional sign-in for approvers. It is wired in, but switched off on the live app, where everyone is a visitor. | [auth.config.ts](convex/auth.config.ts), [auth-server.ts](apps/web/src/lib/auth-server.ts) |
+
+The site is TanStack Start on Cloudflare Workers.
+
+## What is real and what is simulated
+
+| Real | Simulated |
 |---|---|
-| [Convex](convex/) | Holds every pull request, watches it live, and runs the commit engine that checks production before the first step. |
-| [Mastra](packages/adapters/mastra/) | Runs the Billing Ops agent. `withSikto` turns its tool calls into steps of a pull request. |
-| [Sentry](convex/lib/sentryCapture.ts) | Gets the error of a failed step, and the step links to it. |
-| [Hedra](packages/registry/src/connectors/hedra.ts) | Paid video, image and voice jobs that wait for approval. Simulated without your own key. |
+| The staging, the saved values, both production checks, the signed approval, the order of the steps and the audit log. | The Stripe, Linear and email accounts. An approved step returns a made-up result, and no money moves. |
+| The Mastra agent run. | Its model, when no model key is set. It then plays a fixed plan, but still reads production first. |
+| The Hedra list prices, copied from its public catalog on 28 December 2026. | The Hedra jobs and wallet, unless you add your own key. |
 
-## Why
+## What it can't do yet
 
-- **No confirmation popup per tool call.** The agent chains all four steps, then asks
-  for one review.
-- **One review, not forty.** A semantic diff shows the business change (plan, seat
-  count, refund amount, recipient) in plain words.
-- **Drift is a conflict, not a lost write.** Read-set snapshots are re-checked before
-  execution; a changed field aborts with a 3-column conflict instead of overwriting.
-- **The point of no return is explicit.** Tier 1 `REVERSIBLE`, Tier 2 `NATIVE_DRAFT`,
-  and Tier 3 `IRREVERSIBLE_OUTBOX` are separated in the diff and the commit DAG.
-- **Honest recovery.** A failed step is never silently retried; dependents are
-  skipped, and a Recovery PR carries only the work that is safe to re-run.
+- **It does not write to a real Stripe, Linear or email account.** The connectors describe those actions, and the demo runs them against simulated accounts.
+- **A Hedra job with a real key has not been tested.** The code is there, but no paid job has been run.
+- **It only notices changes in the values it saved.** A change in a field that no connector watches does not stop the merge.
+- **The npm package is not published.** Run the command line tool from a clone.
+- **The live demo has limits.** Each visitor gets a small sandbox, and agent runs are limited per hour.
 
-## Demo
+## Run it yourself
 
-From a fresh clone — fully offline, zero API keys:
+You need Node.js 22 or newer and pnpm 9.15 (`corepack enable`).
+
+**Offline, with no keys.** This opens the refund case at <http://localhost:4321>:
 
 ```bash
+git clone https://github.com/maziazi-labs/sikto.git
+cd sikto
 pnpm install
 pnpm --filter sikto build
 node packages/cli/dist/cli.js demo
 ```
 
-Seeds the **Double-Billing Incident** — four chained steps across Stripe, Linear, and
-Resend — then serves the Business PR inbox at <http://localhost:4321>. Use
-`--no-open` in CI, `--port` to change the port, and `--store FILE` to persist state.
+**The full app.** This needs a free Convex project:
 
-The `sikto` npm package is not published yet; once `v0.1.0` is on npm the one-liner is
-`npx sikto demo`.
+```bash
+cp .env.example .env.local   # fill in only what you need
+pnpm dev
+```
 
-## Repository layout
+**In front of your own MCP server.** Sikto stages its write tools for review:
+
+```bash
+node packages/cli/dist/cli.js proxy -- npx -y @modelcontextprotocol/server-filesystem /tmp
+```
+
+It also works with the Hedra MCP server: see [docs/public/mcp-hedra.md](docs/public/mcp-hedra.md).
+
+**Checks.** CI runs the same four on every pull request:
+
+```bash
+pnpm lint
+pnpm typecheck
+pnpm test
+pnpm build
+```
+
+<details>
+<summary>Environment variables</summary>
+
+| Variable | Used by |
+|---|---|
+| `CONVEX_DEPLOYMENT`, `VITE_CONVEX_URL` | Convex deployment + client |
+| `SIKTO_SIGNING_KEY` | Ed25519 approval signing (64-char hex seed) |
+| `WORKOS_CLIENT_ID`, `WORKOS_API_KEY`, `WORKOS_COOKIE_PASSWORD`, `WORKOS_REDIRECT_URI` | WorkOS AuthKit |
+| `SENTRY_DSN`, `SENTRY_AUTH_TOKEN`, `VITE_SENTRY_ORG_SLUG` | Sentry tracing, error capture, and sourcemap upload in `apps/web` (all optional; unset `SENTRY_DSN` means no error capture, and an unset `VITE_SENTRY_ORG_SLUG` falls back to the slug `sikto` in Sentry links) |
+| `SENTRY_DSN`, `SENTRY_ENVIRONMENT` (Convex deployment) | `@sentry/node` capture of failed commit steps in the Convex executor. Set them on the Convex deployment (`npx convex env set SENTRY_DSN ...`), not only in `.env`. Without a DSN the step still gets an event id but nothing is sent |
+| `OPENAI_API_KEY`, `OPENAI_MODEL` | Live model for the Billing Ops agent in `apps/web`. Without a key it runs a deterministic mock model; `sikto demo` never needs one |
+
+</details>
+
+<details>
+<summary>Where things are</summary>
 
 | Path | What it is |
 |---|---|
@@ -71,72 +144,8 @@ The `sikto` npm package is not published yet; once `v0.1.0` is on npm the one-li
 | `convex/` | Real-time state and commit engine: change sets, steps, CAS snapshots, approvals, and per-change-set audit ledger. |
 | `apps/web` | TanStack Start app with WorkOS AuthKit sign-in, callback/sign-out routes, and the sandbox/workspace shell. |
 
-## Quickstart (development)
-
-```bash
-pnpm install
-cp .env.example .env.local   # fill in only what you need
-pnpm dev                     # starts convex dev (needs a Convex project)
-```
-
-Requirements: Node.js >= 22 and pnpm 9.15 (`corepack enable`).
-
-### Environment variables
-
-| Variable | Used by |
-|---|---|
-| `CONVEX_DEPLOYMENT`, `VITE_CONVEX_URL` | Convex deployment + client |
-| `SIKTO_SIGNING_KEY` | Ed25519 approval signing (64-char hex seed) |
-| `WORKOS_CLIENT_ID`, `WORKOS_API_KEY`, `WORKOS_COOKIE_PASSWORD`, `WORKOS_REDIRECT_URI` | WorkOS AuthKit |
-| `SENTRY_DSN`, `SENTRY_AUTH_TOKEN`, `VITE_SENTRY_ORG_SLUG` | Sentry tracing, error capture, and sourcemap upload in `apps/web` (all optional; unset `SENTRY_DSN` means no error capture, and an unset `VITE_SENTRY_ORG_SLUG` falls back to the slug `sikto` in Sentry links) |
-| `SENTRY_DSN`, `SENTRY_ENVIRONMENT` (Convex deployment) | `@sentry/node` capture of failed commit steps in the Convex executor. Set them on the Convex deployment (`npx convex env set SENTRY_DSN ...`), not only in `.env`. Without a DSN the step still gets an event id but nothing is sent |
-| `OPENAI_API_KEY`, `OPENAI_MODEL` | Live model for the Billing Ops agent in `apps/web`. Without a key it runs a deterministic mock model; `sikto demo` never needs one |
-
-The app runs without any of them: sandbox mode and the local `sikto demo` server never
-require a key.
-
-## MCP proxy
-
-```bash
-node packages/cli/dist/cli.js proxy -- npx -y @modelcontextprotocol/server-filesystem /tmp
-```
-
-(After the npm publish: `npx sikto proxy -- ...`.) Upstream tools are bound through
-the connector manifests, staged instead of executed, and surfaced as one review
-request. Writes that are not reversible stay behind the commit barrier.
-
-## Hedra
-
-Sikto stages paid Hedra generation jobs for review before they run. The web app
-takes the visitor's own Hedra key (kept in that browser session only), and the
-Hedra manifest stages `generate_video`, `generate_image` and `generate_audio` as
-`IRREVERSIBLE_OUTBOX` steps while `estimate` reads pass through.
-
-To put Sikto in front of the remote Hedra MCP server:
-
-```bash
-pnpm install
-pnpm --filter sikto build
-node packages/cli/dist/cli.js proxy -- npx -y mcp-remote https://mcp.hedra.com
-```
-
-(After the npm publish: `npx sikto proxy -- ...`.) The proxy stages the Hedra
-generate tools and blocks unbound write tools once a Hedra upstream is detected.
-See [docs/public/mcp-hedra.md](docs/public/mcp-hedra.md) for the details.
-
-## Verify
-
-```bash
-pnpm install --frozen-lockfile
-pnpm lint
-pnpm typecheck
-pnpm test
-pnpm build
-```
-
-CI runs the same four commands on every pull request. See [CONTRIBUTING.md](CONTRIBUTING.md)
-for the review flow and the 15-minute connector guide.
+</details>
 
 ## License
 
-Apache-2.0
+[Apache License 2.0](LICENSE)
