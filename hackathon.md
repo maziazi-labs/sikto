@@ -108,4 +108,7 @@ Released 0.5.0 (`43369d7`, #90) after the Week 2 code landed. The deploy guide n
 The demo now leads with the $99 refund: the visitor plays the teammate who refunds the charge first, the merge stops at approval, and the merged pull request says the customer was not refunded twice (#116, `5690947`). The Hedra campaign always opens for visitors without a key (#114, `785e6d0`), and its costs follow the Hedra list prices. (`apps/web/src/components/start-screen.tsx`, `apps/web/src/lib/merged-summary.ts`, `packages/registry/src/connectors/hedra.ts`)
 
 ### 2026-12-28 - 6d1826e
-Rewrote the README around the refund story and added the Apache 2.0 license file (#117, `6d1826e`). Turned on WorkOS sign-in in production, set `WORKOS_CLIENT_ID` on Convex to the default WorkOS application because that is the token issuer, and checked sign-in, an approval named in Audit, and sign-out by hand on the live app. A step made to fail on the live app was delivered to Sentry from Convex. (`convex/auth.config.ts`, `convex/lib/sentryCapture.ts`, `docs/public/deploy.md`)
+Rewrote the README around the refund story, with a new recording of the live app, and added the Apache 2.0 license file (#117, `6d1826e`). (`README.md`, `LICENSE`)
+
+### 2026-12-28 - working tree
+Turned on WorkOS sign-in in production with deployment settings only, no code change. `WORKOS_CLIENT_ID` on Convex is the default WorkOS application, because that is the token issuer. Sign-in, an approval named in Audit, and sign-out were checked by hand on the live app, and a step made to fail there was delivered to Sentry from Convex. (`docs/public/deploy.md`)
