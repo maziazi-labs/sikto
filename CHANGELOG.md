@@ -1,5 +1,30 @@
 # Changelog
 
+## [0.5.0](https://github.com/maziazi-labs/sikto/compare/sikto-v0.4.0...sikto-v0.5.0) (2026-12-28)
+
+
+### Features
+
+* **auth:** sign approvals with the WorkOS user ([#107](https://github.com/maziazi-labs/sikto/issues/107)) ([c5c25a2](https://github.com/maziazi-labs/sikto/commit/c5c25a2141c415126900e9aea5d219329fddee40))
+* **convex:** add simulated Hedra wallet conflict and safe recovery ([#89](https://github.com/maziazi-labs/sikto/issues/89)) ([ac74872](https://github.com/maziazi-labs/sikto/commit/ac748720b40c523f69cb23cc3e8c965012bd8928))
+* **ui:** add design tokens, self-hosted fonts, focus ring and base controls ([#91](https://github.com/maziazi-labs/sikto/issues/91)) ([baf1d79](https://github.com/maziazi-labs/sikto/commit/baf1d797b8f24d67c0e1e31d26feea6a6ad81802))
+* **ui:** add motion that shows what changed ([#102](https://github.com/maziazi-labs/sikto/issues/102)) ([3f49264](https://github.com/maziazi-labs/sikto/commit/3f492646fff1cfdd312c179f378caf99b63eb698))
+* **ui:** make the conflict dialog explain itself ([#95](https://github.com/maziazi-labs/sikto/issues/95)) ([19c6cba](https://github.com/maziazi-labs/sikto/commit/19c6cbae99850b267ce454710d0fda22efe76453))
+* **ui:** show each step once with diff, edit, barrier and live status ([#100](https://github.com/maziazi-labs/sikto/issues/100)) ([5711078](https://github.com/maziazi-labs/sikto/commit/57110780f43086500ed34287b391da6b8fa00647))
+* **web:** add the 60-second guide strip to review ([#109](https://github.com/maziazi-labs/sikto/issues/109)) ([aaad988](https://github.com/maziazi-labs/sikto/commit/aaad988e7ba164d9203a7031712b60778d126e11))
+* **web:** bring Production, Audit and Docs onto the design system ([#96](https://github.com/maziazi-labs/sikto/issues/96)) ([10cbd1a](https://github.com/maziazi-labs/sikto/commit/10cbd1a723bc0d8f46361b12c68fa56a6583dbc5))
+* **web:** match the built screens to the design ([#99](https://github.com/maziazi-labs/sikto/issues/99)) ([46a955c](https://github.com/maziazi-labs/sikto/commit/46a955c15eab066055a97359b4206a8cb9015c1a))
+* **web:** open the double-billing case with the Mastra agent ([#108](https://github.com/maziazi-labs/sikto/issues/108)) ([774af87](https://github.com/maziazi-labs/sikto/commit/774af873528b6de9a5df3fdeb15f5b05dc9f2a87))
+* **web:** split home page into Start and Review ([#97](https://github.com/maziazi-labs/sikto/issues/97)) ([3522f0d](https://github.com/maziazi-labs/sikto/commit/3522f0d13c714e8a046e01401d956c88f843cedd))
+
+
+### Bug Fixes
+
+* **convex:** refuse to approve a recovery before its failed step is settled ([#88](https://github.com/maziazi-labs/sikto/issues/88)) ([a596269](https://github.com/maziazi-labs/sikto/commit/a5962696c1dc3dbeaf5013219384d8b0aeb6f94e))
+* **release:** pass the Sentry org slug to the web build ([#101](https://github.com/maziazi-labs/sikto/issues/101)) ([217a60b](https://github.com/maziazi-labs/sikto/commit/217a60b16b408bf56d5e9ad515d1ff69e84edcf5))
+* **web:** fix phone overflow, false empty inbox and missing favicon ([#87](https://github.com/maziazi-labs/sikto/issues/87)) ([706ec0d](https://github.com/maziazi-labs/sikto/commit/706ec0dda2583cf1f427494daac8b4cb1f61258e))
+* **web:** move the review header, badges and barrier onto design tokens ([#104](https://github.com/maziazi-labs/sikto/issues/104)) ([9f10205](https://github.com/maziazi-labs/sikto/commit/9f1020567aa21fff94226f92fc980d5221fdb57c))
+
 ## [0.4.0](https://github.com/maziazi-labs/sikto/compare/sikto-v0.3.0...sikto-v0.4.0) (2026-12-26)
 
 
