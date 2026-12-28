@@ -30,6 +30,8 @@ export interface PrInboxListProps {
   onSelect?: (item: PrInboxItem) => void;
   loading?: boolean;
   emptyMessage?: string;
+  /** Title, status and step count only: no filters, hashes or tiers. */
+  plain?: boolean;
   className?: string;
 }
 
@@ -47,7 +49,10 @@ export function PrInboxList(props: PrInboxListProps) {
     selectedChangeSetId,
     onSelect,
     loading: loadingProp,
-    emptyMessage = "No Business PRs in this workspace yet.",
+    plain = false,
+    emptyMessage = plain
+      ? "No pull requests yet."
+      : "No Business PRs in this workspace yet.",
     className,
   } = props;
 
@@ -124,15 +129,16 @@ export function PrInboxList(props: PrInboxListProps) {
         "flex flex-col overflow-hidden rounded-lg border border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-950",
         className,
       )}
-      aria-label="Business PR inbox"
+      aria-label={plain ? "Pull requests" : "Business PR inbox"}
     >
       <header className="flex items-center justify-between gap-3 border-b border-zinc-200 px-4 py-3 dark:border-zinc-800">
         <h2 className="text-sm font-semibold tracking-tight text-zinc-900 dark:text-zinc-100">
-          Business PRs
+          {plain ? "Pull requests" : "Business PRs"}
           <span className="ml-2 font-mono text-xs font-normal text-zinc-500 dark:text-zinc-400">
             {source.length}
           </span>
         </h2>
+        {plain ? null : (
         <div className="flex flex-wrap items-center gap-1">
           {FILTERS.map((entry) => {
             const isActive = entry.id === activeFilter;
@@ -154,6 +160,7 @@ export function PrInboxList(props: PrInboxListProps) {
             );
           })}
         </div>
+        )}
       </header>
 
       {error ? (
@@ -205,6 +212,26 @@ export function PrInboxList(props: PrInboxListProps) {
                       : "hover:bg-zinc-50 dark:hover:bg-zinc-900",
                   )}
                 >
+                  {plain ? (
+                    <>
+                      <span className="text-review font-medium text-ink-primary">
+                        {item.title}
+                      </span>
+                      <span className="flex flex-wrap items-center gap-2 text-support text-ink-muted">
+                        <StatusBadge status={item.status} />
+                        {item.kind === "NORMAL" ? null : (
+                          <KindBadge kind={item.kind} />
+                        )}
+                        {item.stepCount ? (
+                          <span>
+                            {item.stepCount} step
+                            {item.stepCount === 1 ? "" : "s"}
+                          </span>
+                        ) : null}
+                      </span>
+                    </>
+                  ) : (
+                    <>
                   <div className="flex items-start justify-between gap-3">
                     <span className="flex min-w-0 items-center gap-2">
                       <StatusBadge status={item.status} />
@@ -238,6 +265,8 @@ export function PrInboxList(props: PrInboxListProps) {
                       </>
                     ) : null}
                   </div>
+                    </>
+                  )}
                 </button>
               </li>
             );

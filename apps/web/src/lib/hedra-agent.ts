@@ -30,8 +30,10 @@ import {
   convexStagingApi,
   DEFAULT_DEMO_SESSION_ID,
   DEMO_ORG_ID,
+  readProductionField,
   type ConvexStagingApi,
 } from "./agent-run";
+import { HEDRA_DEMO_BRIEF } from "./open-hedra-case";
 
 /** Confirmed against Hedra v3 chat catalog: `POST /v3/chat/completions`. */
 export const HEDRA_CHAT_COMPLETIONS_URL =
@@ -269,9 +271,26 @@ function buildToolCall(
   };
 }
 
+/** What the scripted agent asks for in the demo campaign. */
+const DEMO_PROMPTS = {
+  video:
+    "A can of cold brew opens on a sunny kitchen counter. Ice falls into a glass and the coffee pours over it in slow motion.",
+  image:
+    "A tall glass of cold brew with ice on a pale stone counter, morning light, room for a headline on the left.",
+  audio:
+    "Cold brew, ready when you are. Steeped for eighteen hours, smooth to the last sip. Find it in the fridge aisle this week.",
+} as const;
+
 /** Deterministic no-key campaign: one video, one image, one voice-over. */
-function scriptedToolCalls(brief: string): StagedHedraToolCall[] {
-  const prompt = brief.trim() || "Hedra campaign";
+function scriptedToolCalls(
+  brief: string,
+  videoQuality: string = HEDRA_DEFAULT_QUALITY_BY_MEDIA.video,
+): StagedHedraToolCall[] {
+  const summary = brief.trim() || "Hedra campaign";
+  const prompts =
+    summary === HEDRA_DEMO_BRIEF
+      ? DEMO_PROMPTS
+      : { video: summary, image: summary, audio: summary };
   const specs: Array<{
     action: HedraGenerateAction;
     toolName: string;
@@ -282,10 +301,10 @@ function scriptedToolCalls(brief: string): StagedHedraToolCall[] {
       toolName: "hedra_video_generate",
       args: {
         model: HEDRA_DEFAULT_MODELS.video,
-        quality: HEDRA_DEFAULT_QUALITY_BY_MEDIA.video,
+        quality: videoQuality,
         duration: 4000,
         count: 1,
-        prompt,
+        prompt: prompts.video,
       },
     },
     {
@@ -295,7 +314,7 @@ function scriptedToolCalls(brief: string): StagedHedraToolCall[] {
         model: HEDRA_DEFAULT_MODELS.image,
         quality: HEDRA_DEFAULT_QUALITY_BY_MEDIA.image,
         count: 1,
-        prompt,
+        prompt: prompts.image,
       },
     },
     {
@@ -306,12 +325,26 @@ function scriptedToolCalls(brief: string): StagedHedraToolCall[] {
         quality: HEDRA_DEFAULT_QUALITY_BY_MEDIA.audio,
         duration: 15000,
         count: 1,
-        prompt,
+        prompt: prompts.audio,
       },
     },
   ];
   return specs.map((spec, index) =>
     buildToolCall(index + 1, spec.toolName, spec.action, spec.args),
+  );
+}
+
+/** Simulated cost of the plan, from the same prices the reviewer sees. */
+function planCostUsd(calls: readonly StagedHedraToolCall[]): number {
+  return calls.reduce(
+    (total, call) =>
+      total +
+      (evaluateAction({
+        manifest: hedraManifest,
+        action: call.action,
+        args: call.args,
+      }).blastRadius.estimatedCostUsd ?? 0),
+    0,
   );
 }
 
@@ -416,6 +449,23 @@ export async function runHedraAgent(
     env.HEDRA_CHAT_MODEL?.trim() ||
     HEDRA_CHAT_MODEL;
 
+  const staging =
+    options.api ??
+    (() => {
+      const convexUrl = env.CONVEX_URL?.trim() || env.VITE_CONVEX_URL?.trim();
+      return convexUrl ? convexStagingApi(convexUrl) : undefined;
+    })();
+  const balance = apiKey
+    ? undefined
+    : await readProductionField(
+        staging,
+        demoSessionId,
+        HEDRA_SIMULATED_WALLET.resourceId,
+        "wallet.balanceUsd",
+      );
+  const walletBalanceUsd =
+    typeof balance === "number" ? balance : HEDRA_SIMULATED_WALLET.balanceUsd;
+
   let planned: StagedHedraToolCall[] = [];
   let mode: "hedra" | "scripted" = apiKey ? "hedra" : "scripted";
   let hitToolCallLimit = false;
@@ -424,6 +474,10 @@ export async function runHedraAgent(
 
   if (mode === "scripted") {
     planned = scriptedToolCalls(brief);
+    // A plan the wallet cannot pay for gets the cheaper video tier.
+    if (planCostUsd(planned) > walletBalanceUsd) {
+      planned = scriptedToolCalls(brief, "fast");
+    }
     if (planned.length > maxToolCalls) {
       planned = planned.slice(0, maxToolCalls);
       hitToolCallLimit = true;
@@ -615,12 +669,6 @@ export async function runHedraAgent(
   }
 
   const label = mode === "hedra" ? HEDRA_LIVE_LABEL : HEDRA_SCRIPTED_LABEL;
-  const staging =
-    options.api ??
-    (() => {
-      const convexUrl = env.CONVEX_URL?.trim() || env.VITE_CONVEX_URL?.trim();
-      return convexUrl ? convexStagingApi(convexUrl) : undefined;
-    })();
   const resultBase: Omit<
     RunHedraAgentResult,
     "staged" | "stagedSteps" | "changeSetId" | "planHash" | "pushSkippedReason"
@@ -706,7 +754,7 @@ export async function runHedraAgent(
       resourceId: HEDRA_SIMULATED_WALLET.resourceId,
       watchedFields: [...HEDRA_SIMULATED_WALLET.watchedFields],
       record: {
-        wallet: { balanceUsd: HEDRA_SIMULATED_WALLET.balanceUsd },
+        wallet: { balanceUsd: walletBalanceUsd },
       },
       demoSessionId,
     });

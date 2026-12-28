@@ -1,6 +1,4 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useQuery } from "convex/react";
-import { makeFunctionReference } from "convex/server";
 import { Button } from "@sikto/ui";
 
 import { qrSvg } from "../lib/qr";
@@ -22,38 +20,6 @@ export interface DemoControlsProps {
   onToggleFailure: (enabled: boolean) => Promise<void> | void;
   onToggleDrift: (enabled: boolean) => Promise<void> | void;
   onResetSandbox: () => void;
-}
-
-const productionForSessionRef = makeFunctionReference<
-  "query",
-  { demoSessionId: string },
-  Array<{ fields: Record<string, unknown>; baseline: Record<string, unknown> }>
->("sandboxProduction:getForSession");
-
-/** Says that production no longer matches what the agent saw. */
-export function ProductionChangedNotice({
-  demoSessionId,
-}: {
-  demoSessionId: string;
-}) {
-  const records = useQuery(productionForSessionRef, { demoSessionId });
-  const changed = (records ?? []).some((record) =>
-    Object.entries(record.baseline).some(
-      ([field, value]) =>
-        JSON.stringify(value) !== JSON.stringify(record.fields[field]),
-    ),
-  );
-  if (!changed) return null;
-  return (
-    <div role="status" className="border-l border-role-production px-4 py-2">
-      <p className="text-review font-medium text-role-production">
-        Production changed
-      </p>
-      <p className="text-support text-ink-body">
-        Approve the pull request and see what Sikto does.
-      </p>
-    </div>
-  );
 }
 
 export function ProductionQr({ url }: { url: string }) {
@@ -119,7 +85,6 @@ export function DemoControls(props: DemoControlsProps) {
   const [open, setOpen] = useState(false);
   const buttonRef = useRef<HTMLButtonElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
-  const convexUrl = import.meta.env.VITE_CONVEX_URL as string | undefined;
 
   useEffect(() => {
     if (!open) return;
@@ -157,12 +122,6 @@ export function DemoControls(props: DemoControlsProps) {
         </svg>
       </button>
 
-      {convexUrl && props.demoSessionId ? (
-        <div className="w-full empty:hidden">
-          <ProductionChangedNotice demoSessionId={props.demoSessionId} />
-        </div>
-      ) : null}
-
       {open ? (
         <>
           <button
@@ -192,7 +151,8 @@ function DemoControlsPanel({
   ...props
 }: DemoControlsProps & { onClose: () => void }) {
   const convexUrl = import.meta.env.VITE_CONVEX_URL as string | undefined;
-  const { busy, error, rerunBillingAgent } = useOpenCase(null);
+  const { busy, error, rerunBillingAgent, rerunHedraAgent } =
+    useOpenCase(null);
   const isHedra = props.failureStepLabel.startsWith("hedra");
   const disabled = props.busy || busy !== null;
 
@@ -273,7 +233,11 @@ function DemoControlsPanel({
             variant="secondary"
             className="flex-1"
             disabled={disabled}
-            onClick={() => void rerunBillingAgent(props.simulatedFailureStepKey)}
+            onClick={() =>
+              void (isHedra
+                ? rerunHedraAgent()
+                : rerunBillingAgent(props.simulatedFailureStepKey))
+            }
           >
             {busy === "rerun" ? "Running…" : "Run agent again"}
           </Button>

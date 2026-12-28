@@ -1,6 +1,7 @@
 import { useMemo } from "react";
 
 import { cx } from "../lib/cx";
+import { isSimulatedOutput } from "../lib/step-copy";
 import type { DagStep, HandleResolution } from "../models";
 import { StepStatusBadge, TierBadge } from "./Badges";
 
@@ -12,9 +13,11 @@ export interface CommitDagLiveViewProps {
   className?: string;
 }
 
-type OutputPreviewKind = "image" | "video" | "audio" | "link";
+type OutputPreviewKind = "image" | "video" | "audio" | "link" | "simulated";
 
 function outputPreviewKind(step: DagStep): OutputPreviewKind {
+  // A simulated job made no file, so there is nothing to load.
+  if (isSimulatedOutput(step.outputUrl)) return "simulated";
   const contentType = (step.outputContentType ?? "").toLowerCase();
   if (contentType.startsWith("image/")) return "image";
   if (contentType.startsWith("video/")) return "video";
@@ -146,14 +149,18 @@ export function CommitDagLiveView(props: CommitDagLiveViewProps) {
                     />
                   ) : null}
                   <figcaption className="truncate font-mono text-[11px] text-zinc-500 dark:text-zinc-400">
-                    <a
-                      href={step.outputUrl}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="underline decoration-zinc-400 underline-offset-2 hover:text-zinc-700 dark:hover:text-zinc-200"
-                    >
-                      {step.outputUrl}
-                    </a>
+                    {previewKind === "simulated" ? (
+                      "Simulated run: no file was made."
+                    ) : (
+                      <a
+                        href={step.outputUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="underline decoration-zinc-400 underline-offset-2 hover:text-zinc-700 dark:hover:text-zinc-200"
+                      >
+                        {step.outputUrl}
+                      </a>
+                    )}
                   </figcaption>
                 </figure>
               ) : null}

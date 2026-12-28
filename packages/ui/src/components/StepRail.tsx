@@ -3,6 +3,8 @@ import { Fragment, useEffect, useMemo, useState } from "react";
 import { cx } from "../lib/cx";
 import { formatTimestamp, formatUsd } from "../lib/format";
 import {
+  isSimulatedOutput,
+  NO_OLD_VALUE,
   blockedDependencies,
   blockedStepKeys,
   describeRecoveryFinished,
@@ -11,6 +13,8 @@ import {
   describeStepWarning,
   editableFieldsForStep,
   estimateStepCost,
+  isHedraStep,
+  planCostName,
   presentStepValues,
   stepNumber,
   summarizePlanCost,
@@ -161,16 +165,20 @@ function StepValues({
             {line.label}
           </span>
           <span className="flex flex-wrap items-baseline gap-2 font-mono text-[13px] leading-5">
-            <span
-              data-value="before"
-              className="text-ink-muted"
-              title="When the agent looked"
-            >
-              {line.before}
-            </span>
-            <span aria-hidden="true" className="text-ink-muted">
-              →
-            </span>
+            {line.before === NO_OLD_VALUE ? null : (
+              <>
+                <span
+                  data-value="before"
+                  className="text-ink-muted"
+                  title="When the agent looked"
+                >
+                  {line.before}
+                </span>
+                <span aria-hidden="true" className="text-ink-muted">
+                  →
+                </span>
+              </>
+            )}
             <span
               data-value="after"
               className="font-medium text-ink-primary"
@@ -468,6 +476,7 @@ export function StepRail(props: StepRailProps) {
                 data-step-cost={cost.costUsd.toFixed(2)}
                 className="flex flex-wrap items-center gap-2 text-support text-ink-body"
               >
+                {isHedraStep(step) ? null : <span>Stripe fee</span>}
                 <span className="font-mono">{formatUsd(cost.costUsd)}</span>
                 <span className="rounded-control border border-dashed border-line-control px-2 py-0.5 text-ink-muted">
                   {cost.label}
@@ -490,7 +499,10 @@ export function StepRail(props: StepRailProps) {
               </p>
             ) : null}
             {step.outputUrl ? (
-              <p className="text-support">
+              <p className="text-support text-ink-muted">
+                {isSimulatedOutput(step.outputUrl) ? (
+                  "Simulated run: Hedra made no file and charged nothing."
+                ) : (
                 <a
                   href={step.outputUrl}
                   target="_blank"
@@ -499,6 +511,7 @@ export function StepRail(props: StepRailProps) {
                 >
                   View the generated output
                 </a>
+                )}
               </p>
             ) : null}
             {step.errorSummary ? (
@@ -659,7 +672,7 @@ export function StepRail(props: StepRailProps) {
         <div>
           <h2 className="text-body font-semibold text-ink-primary">Steps</h2>
           <p className="text-support text-ink-muted">
-            Diff, edit, barrier and live status in one list.
+            What the agent wants to do, in order.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2 text-support">
@@ -674,7 +687,8 @@ export function StepRail(props: StepRailProps) {
           ) : null}
           {planCost.totalUsd > 0 ? (
             <span className="text-ink-muted">
-              Total <span className="font-mono">{formatUsd(planCost.totalUsd)}</span>{" "}
+              {planCostName(steps)}{" "}
+              <span className="font-mono">{formatUsd(planCost.totalUsd)}</span>{" "}
               · {planCost.label}
             </span>
           ) : null}

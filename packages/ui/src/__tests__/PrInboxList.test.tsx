@@ -51,6 +51,17 @@ const rows: PrInboxItem[] = [
 ];
 
 describe("PrInboxList", () => {
+  it("shows only the title, status and step count when plain", () => {
+    render(<PrInboxList plain items={rows} />);
+
+    expect(screen.getByText("Refund ch_456")).toBeInTheDocument();
+    expect(screen.getByText("CONFLICT")).toBeInTheDocument();
+    expect(screen.getByText("4 steps")).toBeInTheDocument();
+    expect(screen.queryByText("NORMAL")).toBeNull();
+    expect(screen.queryByText("Tier 3")).toBeNull();
+    expect(screen.queryByRole("button", { name: "All" })).toBeNull();
+  });
+
   it("renders one row per Business PR", () => {
     render(<PrInboxList items={rows} />);
 

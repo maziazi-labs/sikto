@@ -92,6 +92,16 @@ describe("withSikto on the Billing Ops agent (mock model)", () => {
     expect(email?.dependsOnStepKeys).toContain("step_3");
   });
 
+  it("plans no refund and no email when production already has the refund", async () => {
+    const result = await runBillingAgentOnce({ chargeRefunded: true });
+
+    expect(result.changeSet.steps.map((step) => step.action)).toEqual([
+      "subscriptions.update",
+      "issues.update",
+    ]);
+    expect(result.changeSet.highestTier).not.toBe("IRREVERSIBLE_OUTBOX");
+  });
+
   it("finishes inside the 3 second budget of the acceptance criteria", async () => {
     const result = await runBillingAgentOnce();
     expect(result.durationMs).toBeLessThan(3000);

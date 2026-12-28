@@ -121,8 +121,8 @@ describe("hedra connector manifest", () => {
     const blastRadius = evaluation.blastRadius as HedraBlastRadiusEstimate;
     expect(blastRadius.affectedRecords).toBe(5);
     expect(blastRadius.count).toBe(5);
-    expect(blastRadius.unitCostUsd).toBe(2);
-    expect(blastRadius.estimatedCostUsd).toBe(10);
+    expect(blastRadius.unitCostUsd).toBe(0.6);
+    expect(blastRadius.estimatedCostUsd).toBe(3);
     expect(blastRadius.pricingSource).toBe("simulated");
     expect(blastRadius.priceLabel).toBe(HEDRA_SIMULATED_PRICE_LABEL);
     expect(blastRadius.summary).toContain("simulated price");
@@ -237,11 +237,11 @@ describe("Hedra campaign scenario", () => {
 
     const videoEstimate = video!.blastRadius as HedraBlastRadiusEstimate;
     const audioEstimate = audio!.blastRadius as HedraBlastRadiusEstimate;
-    expect(videoEstimate.estimatedCostUsd).toBe(10);
-    expect(audioEstimate.estimatedCostUsd).toBe(0.3);
+    expect(videoEstimate.estimatedCostUsd).toBe(3);
+    expect(audioEstimate.estimatedCostUsd).toBe(0.02);
     expect(videoEstimate.priceLabel).toBe("simulated");
     expect(audioEstimate.priceLabel).toBe("simulated");
-    expect(scenario.estimatedCostUsd).toBe(10.3);
+    expect(scenario.estimatedCostUsd).toBe(3.02);
   });
 
   it("recomputes total cost proportionally when count changes from 5 to 2", () => {
@@ -254,10 +254,13 @@ describe("Hedra campaign scenario", () => {
     const audioFive = five.steps[1]!.blastRadius as HedraBlastRadiusEstimate;
     const audioTwo = two.steps[1]!.blastRadius as HedraBlastRadiusEstimate;
 
-    expect(videoTwo.estimatedCostUsd).toBe(4);
-    expect(videoTwo.estimatedCostUsd).toBe((videoFive.estimatedCostUsd ?? 0) * (2 / 5));
+    expect(videoTwo.estimatedCostUsd).toBe(1.2);
+    expect(videoTwo.estimatedCostUsd).toBeCloseTo(
+      (videoFive.estimatedCostUsd ?? 0) * (2 / 5),
+      10,
+    );
     expect(audioTwo.estimatedCostUsd).toBe(audioFive.estimatedCostUsd);
-    expect(two.estimatedCostUsd).toBe(4.3);
+    expect(two.estimatedCostUsd).toBe(1.22);
     expect(two.estimatedCostUsd).toBeLessThan(five.estimatedCostUsd);
     expect(two.planHash).not.toBe(five.planHash);
   });
@@ -267,9 +270,9 @@ describe("Hedra campaign scenario", () => {
     const standard = createHedraCampaignScenario({ videoQuality: "standard" });
     const fastVideo = fast.steps[0]!.blastRadius as HedraBlastRadiusEstimate;
     const standardVideo = standard.steps[0]!.blastRadius as HedraBlastRadiusEstimate;
-    expect(fastVideo.estimatedCostUsd).toBe(10);
-    expect(standardVideo.estimatedCostUsd).toBe(15);
-    expect(standard.estimatedCostUsd).toBe(15.3);
+    expect(fastVideo.estimatedCostUsd).toBe(3);
+    expect(standardVideo.estimatedCostUsd).toBe(8);
+    expect(standard.estimatedCostUsd).toBe(8.02);
     expect(standard.estimatedCostUsd).toBeGreaterThan(fast.estimatedCostUsd);
     expect(standard.planHash).not.toBe(fast.planHash);
   });

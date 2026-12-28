@@ -4,7 +4,8 @@ import { Button, type ReconcileDecision } from "@sikto/ui";
 
 import { runBillingAgent } from "../lib/agent-server";
 import { useConvexSiktoData } from "../lib/convex-transport";
-import { openBillingPr } from "../lib/use-open-case";
+import { demoCaseOf } from "../lib/teammate-change";
+import { openBillingPr, replanHedraCampaign } from "../lib/use-open-case";
 import { useDemoSessionId, useSandboxSiktoData } from "../lib/use-sandbox";
 import { type HomeData, type RunAgentSummary } from "./home-screen";
 import { ReviewScreen } from "./review-screen";
@@ -338,8 +339,17 @@ function ConvexHome({ initialChangeSetId }: { initialChangeSetId?: string }) {
           onRerunAgent: async (stepKey) => {
             if (!changeSetId) return;
             // Open the fresh PR first: if the run fails, the old one is kept.
-            if (data.bundle?.changeSet.kind === "NORMAL" && !(await runAgent())) {
-              throw new Error("The agent opened no new PR; this one was kept.");
+            if (data.bundle?.changeSet.kind === "NORMAL") {
+              const reopened =
+                demoCaseOf(data.bundle.steps) === "hedra"
+                  ? await replanHedraCampaign(demoSessionId)
+                  : await runAgent();
+              if (!reopened) {
+                throw new Error(
+                  "The agent opened no new pull request; this one was kept.",
+                );
+              }
+              if (typeof reopened === "string") setSelectedId(reopened);
             }
             await data.transport.resolveConflict(changeSetId, stepKey, "RERUN_AGENT");
           },

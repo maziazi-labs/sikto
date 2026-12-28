@@ -12,6 +12,7 @@ import {
   resolveHedraToolAction,
   runHedraAgent,
 } from "../hedra-agent";
+import { HEDRA_DEMO_BRIEF } from "../open-hedra-case";
 
 const API_KEY = "hedra_key_id:super_secret_value";
 
@@ -477,6 +478,41 @@ describe("runHedraAgent (no key, deterministic scripted agent)", () => {
     }
     expect(calls.filter((call) => call.fn === "stageStep")).toHaveLength(3);
     expect(calls[0]?.args.title).toContain("Scripted agent");
+  });
+
+  it("writes a prompt for each job of the demo campaign", async () => {
+    const { api } = fakeApi();
+
+    const result = await runHedraAgent(
+      { demoSessionId: "visitor-9", brief: HEDRA_DEMO_BRIEF },
+      { api },
+    );
+
+    const prompts = result.steps.map((step) => step.args.prompt);
+    expect(new Set(prompts).size).toBe(3);
+    expect(result.steps[0]?.args.quality).toBe("standard");
+  });
+
+  it("plans a cheaper video from the wallet as production has it now", async () => {
+    const { api, calls } = fakeApi();
+    api.readProduction = async () => [
+      {
+        connector: "hedra",
+        resourceType: "wallet",
+        resourceId: "hedra_wallet",
+        fields: { "wallet.balanceUsd": 1.5 },
+      },
+    ];
+
+    const result = await runHedraAgent(
+      { demoSessionId: "visitor-9", brief: HEDRA_DEMO_BRIEF },
+      { api },
+    );
+
+    expect(result.steps[0]?.args.quality).toBe("fast");
+    expect(
+      calls.find((call) => call.fn === "saveReadSnapshot")?.args.record,
+    ).toEqual({ wallet: { balanceUsd: 1.5 } });
   });
 
   it("saves the simulated wallet read snapshot without a key", async () => {

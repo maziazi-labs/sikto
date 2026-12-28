@@ -103,6 +103,23 @@ export function stepNumber(stepKey: string): number | undefined {
 
 const HIDDEN_PATHS = new Set(["updatedAt"]);
 
+/** Shown when a step has no old value, for example an email not sent yet. */
+export const NO_OLD_VALUE = "∅";
+
+/**
+ * `id` and `status: "staged"` that the staging overlay adds to a new record.
+ * They are not part of what the agent asked for; Plan details has the handle.
+ */
+function isOverlayField(
+  path: string,
+  after: unknown,
+  args: Record<string, unknown> | undefined,
+): boolean {
+  if (args && Object.prototype.hasOwnProperty.call(args, path)) return false;
+  if (path === "status") return after === "staged";
+  return path === "id" && args !== undefined;
+}
+
 type ValueFormatter = (value: unknown) => string;
 
 const PRICE_NAMES: Record<string, string> = {
@@ -132,7 +149,7 @@ const ISSUE_STATE: Record<string, string> = {
 };
 
 function rawValueText(value: unknown): string {
-  if (value === undefined) return "∅";
+  if (value === undefined) return NO_OLD_VALUE;
   if (value === null) return "null";
   if (typeof value === "string") return value;
   if (typeof value === "number" || typeof value === "boolean") {
@@ -184,6 +201,33 @@ function formatDuration(value: unknown): string {
   return `${value} ms`;
 }
 
+/** Readable form of a snake_case value: `requested_by_customer`. */
+function formatWords(value: unknown): string {
+  if (typeof value !== "string") return rawValueText(value);
+  return formatTitleWord(value.replace(/_/g, " "));
+}
+
+/** The new price of each subscription item. */
+function formatItems(value: unknown): string {
+  if (!Array.isArray(value)) return rawValueText(value);
+  const prices = value.map((item) =>
+    typeof item === "object" && item !== null
+      ? (item as { price?: unknown }).price
+      : undefined,
+  );
+  return prices.length > 0 &&
+    prices.every((price) => typeof price === "string")
+    ? prices.map(formatLookup(PRICE_NAMES)).join(", ")
+    : rawValueText(value);
+}
+
+/** A staged handle has no real id until the step it points to has run. */
+function formatReference(value: unknown): string {
+  return typeof value === "string" && value.startsWith("staged://")
+    ? "Added when the refund runs"
+    : rawValueText(value);
+}
+
 interface KnownField {
   label: string;
   format?: ValueFormatter;
@@ -205,6 +249,13 @@ const KNOWN_FIELDS: Record<string, KnownField> = {
   "charge.status": { label: "Charge status", format: formatLookup(CHARGE_STATUS) },
   "invoice.amount_paid": { label: "Amount paid", format: formatCents },
   "invoice.state": { label: "Invoice status" },
+  items: { label: "New plan", format: formatItems },
+  proration_behavior: { label: "Proration", format: formatWords },
+  subscription: { label: "Subscription" },
+  charge: { label: "Payment" },
+  reason: { label: "Reason", format: formatWords },
+  refund_reference: { label: "Refund reference", format: formatReference },
+  id: { label: "Record" },
   stateId: { label: "Issue status", format: formatLookup(ISSUE_STATE) },
   to: { label: "To" },
   subject: { label: "Subject" },
@@ -340,6 +391,7 @@ export function presentStepValues(input: PresentStepValuesInput): StepValueLine[
   const lines: StepValueLine[] = [];
   for (const entry of entries) {
     if (HIDDEN_PATHS.has(entry.path)) continue;
+    if (isOverlayField(entry.path, entry.after, input.args)) continue;
     const known = KNOWN_FIELDS[entry.path];
     const beforeSource = snapshots.has(entry.path)
       ? snapshots.get(entry.path)
@@ -470,19 +522,22 @@ interface FixturePriceModel {
  */
 const HEDRA_FIXTURE_PRICING: Record<HedraMedia, Record<string, FixturePriceModel>> = {
   video: {
-    "veo-3": { unit: "second", prices: { fast: 0.5, standard: 0.75 } },
-    "seedance-20": { unit: "second", prices: { fast: 0.4, standard: 0.6 } },
+    "veo-3": { unit: "second", prices: { fast: 0.15, standard: 0.4 } },
+    "seedance-20": {
+      unit: "second",
+      prices: { fast: 0.1714, standard: 0.2143 },
+    },
   },
   image: {
     "gpt-image-2": {
       unit: "job",
-      prices: { low: 0.01, medium: 0.02, high: 0.04 },
+      prices: { low: 0.006, medium: 0.0528, high: 0.2108 },
     },
   },
   audio: {
     "elevenlabs-v3": {
       unit: "second",
-      prices: { standard: 0.02, high: 0.03 },
+      prices: { standard: 0.0015, high: 0.0015 },
     },
   },
 };
@@ -657,6 +712,13 @@ export function estimateStepCost(
   return undefined;
 }
 
+/** What the plan cost is: Hedra jobs are bought, a refund only loses a fee. */
+export function planCostName(
+  steps: readonly { connector: string; action: string }[],
+): "Total" | "Stripe fee" {
+  return steps.some(isHedraStep) ? "Total" : "Stripe fee";
+}
+
 export interface PlanCostSummary {
   totalUsd: number;
   label: StepPriceLabel;
@@ -819,4 +881,13 @@ export function describeRecoveryFinished(
   return numbers.length === 1
     ? `Step ${numbers[0]} is finished and will not be paid for again.`
     : `Steps ${joinNumbers(numbers)} are finished and will not be paid for again.`;
+}
+
+/* -------------------------------------------------------------------------- */
+/* Output                                                                     */
+/* -------------------------------------------------------------------------- */
+
+/** A run without a key has a placeholder link that opens nothing. */
+export function isSimulatedOutput(url: string | undefined): boolean {
+  return (url ?? "").startsWith("https://simulated.hedra.invalid/");
 }

@@ -62,15 +62,21 @@ function StartScreenContent({
 }: {
   convex: ReturnType<typeof useConvex> | null;
 }) {
-  const { busy, error, openHedra, openBilling } = useOpenCase(convex);
+  const { busy, error, openHedra, openBilling, startFresh } =
+    useOpenCase(convex);
   const { ref, slipped, playAgain } = useSlip();
 
   return (
     <>
       <div className="px-4 pb-5 pt-4 lg:px-12 lg:py-10">
         <h1 className="max-w-[1200px] text-headline-phone font-medium leading-[1.12] tracking-[-0.02em] text-ink-primary lg:text-headline lg:leading-[1.06]">
-          Review AI agent writes before they spend money or mutate production.
+          Your AI agent is about to refund $99. Someone already did.
         </h1>
+        <p className="max-w-[760px] pt-3 text-review text-ink-body lg:pt-4 lg:text-body">
+          Sikto puts everything an agent wants to do into one pull request. It
+          checks production again when you approve, and stops if something
+          changed.
+        </p>
       </div>
 
       <ScenarioPicker
@@ -82,13 +88,19 @@ function StartScreenContent({
 
       <div className="px-4 pt-4 lg:px-12">
         {error ? (
-          <p role="alert" className="pb-2 text-review text-role-permanent">
-            {error}
-          </p>
+          <div
+            role="alert"
+            className="flex flex-wrap items-center gap-4 pb-2 text-review text-role-permanent"
+          >
+            <span>The pull request did not open. {error}</span>
+            <Button variant="secondary" onClick={startFresh}>
+              Start a fresh demo
+            </Button>
+          </div>
         ) : null}
         <p className="text-support text-ink-muted lg:text-review">
-          No sign-up and no API key. Costs are simulated and nothing here touches
-          a real account.
+          No sign-up and no API key. Accounts and charges are simulated; Hedra
+          prices follow its public list.
         </p>
       </div>
 

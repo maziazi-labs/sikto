@@ -15,13 +15,31 @@ import { SiktoConvexProvider } from "../lib/convex-client";
 import { linkButton } from "../lib/link-button";
 import { UiModeProvider } from "../lib/mode-context";
 
+const SITE_URL = "https://sikto-web.maziazi.workers.dev";
+const TITLE = "Sikto: pull requests for what AI agents do";
+const DESCRIPTION =
+  "Your AI agent is about to refund $99. Someone already did. Sikto puts an agent's actions into one pull request, checks production again when you approve, and stops if something changed.";
+const IMAGE_ALT =
+  "Three slabs: when the agent looked, $0. Production now, $99. The agent wants, $99. The merge stopped.";
+
 export const Route = createRootRoute({
   loader: () => fetchAuthBootstrap(),
   head: () => ({
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { title: "Sikto: review AI agent writes before they run" },
+      { title: TITLE },
+      { name: "description", content: DESCRIPTION },
+      { property: "og:type", content: "website" },
+      { property: "og:site_name", content: "Sikto" },
+      { property: "og:title", content: TITLE },
+      { property: "og:description", content: DESCRIPTION },
+      { property: "og:url", content: SITE_URL },
+      { property: "og:image", content: `${SITE_URL}/og.png` },
+      { property: "og:image:width", content: "1200" },
+      { property: "og:image:height", content: "630" },
+      { property: "og:image:alt", content: IMAGE_ALT },
+      { name: "twitter:card", content: "summary_large_image" },
     ],
     links: [
       { rel: "stylesheet", href: appCss },

@@ -158,6 +158,7 @@ export {
   resolveStepReferences,
   simulatedHedraStepPriceEstimator,
   stepNumber,
+  planCostName,
   summarizePlanCost,
 } from "./lib/step-copy";
 export type {

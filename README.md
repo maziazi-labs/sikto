@@ -1,6 +1,12 @@
 # Sikto
 
-**Git staging, semantic diff, and CAS-guarded commit for AI agent SaaS mutations.**
+**Your AI agent is about to refund $99. Someone already did.**
+
+Sikto puts everything an AI agent wants to do into one pull request. It checks
+production again when you approve, and stops if something changed.
+
+**Try it:** <https://sikto-web.maziazi.workers.dev>. No sign-up and no API key.
+Open the $99 refund, refund it first as the teammate, then approve.
 
 Sikto is the review layer between an AI agent and production SaaS. The agent keeps
 calling tools at full speed; every write lands in a copy-on-write staging overlay as
@@ -13,14 +19,21 @@ that only fires after a canonical `planHash` and an Ed25519 approval match.
 > **10-second pitch:** agents stage freely, you review once, drift blocks the merge,
 > and nothing irreversible executes without a signed approval.
 
-**Live URL:** <https://sikto-web.maziazi.workers.dev>
+## Built with
+
+| Service | What it does in Sikto |
+|---|---|
+| [Convex](convex/) | Holds every pull request, watches it live, and runs the commit engine that checks production before the first step. |
+| [Mastra](packages/adapters/mastra/) | Runs the Billing Ops agent. `withSikto` turns its tool calls into steps of a pull request. |
+| [Sentry](convex/lib/sentryCapture.ts) | Gets the error of a failed step, and the step links to it. |
+| [Hedra](packages/registry/src/connectors/hedra.ts) | Paid video, image and voice jobs that wait for approval. Simulated without your own key. |
 
 ## Why
 
 - **No confirmation popup per tool call.** The agent chains all four steps, then asks
   for one review.
 - **One review, not forty.** A semantic diff shows the business change (plan, seat
-  count, refund amount, recipient) instead of raw JSON.
+  count, refund amount, recipient) in plain words.
 - **Drift is a conflict, not a lost write.** Read-set snapshots are re-checked before
   execution; a changed field aborts with a 3-column conflict instead of overwriting.
 - **The point of no return is explicit.** Tier 1 `REVERSIBLE`, Tier 2 `NATIVE_DRAFT`,

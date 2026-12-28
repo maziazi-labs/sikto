@@ -57,6 +57,36 @@ describe("runMastraBillingAgent (mock model, no OPENAI_API_KEY)", () => {
     ]);
   });
 
+  it("reads production first and leaves out a refund that already happened", async () => {
+    const { api, calls } = fakeApi();
+    api.readProduction = async () => [
+      {
+        connector: "stripe",
+        resourceType: "charge",
+        resourceId: "ch_456",
+        fields: { "charge.amount_refunded": 9900 },
+      },
+    ];
+
+    const result = await runMastraBillingAgent({}, {}, api);
+
+    expect(result.pushed?.stepKeys).toEqual(["step_1", "step_2"]);
+    expect(
+      calls.filter((c) => c.fn === "stageStep").map((c) => c.args.action),
+    ).toEqual(["subscriptions.update", "issues.update"]);
+  });
+
+  it("still opens the full plan when production cannot be read", async () => {
+    const { api } = fakeApi();
+    api.readProduction = async () => {
+      throw new Error("offline");
+    };
+
+    const result = await runMastraBillingAgent({}, {}, api);
+
+    expect(result.pushed?.stepKeys).toHaveLength(4);
+  });
+
   it("writes the steps in order, with their dependencies and sandbox ownership", async () => {
     const { api, calls } = fakeApi();
 
