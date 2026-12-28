@@ -549,7 +549,7 @@ export class ConvexTransport implements SiktoTransport {
    */
   async seedScenario(
     demoSessionId: string,
-    scenario: "double-billing" = "double-billing",
+    scenario: "double-billing" | "hedra-campaign" = "double-billing",
   ): Promise<string> {
     const result = await this.runtime.invokeMutation(seedScenarioRef, {
       demoSessionId,

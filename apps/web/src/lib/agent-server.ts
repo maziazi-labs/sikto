@@ -11,7 +11,7 @@
  *
  * With no `OPENAI_API_KEY` the agent uses a deterministic mock model, which
  * keeps `npx sikto demo`, local dev, and CI keyless. Runs are limited to 10
- * per hour per client, shared with the Hedra agent; a failed, rate-limited or
+ * per hour per client, shared with keyed Hedra runs; a failed, rate-limited or
  * unpushed run opens the seeded case instead, so the visitor always sees a
  * pull request.
  *
@@ -36,7 +36,7 @@ import {
   type RunHedraAgentInput,
   type RunHedraAgentResult,
 } from "./hedra-agent";
-import { clientKey, createRateLimiter } from "./rate-limit";
+import { clientKey, createRateLimiter, hedraRunIsMetered } from "./rate-limit";
 
 export interface RunBillingAgentInput {
   simulatedDrift?: boolean;
@@ -206,14 +206,17 @@ function normalizeHedraAgentInput(input: unknown): RunHedraAgentInput {
  * Run the Hedra campaign agent. With an `apiKey` it calls Hedra's
  * OpenAI-compatible `POST /v3/chat/completions` and stages every tool call
  * into one Business PR; without a key it runs the deterministic scripted
- * agent. The key is never stored.
+ * agent, which calls no model and is not rate limited. The key is never
+ * stored.
  */
 export const runHedraAgent = createServerFn({ method: "POST" })
   .validator((input: unknown) => normalizeHedraAgentInput(input))
   .handler(async ({ data }): Promise<RunHedraAgentResult> => {
-    const decision = agentRateLimiter.consume(
-      clientKey(new Headers(getRequestHeaders() as HeadersInit)),
-    );
-    if (!decision.allowed) throw new RateLimitedError(decision.retryAfterMs);
+    if (hedraRunIsMetered(data)) {
+      const decision = agentRateLimiter.consume(
+        clientKey(new Headers(getRequestHeaders() as HeadersInit)),
+      );
+      if (!decision.allowed) throw new RateLimitedError(decision.retryAfterMs);
+    }
     return await runHedraAgentCore(data);
   });
