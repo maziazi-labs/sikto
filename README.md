@@ -58,7 +58,7 @@ flowchart LR
 | [Mastra](https://mastra.ai) | Runs the Billing Ops agent. `withSikto` wraps a Mastra agent, so its tool calls become the steps of a pull request. | [with-sikto.ts](packages/adapters/mastra/src/with-sikto.ts), [billing-agent.ts](packages/adapters/mastra/src/billing-agent.ts) |
 | [Hedra](https://www.hedra.com) | The paid jobs in the second case: video, image and voice. Each one waits for approval and shows its price first. | [hedra.ts](packages/registry/src/connectors/hedra.ts), [hedraClient.ts](convex/lib/hedraClient.ts), [hedra-agent.ts](apps/web/src/lib/hedra-agent.ts) |
 | [Sentry](https://sentry.io) | Gets the error when a step fails, and the recovery pull request links to Sentry. Reports are sent only when a Sentry key (DSN) is set. | [sentryCapture.ts](convex/lib/sentryCapture.ts), [sentry-links.ts](apps/web/src/lib/sentry-links.ts) |
-| [WorkOS](https://workos.com) | Optional sign-in for approvers. It is wired in, but switched off on the live app, where everyone is a visitor. | [auth.config.ts](convex/auth.config.ts), [auth-server.ts](apps/web/src/lib/auth-server.ts) |
+| [WorkOS](https://workos.com) | Optional sign-in. When you sign in, Audit names you as the approver. Without an account you approve as a visitor. | [auth.config.ts](convex/auth.config.ts), [auth-server.ts](apps/web/src/lib/auth-server.ts) |
 
 The site is TanStack Start on Cloudflare Workers.
 

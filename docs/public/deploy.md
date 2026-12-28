@@ -43,7 +43,8 @@ WorkOS sign-in is optional. The Sign in button appears when `WORKOS_CLIENT_ID`,
 values the button is hidden and Start and Review work without an account (Sandbox Mode), exactly as
 before. `WORKOS_REDIRECT_URI` must be
 `https://sikto-web.maziazi.workers.dev/api/auth/callback`, and the same address must be listed as a
-redirect URI in the WorkOS dashboard. Pipe each value from the clipboard
+redirect URI in the WorkOS dashboard. Also set a default sign-out URI there
+(`https://sikto-web.maziazi.workers.dev/`). Pipe each value from the clipboard
 (`pbpaste | npx wrangler secret put <NAME>`) so it never appears in a shell history or a chat.
 
 Convex deployment variables, set once on the production deployment (never committed):
@@ -51,7 +52,19 @@ Convex deployment variables, set once on the production deployment (never commit
 ```bash
 npx convex env set SENTRY_DSN --prod
 npx convex env set SENTRY_ENVIRONMENT production --prod
-npx convex env set WORKOS_CLIENT_ID --prod
+npx convex env set WORKOS_CLIENT_ID --prod   # the default application's client ID, see below
+```
+
+The `--prod` commands need a linked Convex project. From a clone that is not linked, use
+`--deployment enchanted-dove-416` instead, or the Convex dashboard.
+
+WorkOS puts the client ID of the **default application** of the environment in the `iss` claim of
+every access token, even when another application signs the person in. If the Worker uses another
+application, the two `WORKOS_CLIENT_ID` values differ. This prints the value Convex needs, at the end
+of `issuer`:
+
+```bash
+curl -s https://api.workos.com/user_management/<Worker client ID>/.well-known/openid-configuration
 ```
 
 `convex/auth.config.ts` has no provider without `WORKOS_CLIENT_ID`, so deploy Convex again after
