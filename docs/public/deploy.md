@@ -31,17 +31,33 @@ Worker runtime secrets, set once per environment (never committed):
 cd apps/web
 npx wrangler secret put SENTRY_DSN
 npx wrangler secret put OPENAI_API_KEY        # optional; without it the agent uses the mock model
-npx wrangler secret put WORKOS_CLIENT_ID      # optional; Workspace Mode only
-npx wrangler secret put WORKOS_API_KEY
-npx wrangler secret put WORKOS_COOKIE_PASSWORD
+npx wrangler secret put WORKOS_CLIENT_ID      # optional; see the sign-in note below
+npx wrangler secret put WORKOS_API_KEY        # optional; not checked by the sign-in guard
+npx wrangler secret put WORKOS_COOKIE_PASSWORD   # at least 32 characters
+npx wrangler secret put WORKOS_REDIRECT_URI      # <live URL>/api/auth/callback
 ```
+
+WorkOS sign-in is optional. The Sign in button appears when `WORKOS_CLIENT_ID`,
+`WORKOS_COOKIE_PASSWORD` and `WORKOS_REDIRECT_URI` are set (`isWorkOSConfigured` in
+`apps/web/src/lib/env.ts`), and signing in also needs `WORKOS_CLIENT_ID` on Convex. Without those
+values the button is hidden and Start and Review work without an account (Sandbox Mode), exactly as
+before. `WORKOS_REDIRECT_URI` must be
+`https://sikto-web.maziazi.workers.dev/api/auth/callback`, and the same address must be listed as a
+redirect URI in the WorkOS dashboard. Pipe each value from the clipboard
+(`pbpaste | npx wrangler secret put <NAME>`) so it never appears in a shell history or a chat.
 
 Convex deployment variables, set once on the production deployment (never committed):
 
 ```bash
 npx convex env set SENTRY_DSN --prod
 npx convex env set SENTRY_ENVIRONMENT production --prod
+npx convex env set WORKOS_CLIENT_ID --prod
 ```
+
+`convex/auth.config.ts` has no provider without `WORKOS_CLIENT_ID`, so deploy Convex again after
+setting it. If sign-in fails, remove the secrets again (`npx wrangler secret delete` for
+`WORKOS_CLIENT_ID`, `WORKOS_API_KEY`, `WORKOS_COOKIE_PASSWORD` and `WORKOS_REDIRECT_URI`, plus
+`npx convex env remove WORKOS_CLIENT_ID --prod`): a broken sign-in button is worse than none.
 
 Without `SENTRY_DSN` on the Convex deployment a failed step still gets an event id, but nothing is
 sent, so the Sentry link on the Recovery PR opens an empty search.
